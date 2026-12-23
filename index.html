@@ -1,0 +1,1507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PSV 3D simulator</title>
+<meta name="claude:search" content="Interactive 3D cutaway of a spring-loaded pressure safety valve (PSV, relief valve, PRV) on a vessel. Raise the pressure and watch it simmer, pop open in slow motion, blow down and shut, with live forces and a lift curve. Has a guided tour, sliders for set pressure, blowdown ring, back pressure and inlet loss, a parts guide and six challenges. Blueprint-blue engineering look; a simulator for learning, like a virtual cutaway training valve.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+  --stage:light-dark(#1d56c9,#103179);--stage2:light-dark(#133f9f,#081c4c);--bg:light-dark(#ffffff,#0c1630);--soft:light-dark(#edf2fd,#15244c);
+  --ink:light-dark(#0c1b3a,#edf2ff);--dim:light-dark(#4a5b80,#a9b8dc);--line:light-dark(#d2dbee,#263963);--link:light-dark(#1a4fbd,#8db4ff);--btn:light-dark(#1d56c9,#386be0);
+  --red:light-dark(#e5331a,#cf2a18);--orange:light-dark(#fb953a,#da8536);--yellow:light-dark(#e2a800,#c49200);--violet:light-dark(#9b5de5,#9a6cf0);--green:light-dark(#0b9b77,#1fc79c);
+  --head:"Barlow Semi Condensed","Arial Narrow",Arial,sans-serif;--text:Barlow,"Segoe UI",Arial,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{display:flex;flex-direction:column;margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--text);overflow-x:clip;-webkit-text-size-adjust:100%}
+h1,h2,h3,p,ul,ol,figure{margin:0;padding:0}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid light-dark(#ffb400,#ffc93d);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* top strip */
+#bar{display:flex;align-items:center;gap:12px;min-height:50px;padding:6px max(16px,env(safe-area-inset-right,0px)) 6px max(16px,env(safe-area-inset-left,0px));background:var(--stage2);color:#fff;--claude-color:#fff;--claude-background:transparent}
+#bar h1{flex:1;font:700 23px/1.1 var(--head);letter-spacing:.1px}
+
+/* layout: valve beside panel, or above it */
+#app{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(350px,30vw,440px)}
+#stage{position:relative;overflow:hidden;color:#fff;background:radial-gradient(ellipse at 46% 42%,var(--stage),var(--stage2) 95%)}
+#scene{position:absolute;inset:0;container-type:inline-size}
+#gl{display:block;width:100%;height:100%;touch-action:none;cursor:grab;outline-offset:-4px}
+#gl:active{cursor:grabbing}
+#leads{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+#leads path{fill:none;stroke:#fff;stroke-width:1.4}
+#leads circle{fill:#fff;stroke:#0f3487;stroke-width:1.2}
+#tags{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.tag{position:absolute;left:0;top:0;pointer-events:auto;white-space:nowrap;border:0;border-radius:4px;background:#fff;color:#0c1b3a;font:600 14px/1.2 var(--text);padding:4px 8px}
+.tag.on{background:#ffd23d}
+.tag.num{min-width:26px;padding:4px 5px;text-align:center;border-radius:13px;font-size:13px}
+#wait{position:absolute;inset:0 150px 0 0;display:grid;place-content:center;text-align:center;padding:24px;text-wrap:balance;font-size:17px;pointer-events:none}
+
+/* what is happening now */
+#say,#ladder{background:light-dark(#0b2766e6,#050f2ceb);border-radius:8px}
+#say{position:absolute;left:16px;top:16px;width:min(254px,32%);padding:11px 14px 13px;pointer-events:none}
+#state{display:block;font:700 34px/1.05 var(--head)}
+#why{margin-top:7px;font-size:15.5px;line-height:1.42;color:#e6eeff}
+#say.alarm #state{color:#ffd23d}
+
+/* pressure ladder */
+#ladder{position:absolute;right:16px;top:16px;bottom:76px;width:128px;pointer-events:none}
+#pnow{position:absolute;right:12px;top:11px;text-align:right;font:700 30px/1 var(--head);white-space:nowrap}
+#pnow small{font:500 14px/1 var(--text);margin-left:4px}
+#track{position:absolute;right:12px;top:52px;bottom:12px;width:14px;border-radius:7px;background:#ffffff33;overflow:hidden}
+#fill{position:absolute;left:0;right:0;bottom:0;height:0;background:#ff4a2b}
+#ticks{position:absolute;right:12px;top:52px;bottom:12px;left:0}
+.tick{position:absolute;right:0;height:0;width:22px;border-top:2px solid #fff}
+.tick.lim{border-color:#ffd23d}
+.tl{position:absolute;right:28px;transform:translateY(-50%);font-size:13.5px;line-height:1.1;text-align:right;white-space:nowrap}
+.tl b{font-weight:600}
+
+/* seat close-up */
+#pip{position:absolute;left:16px;bottom:16px;width:min(232px,27%);aspect-ratio:1.16;padding:0;border:2px solid #ffffffb0;border-radius:8px;background:none;color:#fff;overflow:hidden}
+#pip:hover{border-color:#fff}
+#pip span{position:absolute;left:0;right:0;bottom:0;padding:3px 8px;background:#081c4cd9;font-size:13.5px;line-height:1.35;text-align:left}
+#slowtag{display:inline-block;margin-top:11px;background:#ffd23d;color:#0c1b3a;border-radius:4px;padding:3px 10px;font-weight:600;font-size:14.5px;line-height:1.35}
+
+/* tools */
+#tools{position:absolute;right:16px;bottom:16px;display:flex;gap:6px}
+#tools button{display:flex;align-items:center;gap:7px;min-height:44px;padding:0 12px;border:0;border-radius:6px;background:#081c4cc9;color:#fff;font-weight:500;font-size:15px;white-space:nowrap}
+#tools button:hover{background:#081c4c}
+#tools svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* panel */
+#panel{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:0;background:var(--bg)}
+#tabs{display:flex;border-bottom:1px solid var(--line);padding:0 8px}
+#tabs button{flex:1 1 auto;min-height:48px;border:0;background:none;padding:0 4px;white-space:nowrap;font:600 16.5px/1 var(--head);color:var(--dim);border-bottom:3px solid transparent;margin-bottom:-1px}
+#tabs button[aria-selected=true]{color:var(--ink);border-color:var(--btn)}
+#pages{overflow-y:auto;padding:16px 18px 18px;overscroll-behavior:contain}
+.page h2{font:700 25px/1.12 var(--head);text-wrap:balance}
+.page p{margin-top:9px;max-width:62ch}
+.page .note{color:var(--dim);font-size:15px}
+.page .read{margin-top:12px;padding:9px 12px;border-radius:6px;background:var(--soft);font-weight:500;font-variant-numeric:tabular-nums}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:13px}
+.b{min-height:44px;padding:0 15px;border-radius:6px;border:1.5px solid var(--btn);background:none;color:var(--link);font-weight:600}
+.b:hover{background:var(--soft)}
+.b.main{background:var(--btn);color:#fff}
+.b.main:hover{filter:brightness(1.1)}
+.b:disabled{opacity:.4;cursor:default}
+#tnav{display:flex;align-items:center;gap:10px;margin:12px -18px -18px;padding:10px 18px 12px;position:sticky;bottom:-18px;background:var(--bg);box-shadow:0 -7px 9px -3px var(--bg)}
+#tnav ol{flex:1;display:flex;justify-content:center;list-style:none}
+#tnav li button{width:22px;height:30px;border:0;background:none;padding:0;display:grid;place-content:center}
+#tnav li button::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--line)}
+#tnav li button[aria-current]::before{background:var(--btn);transform:scale(1.35)}
+
+/* controls */
+.grp{margin-top:18px}.grp:first-child{margin-top:0}
+.grp h3{font:700 18px/1.2 var(--head)}
+.ctl{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;margin-top:10px}
+.ctl label{font-weight:500}
+.ctl output{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.ctl input{grid-column:1/-1;width:100%;height:32px;margin:0;appearance:none;-webkit-appearance:none;background:none;cursor:pointer;--c:var(--btn)}
+.ctl input::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(to right,var(--c) var(--f,0%),var(--line) var(--f,0%))}
+.ctl input::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(to right,var(--c) var(--f,0%),var(--line) var(--f,0%))}
+.ctl input::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-9px;border-radius:50%;background:var(--bg);border:5px solid var(--c)}
+.ctl input::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--bg);border:5px solid var(--c)}
+.ctl small{grid-column:1/-1;font-size:14px;line-height:1.35;color:var(--dim)}
+.seg{display:flex;margin-top:10px;border:1.5px solid var(--line);border-radius:7px;overflow:hidden}
+.seg button{flex:1;min-height:42px;border:0;background:none;font-weight:600;font-size:15px;color:var(--dim);padding:0 5px}
+.seg button+button{border-left:1.5px solid var(--line)}
+.seg button[aria-pressed=true],.seg button[aria-selected=true]{background:var(--soft);color:var(--ink)}
+details{margin-top:18px;border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;font-weight:600;min-height:32px}
+details ul{padding-left:19px;margin-top:6px;font-size:15px}
+details li{margin-top:4px}
+a{color:var(--link)}
+
+/* live read-outs */
+#live{border-top:1px solid var(--line);padding:11px 18px 13px}
+#live h3{font:700 17px/1.2 var(--head)}
+.fh{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+#net{font-weight:600;font-size:15px;font-variant-numeric:tabular-nums}
+.fb{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;gap:8px;margin-top:6px;font-size:14px;color:var(--dim)}
+.fb div{display:flex;gap:2px;height:16px}
+.fb i{display:block;height:100%;width:0}
+.fb i:last-child{border-radius:0 4px 4px 0}
+.key{display:grid;grid-template-columns:1fr 1fr;gap:1px 16px;margin-top:7px;font-size:14px}
+.key span{display:flex;align-items:center;gap:6px;color:var(--dim);white-space:nowrap}
+.key span::before{content:"";width:10px;height:10px;border-radius:2px;background:var(--c);flex:none}
+.key b{margin-left:auto;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+#live .seg{margin-top:11px}
+#live .seg button{min-height:36px;font-size:14.5px}
+#plot{position:relative;margin-top:8px;height:152px}
+#plot svg{display:block;width:100%;height:100%;overflow:visible;touch-action:pan-y}
+#plot text{font:13px var(--text);fill:var(--dim)}
+#plot .grid{stroke:var(--line);stroke-width:1}
+#plot .ref{stroke:var(--dim);stroke-width:1.5;stroke-dasharray:6 4}
+#plot .guide{fill:none;stroke:light-dark(#a9b8d6,#4d6299);stroke-width:2;stroke-linejoin:round}
+#plot .run{fill:none;stroke:var(--red);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+#plot .way{fill:var(--dim)}
+#plot .dot{fill:var(--red);stroke:var(--bg);stroke-width:2}
+#plot .cross{stroke:var(--ink);stroke-width:1}
+#tip{position:absolute;top:0;left:0;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:5px;padding:4px 8px;font-size:13.5px;line-height:1.35;white-space:nowrap}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:5px 3px;text-align:right;border-bottom:1px solid var(--line)}
+th{font-weight:500;color:var(--dim);line-height:1.2}
+
+/* parts and challenges */
+#plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:6px;margin-top:13px}
+#plist button{display:flex;align-items:center;gap:8px;min-height:44px;text-align:left;border:1.5px solid var(--line);border-radius:6px;background:none;padding:4px 9px;font-weight:500;font-size:15px;line-height:1.2}
+#plist button i{font-style:normal;font-weight:600;font-size:13px;min-width:22px;height:22px;line-height:22px;text-align:center;border-radius:11px;background:var(--soft)}
+#plist button:hover{background:var(--soft)}
+#plist button[aria-pressed=true]{border-color:var(--btn);background:var(--soft)}
+#jobs{list-style:none;margin-top:12px}
+#jobs li{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:11px 0;border-top:1px solid var(--line)}
+#jobs .tick2{width:24px;height:24px;border-radius:50%;border:2px solid var(--line);display:grid;place-content:center}
+#jobs .done .tick2{background:var(--green);border-color:var(--green)}
+#jobs .tick2 svg{width:14px;height:14px;fill:none;stroke:var(--bg);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;opacity:0}
+#jobs .done .tick2 svg{opacity:1}
+#jobs b{font-weight:600;line-height:1.25}
+#jobs p{grid-column:2/-1;margin:0;font-size:15px;color:var(--dim)}
+#jobs .live p{color:var(--ink)}
+
+/* parts view hides the running read-outs */
+#panel[data-tab=parts] #live{display:none}
+#stage[data-mode=parts] :is(#say,#pip,#ladder,#slowtag){display:none}
+
+/* side pane and phone: valve stays on top while the panel scrolls */
+@media (max-width:979px){
+  html,body{height:auto}
+  body{display:block}#app{display:block}
+  #stage{position:sticky;top:0;z-index:3;overflow:visible}
+  #scene{position:relative;height:min(58vh,520px);inset:auto}
+  #panel{display:block}
+  #pages{overflow:visible}#tnav{bottom:0}
+  #live{border-top:1px solid var(--line)}
+}
+@media (min-width:640px) and (max-width:979px){
+  #panel{display:grid;grid-template:auto auto/minmax(0,1fr) minmax(0,1fr)}
+  #tabs{grid-column:1/-1}
+  #live{border-top:0;border-left:1px solid var(--line)}
+  #panel[data-tab=parts] #pages{grid-column:1/-1}
+  #say{width:206px}#state{font-size:28px}#why{font-size:15px}
+  #pip{width:176px}
+  #tools button{padding:0 11px}
+}
+@container (max-width:880px){#tools .opt{display:none}}
+@container (max-width:715px){#tools .opt2{display:none}}
+@media (max-width:639px){
+  #bar h1{font-size:20px}#wait{inset:0 112px 60px 0;padding:14px;font-size:15px}
+  #scene{height:44vh;min-height:290px}
+  #say{position:static;width:auto;padding:8px 16px 10px;min-height:88px;border-radius:0;background:var(--stage2)}
+  #state{font-size:23px}#why{margin-top:2px;font-size:15px;line-height:1.35}
+  #ladder{right:10px;top:10px;bottom:62px;width:104px}
+  #pnow{font-size:24px;right:9px;top:8px}#track,#ticks{top:40px;right:9px;bottom:9px}
+  #pip{left:8px;bottom:10px;width:92px;aspect-ratio:.94}
+  #pip span{font-size:13px;padding:2px 6px}
+  #tools{right:10px;bottom:10px;gap:6px}
+  #tools button{width:44px;padding:0;justify-content:center}#tools button span{display:none}
+  #slowtag{position:absolute;top:10px;left:10px;margin:0;font-size:13.5px;padding:2px 8px}
+  #pages{padding:14px 16px 16px}#live{padding:12px 16px 20px}
+  #tnav{margin:12px -16px -16px;padding:10px 16px}
+  #tabs{padding:0 6px}#tabs button{padding:0 4px;font-size:16px}
+}
+@media (min-width:980px) and (max-height:700px){#panel{display:block;overflow-y:auto}#pages{overflow:visible}}
+@media (min-width:640px) and (max-height:480px){
+  html,body{height:100%}body{display:flex}
+  #bar{min-height:40px;padding-block:3px}#bar h1{font-size:19px}
+  #app{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(300px,1fr)}
+  #stage{position:relative}#scene{position:absolute;inset:0;height:auto}
+  #panel{display:block;overflow-y:auto}#live{border-left:0;border-top:1px solid var(--line)}
+  #say{width:176px;padding:7px 10px 8px}#state{font-size:21px}#why{font-size:13.5px;line-height:1.3;margin-top:3px}
+  #pip{width:112px}#tools button{width:44px;padding:0;justify-content:center}#tools button span{display:none}
+  #ladder{width:104px;bottom:68px;top:10px}#pnow{font-size:23px;top:7px}#track,#ticks{top:36px;bottom:8px}
+}
+</style>
+</head>
+<body>
+<claude-header id="bar"><h1>Inside a pressure safety valve</h1></claude-header>
+<main id="app">
+  <section id="stage" aria-label="The valve">
+    <div id="scene">
+      <canvas id="gl" tabindex="0" role="img" aria-label="3D cutaway of a pressure safety valve on a vessel. Drag to turn it, scroll or pinch to zoom. With the keyboard, arrow keys turn it and plus or minus zoom."></canvas>
+      <svg id="leads" aria-hidden="true"></svg>
+      <div id="tags"></div>
+      <p id="wait">Loading the 3D valve…</p>
+      <div id="ladder" aria-hidden="true">
+        <div id="pnow"><span id="pval">8.0</span><small>barg</small></div>
+        <div id="track"><div id="fill"></div></div>
+        <div id="ticks"></div>
+      </div>
+      <button id="pip" type="button" hidden aria-label="Swap the main view with the close-up"><span id="pipcap">Seat close-up</span></button>
+      <div id="tools" role="toolbar" aria-label="View">
+        <button id="bPlay" type="button"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg><span class="opt">Pause</span></button>
+        <button id="bSpeed" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M10 2h4"/></svg><span class="opt2">Slow-mo: auto</span></button>
+        <button id="bCut" type="button"><svg viewBox="0 0 24 24"><path d="M12 3v18M12 4a8 8 0 0 0 0 16"/><path d="M15 5.5a8 8 0 0 1 0 13" stroke-dasharray="2 3.4"/></svg><span>Whole valve</span></button>
+        <button id="bView" type="button"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16 16l5 5M8.5 11h5M11 8.5v5"/></svg><span>Close-up</span></button>
+        <button id="bSound" type="button" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5z"/><path id="waves" d="M16 9l5 6M21 9l-5 6"/></svg><span class="opt">Sound off</span></button>
+      </div>
+    </div>
+    <div id="say"><strong id="state" role="status">Shut</strong><p id="why">The spring is stronger than the gas.</p><span id="slowtag" hidden>Slowed 40 times</span></div>
+  </section>
+
+  <section id="panel" aria-label="Lessons and controls">
+    <div id="tabs" role="tablist" aria-label="Ways to learn">
+      <button type="button" role="tab" id="t-tour" aria-controls="pages" aria-selected="true">Guided tour</button>
+      <button type="button" role="tab" id="t-run" aria-controls="pages" aria-selected="false">Run it</button>
+      <button type="button" role="tab" id="t-parts" aria-controls="pages" aria-selected="false">Parts</button>
+      <button type="button" role="tab" id="t-jobs" aria-controls="pages" aria-selected="false">Challenges</button>
+    </div>
+    <div id="pages" role="tabpanel" aria-labelledby="t-tour">
+      <div class="page" id="p-tour">
+        <h2 id="tt">What a PSV is for</h2>
+        <div id="tx"><p>This valve guards the vessel below it.</p></div>
+        <div id="tctl"></div>
+        <div id="tact" class="row"></div>
+        <p id="tread" class="read" hidden></p>
+        <nav id="tnav" aria-label="Tour steps"><button type="button" class="b" id="tback">Back</button><ol id="tdots"></ol><button type="button" class="b main" id="tnext">Next</button></nav>
+      </div>
+      <div class="page" id="p-run" hidden>
+        <div class="grp"><h3>The process</h3><div id="g-process"></div>
+          <div class="seg" role="group" aria-label="Quick settings"><button type="button" data-load="0">Normal</button><button type="button" data-load="0.4">Upset</button><button type="button" data-load="0.95">Full load</button><button type="button" data-load="1.2">Overload</button></div></div>
+        <div class="grp"><h3>The valve</h3><div class="seg" id="type" role="group" aria-label="Valve type"><button type="button" data-bel="0" aria-pressed="true">Conventional</button><button type="button" data-bel="1" aria-pressed="false">Balanced bellows</button></div><div id="g-valve"></div></div>
+        <div class="grp"><h3>The piping</h3><div id="g-pipe"></div></div>
+        <div class="row"><button type="button" class="b" id="reset">Reset all settings</button></div>
+        <details><summary>What is real here, and what is simplified</summary>
+          <ul>
+            <li>Worked out as in practice: force = pressure × area, spring force = rate × squeeze, critical gas flow by the API 520 equation, and the vessel's mass balance (5 m³ of air at 27 °C).</li>
+            <li>Fitted, not calculated: how the huddling chamber's push changes with lift. It is shaped to give typical behaviour: a pop at set pressure, about 6 to 7% blowdown and full lift within 10% overpressure.</li>
+            <li>The valve is drawn from typical sizes for a 2 J 3 flanged valve (API 526), not from any maker's drawing.</li>
+            <li>It covers gas and vapour. Liquid relief valves open more gradually, and pilot-operated valves work differently.</li>
+            <li>It is for learning. Do not size or set a real valve with it.</li>
+            <li>Based on API 520 Parts I and II, API 526 and API 527, and on <a href="https://valvemagazine.com/articles/pressure-relief-valve-basics-spring-loaded-safety-relief-valves/">Valve Magazine's introduction to spring-loaded relief valves</a>.</li>
+          </ul></details>
+      </div>
+      <div class="page" id="p-parts" hidden>
+        <h2 id="pname">Pick a part</h2><p id="pwhat">Choose one here, or tap it on the valve. Everything else fades so you can see where it sits.</p><p id="ptip" class="note"></p>
+        <div id="plist"></div>
+      </div>
+      <div class="page" id="p-jobs" hidden>
+        <h2>Can you run it?</h2><p>Each one starts the valve in the right state. The page checks your answer as you go.</p>
+        <ol id="jobs"></ol>
+      </div>
+    </div>
+    <div id="live">
+      <div class="fh"><h3>Forces on the disc</h3><span id="net">192 N holding it shut</span></div>
+      <div class="fb"><span>Up</span><div><i id="fSeat" style="background:var(--red)"></i><i id="fBoost" style="background:var(--orange)"></i></div></div>
+      <div class="fb"><span>Down</span><div><i id="fBack" style="background:var(--violet)"></i><i id="fSpring" style="background:var(--yellow)"></i></div></div>
+      <div class="key"><span style="--c:var(--red)">Gas on the disc<b id="nSeat"></b></span><span style="--c:var(--yellow)">Spring<b id="nSpring"></b></span><span style="--c:var(--orange)">Huddling chamber<b id="nBoost"></b></span><span style="--c:var(--violet)">Back pressure<b id="nBack"></b></span></div>
+      <div class="seg" id="charts" role="tablist" aria-label="Chart"><button type="button" role="tab" data-c="lift" aria-selected="true">Lift curve</button><button type="button" role="tab" data-c="time" aria-selected="false">Over time</button><button type="button" role="tab" data-c="log" aria-selected="false">Past pops</button></div>
+      <div id="plot"><svg id="chart" role="img" aria-label="Chart of disc lift against vessel pressure"></svg><div id="tip" hidden></div><div id="logbox" hidden></div></div>
+    </div>
+  </section>
+</main>
+<script>
+{
+/* ------------------------------------------------------------------
+   1. PHYSICS: a spring-loaded PSV on a gas vessel
+   SI units inside (Pa, m, N, kg, s). Pressures are gauge unless "abs".
+   Teaching model: real relations for flow, spring and vessel. The extra
+   lift from the huddling chamber is a fitted curve, not a CFD result.
+   ------------------------------------------------------------------ */
+const BAR = 1e5, ATM = 1.013e5;
+
+const VALVE = {
+  bore: 0.0345,        // nozzle throat diameter
+  seatR: 0.0182,       // mean seat radius: the area the gas pushes on when shut
+  liftMax: 0.0104,     // lift stop, about 0.30 x bore
+  aEff: 830e-6,        // API 526 "J" effective discharge area
+  Kd: 0.975,           // API 520 coefficient of discharge, gas
+  k: 17000,            // spring rate, N/m
+  mass: 1.3,           // disc, holder, spindle, washer and a third of the spring
+  zeta: 0.24,          // damping ratio of the moving parts
+  pitch: 0.002         // adjusting screw thread pitch
+};
+VALVE.aSeat = Math.PI * VALVE.seatR ** 2;
+
+const GAS = { name: 'air', M: 0.02897, k: 1.4, T: 300, R: 8.314 };
+const VESSEL = { V: 5, MAWP: 10 * BAR, Pop: 8 * BAR };   // 5 m3 drum
+
+const lerp = (a, b, t) => a + (b - a) * t;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+/* Smooth curve through points without overshoot (monotone cubic). */
+function pchip(xs, ys) {
+  const n = xs.length, h = [], d = [], m = [];
+  for (let i = 0; i < n - 1; i++) { h[i] = xs[i + 1] - xs[i]; d[i] = (ys[i + 1] - ys[i]) / h[i]; }
+  m[0] = d[0]; m[n - 1] = d[n - 2];
+  for (let i = 1; i < n - 1; i++) {
+    if (d[i - 1] * d[i] <= 0) m[i] = 0;
+    else { const a = 2 * h[i] + h[i - 1], b = h[i] + 2 * h[i - 1]; m[i] = (a + b) / (a / d[i - 1] + b / d[i]); }
+  }
+  return x => {
+    let i = 0; while (i < n - 2 && x > xs[i + 1]) i++;
+    const t = (x - xs[i]) / h[i], t2 = t * t, t3 = t2 * t;
+    return (2 * t3 - 3 * t2 + 1) * ys[i] + (t3 - 2 * t2 + t) * h[i] * m[i] + (3 * t2 - 2 * t3) * ys[i + 1] + (t3 - t2) * h[i] * m[i + 1];
+  };
+}
+
+/* Blowdown ring height r (0 low, 1 high) shapes the lift curve: the inlet
+   pressure, as a share of set pressure, that balances the disc at each lift.
+     sim   how far below set the first gas leaks past the seat
+     bd    blowdown: how far below set the disc drops shut
+     full  pressure needed to reach the lift stop                            */
+function ringShape(r) {
+  const low = [0.032, 0.050, 0.022, 0.50, 1.030, 1.095],
+        mid = [0.016, 0.030, 0.068, 0.45, 0.985, 1.055],
+        high = [0.004, 0.015, 0.130, 0.42, 0.925, 0.990];
+  const [a, b, t] = r < 0.5 ? [low, mid, r * 2] : [mid, high, r * 2 - 1];
+  const [sim, xs, bd, xf, g75, full] = a.map((v, i) => lerp(v, b[i], t));
+  return { sim, bd, full, g: pchip([0, xs, xs + 0.07, 0.22, xf, 0.76, 1], [1 - sim, 1, 1 - 0.32 * bd, 1 - 0.74 * bd, 1 - bd, g75, full]) };
+}
+
+/* Lift factor: upward gas force / (pressure x seat area), looked up by lift. */
+const LUT = 1000;
+function liftTable(r) {
+  const s = ringShape(r), kap = VALVE.k * VALVE.liftMax / (VESSEL.MAWP * VALVE.aSeat), t = new Float64Array(LUT + 2);
+  for (let i = 0; i <= LUT; i++) { const xh = i / LUT; t[i] = (1 - s.sim + kap * xh) / s.g(xh); }
+  t[LUT + 1] = t[LUT];
+  return t;
+}
+const factor = (tab, xh) => { const u = clamp(xh, 0, 1) * LUT, i = u | 0; return tab[i] + (tab[i + 1] - tab[i]) * (u - i); };
+
+/* Discharge area: the gap round the disc (pi D x) until lift = D/4, then the bore. */
+const N_BLEND = 10;
+const areaRaw = xh => { const c = 4 * xh * VALVE.liftMax / VALVE.bore; return c <= 0 ? 0 : (c ** -N_BLEND + 1) ** (-1 / N_BLEND); };
+const AREA_FULL = areaRaw(1);
+const areaRel = xh => areaRaw(clamp(xh, 0, 1)) / AREA_FULL;
+
+/* Mass flow through the nozzle, kg/s. Critical flow, with the subcritical correction. */
+const { k: gk, M: gM, R: gR, T: gT } = GAS;
+const CHOKE = Math.sqrt(gk * gM / (gR * gT)) * (2 / (gk + 1)) ** ((gk + 1) / (2 * (gk - 1)));
+const R_CRIT = (2 / (gk + 1)) ** (gk / (gk - 1));
+const SUB_CRIT = Math.sqrt(2 / (gk - 1) * (R_CRIT ** (2 / gk) - R_CRIT ** ((gk + 1) / gk)));
+function massFlow(xh, pIn, pOut) {
+  if (xh <= 0) return 0;
+  const p1 = pIn + ATM, r = clamp((pOut + ATM) / p1, 0, 1);
+  const f = r <= R_CRIT ? 1 : Math.sqrt(Math.max(0, 2 / (gk - 1) * (r ** (2 / gk) - r ** ((gk + 1) / gk)))) / SUB_CRIT;
+  return VALVE.Kd * VALVE.aEff * areaRel(xh) * p1 * CHOKE * f;
+}
+const W_RATED = massFlow(1, 1.1 * VESSEL.MAWP, 0);        // at 10 barg set, 10% overpressure
+const PIPE_W = 150, PIPE_Z = 0.55;                       // inlet pipe: natural frequency rad/s, damping ratio
+const DP_PER_KG = gR * gT / (gM * VESSEL.V);              // Pa of vessel pressure per kg of gas
+
+/* Spring preload that makes the valve pop at pSet on the test bench. */
+function preload(pSet, tab) {
+  let best = Infinity;
+  for (let xh = 0; xh < 0.15; xh += 0.0005) {
+    const f = pSet * VALVE.aSeat * factor(tab, xh) - VALVE.k * xh * VALVE.liftMax;
+    if (f < best) best = f; else if (f > best + 0.5) break;
+  }
+  return best;
+}
+
+class PsvSim {
+  constructor() {
+    this.set = {                 // what the learner can change
+      load: 0,                   // gas flowing in, share of rated capacity
+      pSet: 10, ring: 0.5,       // barg; 0..1
+      inlet: 0.02,               // inlet pipe loss at rated flow, share of set
+      superB: 0,                 // constant header pressure, barg
+      builtUp: 0.03,             // built-up back pressure at rated flow, share of set
+      bellows: false
+    };
+    this.reset();
+  }
+  reset(pBar = 8) {
+    Object.assign(this, { t: 0, Pv: pBar * BAR, x: 0, v: 0, W: 0, hold: null, tripped: false,
+      open: false, impacts: [], impactV: 0, turns: [], ext: 0, dir: 1, log: [], last: null, cyc: null, crack: null, t0: 0 });
+    this.apply();
+    this.Pin = this.Pv; this.vIn = 0; this.Pb = this.superB;
+  }
+  apply() {                      // call after changing this.set
+    const s = this.set;
+    if (this.ringWas !== s.ring) { this.tab = liftTable(s.ring); this.shape = ringShape(s.ring); this.ringWas = s.ring; }
+    this.bellows = s.bellows;
+    this.pSet = s.pSet * BAR;
+    this.F0 = preload(this.pSet, this.tab);
+    this.superB = s.superB * BAR;
+  }
+  get xh() { return this.x / VALVE.liftMax; }
+
+  /* All vertical forces on the disc, N. Back pressure acts on top of the disc
+     unless a bellows shields it. */
+  forces(xh = this.xh, pIn = this.Pin, pB = this.Pb) {
+    const A = VALVE.aSeat, phi = factor(this.tab, xh), dp = Math.max(0, pIn - pB);
+    const seat = pIn * A * Math.min(1, phi), boost = dp * A * Math.max(0, phi - 1);
+    const back = this.bellows ? 0 : pB * A * Math.min(1, phi), spring = this.F0 + VALVE.k * xh * VALVE.liftMax;
+    return { seat, boost, back, spring, net: seat + boost - back - spring };
+  }
+
+  step(dt) {
+    const { k, mass, liftMax } = VALVE, s = this.set, xh = this.x / liftMax;
+    const W = massFlow(xh, this.Pin, this.Pb), q = W / W_RATED;
+    this.W = W;
+    // pressures: vessel, valve inlet (after the inlet pipe), valve outlet
+    if (this.hold != null) {
+      const d = this.hold * BAR - this.Pv, most = 0.9 * BAR * dt;
+      this.Pv += clamp(d, -most, most);
+    } else {
+      this.Pv += DP_PER_KG * ((this.tripped ? 0 : s.load * W_RATED) - W) * dt;
+      if (s.load <= 0 && this.x === 0 && this.Pv > VESSEL.Pop) this.Pv += (VESSEL.Pop - this.Pv) * dt / 3.5;  // normal pressure control
+    }
+    // the gas column in the inlet pipe responds like a damped spring; the outlet chamber takes about 4 ms
+    this.vIn += (PIPE_W ** 2 * (this.Pv - s.inlet * this.pSet * q * q - this.Pin) - 2 * PIPE_Z * PIPE_W * this.vIn) * dt;
+    this.Pin += this.vIn * dt;
+    this.Pb += (this.superB + s.builtUp * this.pSet * q * q - this.Pb) * Math.min(1, dt / 0.004);
+    // the disc: m x'' = gas forces - spring - damping
+    const f = this.forces(xh).net;
+    if (this.x > 0 || f > 0) {
+      this.v += (f - 2 * VALVE.zeta * Math.sqrt(k * mass) * this.v) / mass * dt;
+      this.x += this.v * dt;
+      if (this.x >= liftMax) { this.x = liftMax; if (this.v > 0) this.v *= -0.12; }
+      if (this.x <= 0) {
+        const hit = -this.v; this.x = 0; this.v = hit > 0.06 ? hit * 0.12 : 0;
+        if (hit > 0.06) { this.impacts.push(this.t); this.impactV = hit; if (this.impacts.length > 40) this.impacts.shift(); }
+      }
+    }
+    this.t += dt;
+    this.watch(xh);
+  }
+  watch(xh) {                    // pop, peak and reseat for the read-outs, and swings for flutter
+    if ((xh - this.ext) * this.dir > 0) this.ext = xh;
+    else if (Math.abs(xh - this.ext) > 0.15) { this.dir = -this.dir; this.ext = xh; this.turns.push(this.t); if (this.turns.length > 12) this.turns.shift(); }
+    if (!this.open) {
+      if (xh < 0.06) { this.crack = this.Pv; this.t0 = this.t; }
+      if (xh > 0.12) {
+        this.open = true;
+        this.cyc = { pop: this.crack ?? this.Pv, peak: this.Pv, maxLift: xh, tOpen: null, t0: this.t0 };
+        this.log.push({ kind: 'pop', t: this.t, p: this.cyc.pop });
+      }
+      return;
+    }
+    const c = this.cyc;
+    if (this.Pv > c.peak) c.peak = this.Pv;
+    if (xh > c.maxLift) c.maxLift = xh;
+    if (c.tOpen == null && (xh > 0.7 || (this.v <= 0 && this.t - c.t0 > 0.004))) c.tOpen = this.t - c.t0;
+    if (this.x === 0) {
+      this.open = false;
+      this.last = { ...c, close: this.Pv, blowdown: (this.pSet - this.Pv) / this.pSet, tClose: this.t };
+      this.log.push({ kind: 'close', t: this.t, p: this.Pv });
+      if (this.log.length > 60) this.log.splice(0, 20);
+    }
+  }
+  /* API wording: chatter hits the seat, flutter swings without touching it. The bounce just after a pop is neither. */
+  get fluttering() { const n = this.turns.length; return n >= 5 && this.t - this.turns[n - 5] < 0.5 && !this.chattering && !!this.cyc && this.turns[n - 5] > this.cyc.t0 + 0.4; }
+  get chattering() { const n = this.impacts.length; return n >= 4 && this.t - this.impacts[n - 4] < 0.6; }
+
+  /* Static curve: the vessel pressure that balances the disc at each lift. */
+  curve(n = 160) {
+    const s = this.set, pts = [], A = VALVE.aSeat;
+    for (let i = 0; i <= n; i++) {
+      const xh = (i / n) ** 1.6, phi = factor(this.tab, xh), sp = this.F0 + VALVE.k * xh * VALVE.liftMax;
+      let pin = this.pSet, pb = this.superB, q = 0;
+      for (let j = 0; j < 14; j++) {
+        q = massFlow(xh, pin, pb) / W_RATED;
+        pb = this.superB + s.builtUp * this.pSet * q * q;
+        const lo = Math.min(1, phi), ex = Math.max(0, phi - 1);
+        pin = (sp / A + pb * (ex + (this.bellows ? 0 : lo))) / phi;
+      }
+      pts.push([(pin + s.inlet * this.pSet * q * q) / BAR, xh]);
+    }
+    return pts;                  // [barg, lift share]
+  }
+  landmarks() {                  // first leak, pop, reseat and full lift, from that curve
+    const c = this.curve(); let pop = c[0];
+    for (const p of c) { if (p[1] > 0.15) break; if (p[0] > pop[0]) pop = p; }
+    let shut = null;
+    for (const p of c) if (p[1] > pop[1] && (!shut || p[0] < shut[0])) shut = p;
+    return { start: c[0][0], pop: pop[0], popLift: pop[1], shut: Math.min(shut[0], pop[0]), shutLift: shut[1], full: c[c.length - 1][0], curve: c };
+  }
+}
+
+/* ------------------------------------------------------------------
+   2. THE VALVE IN 3D
+   Millimetres. y = 0 is the seat. The section plane is z = 0: the rear
+   half (z < 0) always shows, the front half lifts away in cutaway view.
+   Every turned part is one closed outline [radius, height, corner radius],
+   listed anticlockwise, and revolved.
+   ------------------------------------------------------------------ */
+const OUT_Y = 8, OUT_R = 38, BOWL_R = 58;                 // outlet axis height, outlet bore, body bowl radius
+const SPRING_LOW = 111, SPRING_HIGH = 211;                // spring seats at 10 barg, valve shut
+
+/* Round the corners of an outline. */
+function rounded(pts, n = 5) {
+  const out = [], L = pts.length;
+  for (let i = 0; i < L; i++) {
+    const [x, y, r = 0] = pts[i];
+    if (!r) { out.push([x, y]); continue; }
+    const a = pts[(i + L - 1) % L], b = pts[(i + 1) % L];
+    let ux = a[0] - x, uy = a[1] - y, vx = b[0] - x, vy = b[1] - y;
+    const lu = Math.hypot(ux, uy), lv = Math.hypot(vx, vy); ux /= lu; uy /= lu; vx /= lv; vy /= lv;
+    const half = Math.acos(clamp(ux * vx + uy * vy, -1, 1)) / 2;
+    if (half > 1.55) { out.push([x, y]); continue; }
+    const d = Math.min(r / Math.tan(half), lu * 0.48, lv * 0.48), R = d * Math.tan(half);
+    const bx = ux + vx, by = uy + vy, bl = Math.hypot(bx, by), h = R / Math.sin(half);
+    const cx = x + bx / bl * h, cy = y + by / bl * h;
+    let a0 = Math.atan2(y + uy * d - cy, x + ux * d - cx), a1 = Math.atan2(y + vy * d - cy, x + vx * d - cx);
+    while (a1 - a0 > Math.PI) a1 -= 2 * Math.PI; while (a1 - a0 < -Math.PI) a1 += 2 * Math.PI;
+    for (let k = 0; k <= n; k++) { const t = a0 + (a1 - a0) * k / n; out.push([cx + R * Math.cos(t), cy + R * Math.sin(t)]); }
+  }
+  return out;
+}
+/* Saw-tooth thread between two heights, going up (dir 1) or down (dir -1). */
+function thread(r, y0, y1, pitch, depth) {
+  const n = Math.round(Math.abs(y1 - y0) / pitch), out = [];
+  for (let i = 0; i < n; i++) { const y = lerp(y0, y1, i / n), q = (y1 - y0) / n; out.push([r - depth, y], [r, y + q * 0.5]); }
+  out.push([r - depth, y1]);
+  return out;
+}
+/* Part of an open line between two heights (line must rise steadily). */
+function slice(line, lo, hi) {
+  const at = y => { for (let i = 1; i < line.length; i++) { const [x0, y0] = line[i - 1], [x1, y1] = line[i]; if (y <= y1) return [lerp(x0, x1, y1 === y0 ? 0 : (y - y0) / (y1 - y0)), y]; } return line[line.length - 1]; };
+  return [at(lo), ...line.filter(p => p[1] > lo + 1e-3 && p[1] < hi - 1e-3), at(hi)];
+}
+
+/* Revolve an outline from angle a0 to a1. Shallow corners shade smooth, sharp ones stay sharp. */
+function revolve(poly, a0, a1, seg = 48) {
+  const P = [], N = [], U = [], I = [], C = [], L = poly.length, nrm = [];
+  for (let i = 0; i < L; i++) { const a = poly[i], b = poly[(i + 1) % L], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; nrm[i] = [dy / l, -dx / l, l]; }
+  let s = 0;
+  for (let i = 0; i < L; i++) {
+    const a = poly[i], b = poly[(i + 1) % L], e = nrm[i];
+    if ((a[0] < 1e-4 && b[0] < 1e-4) || e[2] < 1e-5) continue;
+    const blend = (m) => { const c = m[0] * e[0] + m[1] * e[1]; if (c < 0.72) return e; const x = m[0] + e[0], y = m[1] + e[1], l = Math.hypot(x, y); return [x / l, y / l]; };
+    const na = blend(nrm[(i + L - 1) % L]), nb = blend(nrm[(i + 1) % L]), base = P.length / 3;
+    for (let j = 0; j <= seg; j++) {
+      const t = lerp(a0, a1, j / seg), c = Math.cos(t), sn = Math.sin(t);
+      P.push(a[0] * c, a[1], a[0] * sn, b[0] * c, b[1], b[0] * sn);
+      N.push(na[0] * c, na[1], na[0] * sn, nb[0] * c, nb[1], nb[0] * sn); { const w = e[0] < -0.12 ? 0 : 1; C.push(w, w, w, w, w, w); }
+      const v = t * Math.max(a[0], b[0]) / 70; U.push(s / 70, v, (s + e[2]) / 70, v);
+      if (j < seg) { const q = base + j * 2; I.push(q, q + 1, q + 3, q, q + 3, q + 2); }
+    }
+    s += e[2];
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+  g.setAttribute('outside', new THREE.Float32BufferAttribute(C.filter((v, i) => i % 3 === 0), 1));
+  g.setIndex(I);
+  return g;
+}
+/* The flat cut faces of a turned part: left and right, or one piece if it is solid on the axis. */
+function cutLoops(poly) {
+  const i0 = poly.findIndex((p, i) => p[0] < 1e-4 && poly[(i + 1) % poly.length][0] >= 1e-4);
+  if (i0 < 0) return [poly, poly.map(([x, y]) => [-x, y]).reverse()];
+  const r = [...poly.slice(i0), ...poly.slice(0, i0)].filter((p, i, a) => p[0] >= 1e-4 || i === 0 || i === a.length - 1);
+  return [[...r, ...r.slice().reverse().map(([x, y]) => [-x, y]).filter(p => p[0] < -1e-4)]];
+}
+const faceGeo = loop => new THREE.ShapeGeometry(new THREE.Shape(loop.map(p => new THREE.Vector2(p[0], p[1]))));
+/* A thin dark edge just inside each cut face. */
+function edgeGeo(loop, w) {
+  const L = loop.length, P = [], I = [], q = loop.filter((p, i) => { const n = loop[(i + 1) % L]; return Math.hypot(n[0] - p[0], n[1] - p[1]) > 1e-3; }), n = q.length;
+  for (let i = 0; i < n; i++) {
+    const a = q[(i + n - 1) % n], b = q[i], c = q[(i + 1) % n];
+    let ux = b[0] - a[0], uy = b[1] - a[1], vx = c[0] - b[0], vy = c[1] - b[1]; const lu = Math.hypot(ux, uy), lv = Math.hypot(vx, vy); ux /= lu; uy /= lu; vx /= lv; vy /= lv;
+    let mx = -uy - vy, my = ux + vx; const ml = Math.hypot(mx, my) || 1; mx /= ml; my /= ml;
+    const k = w / Math.max(0.35, mx * -uy + my * ux);
+    P.push(b[0], b[1], 0, b[0] + mx * k, b[1] + my * k, 0);
+    const j = (i + 1) % n; I.push(i * 2, j * 2, j * 2 + 1, i * 2, j * 2 + 1, i * 2 + 1);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); return g;
+}
+
+/* Section hatching drawn in the shader, so it stays crisp at any zoom. */
+function hatchMaterial(angle, gap, paper = '#f7faff', world = 0) {
+  return new THREE.ShaderMaterial({
+    uniforms: { paper: { value: new THREE.Color(paper) }, ink: { value: new THREE.Color('#2f66d8') }, glow: { value: new THREE.Color('#ffd23d') }, hot: { value: 0 }, alpha: { value: 1 }, dim: { value: 1 }, dir: { value: new THREE.Vector2(Math.cos(angle), Math.sin(angle)) }, gap: { value: gap } },
+    defines: { WORLD: world },
+    vertexShader: 'varying vec2 p; void main(){ p = WORLD == 1 ? (modelMatrix*vec4(position,1.)).xy : position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+    fragmentShader: `varying vec2 p; uniform vec3 paper, ink, glow; uniform vec2 dir; uniform float gap, hot, alpha, dim;
+      void main(){ float u = dot(p,dir)/gap, w = fwidth(u), f = abs(fract(u)-.5), h = max(.05,.55*w);
+        float line = (1.-smoothstep(h-.5*w,h+.5*w,f))*(1.-smoothstep(.28,.6,w))*.62;
+        gl_FragColor = vec4(mix(mix(paper,glow,hot*.75),ink,line)*dim,alpha);
+        #include <colorspace_fragment>
+      }`,
+    side: THREE.DoubleSide
+  });
+}
+/* Paint outside, pale primer inside. rule (optional) is a GLSL test on q (mm)
+   that removes surface where another shape passes through it. */
+function coated(mat, inside, rule = '') {
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.inside = { value: new THREE.Color(inside) };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float outside; varying float vOut; varying vec3 vq;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvq = position; vOut = outside;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 inside; varying float vOut; varying vec3 vq;')
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + (rule ? `{ vec3 q = vq; if (${rule}) discard; }` : ''))
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(inside, diffuseColor.rgb, step(.5, vOut));');
+  };
+  mat.customProgramCacheKey = () => 'coat' + rule;
+  return mat;
+}
+
+/* ---- the parts list: name, what it does, a practical note, and where its label points ---- */
+const PARTS = {
+  nozzle: { name: 'Nozzle', at: [-21, -52], what: 'The inlet passage. Its polished top edge is the seat. Its narrowest bore sets how much gas the valve can pass, so this is the orifice you size (here API letter J, 830 mm²).', tip: 'On a full-nozzle valve like this one, only the nozzle and disc touch the process fluid while the valve is shut.' },
+  ring: { name: 'Blowdown ring', at: [-26.5, -14], what: 'Screws up and down on the nozzle. It narrows or opens the gap under the disc holder, which sets how strong the pop is and how far pressure must fall before the valve shuts.', tip: 'Also called the nozzle ring or adjusting ring. Raise it: less simmer, more blowdown. Lower it: the opposite.' },
+  pin: { name: 'Ring pin', at: [-66, -17], what: 'A screw through the body that drops into a notch on the blowdown ring, so vibration cannot turn it.', tip: 'It is wired and sealed after the shop test.' },
+  disc: { name: 'Disc', at: [11, 5], what: 'The moving half of the seal. Gas pushes on its underside. When shut, it sits on the nozzle with a narrow metal-to-metal ring of contact.', tip: 'Seat leakage is checked at 90% of set pressure (API 527). Dirt or a chatter-damaged face makes it pass.' },
+  holder: { name: 'Disc holder', at: [30, 10], what: 'Carries the disc. Its skirt reaches out past the seat and forms the huddling chamber: a bigger area for escaping gas to push on. That extra push makes the valve pop.', tip: 'The skirt also turns the jet downwards, which adds lift.' },
+  guide: { name: 'Guide', at: [52, 62], what: 'Keeps the disc holder square to the nozzle as it slides up and down.', tip: 'Corrosion or deposits here can make the valve stick. Bellows also protect it from the process fluid.' },
+  spindle: { name: 'Spindle', at: [3, 97], what: 'Passes the spring force down to the disc.', tip: 'A lifting lever, where fitted, pulls this rod up for a test.' },
+  spring: { name: 'Spring', at: [-29, 158], what: 'Holds the valve shut. Its force is the set pressure times the seat area: about 1,000 N here, like a 100 kg weight.', tip: 'Each spring covers only a narrow range. A big change of set pressure needs a new spring, not just more turns.' },
+  washers: { name: 'Spring washers', at: [30, 213.5], what: 'Spread the spring load evenly so the spring does not tilt.', tip: '' },
+  screw: { name: 'Adjusting screw', at: [9, 292], what: 'Squeezes the spring from above. Screw it down: more spring force, higher set pressure.', tip: 'Set by an authorised shop, then locked and sealed. Not something to adjust on the plant.' },
+  locknut: { name: 'Lock nut', at: [-20, 282], what: 'Stops the adjusting screw from turning on its own.', tip: '' },
+  bonnet: { name: 'Bonnet', at: [-46.5, 176], what: 'Houses the spring.', tip: 'Conventional valve: closed, so its inside sits at outlet pressure. Bellows valve: vented to atmosphere.' },
+  vent: { name: 'Bonnet vent', at: [-52, 108], what: 'Plugged on a conventional valve. On a bellows valve it must stay open: it keeps the space above the bellows at atmospheric pressure.', tip: 'Gas coming out of an open bonnet vent means the bellows has failed.' },
+  cap: { name: 'Cap', at: [-26, 306], what: 'Covers the adjusting screw and is sealed with wire and lead.', tip: 'A broken seal means the set pressure can no longer be trusted.' },
+  body: { name: 'Body', at: [-64.5, 22], what: 'Collects the gas that comes over the seat and turns it to the outlet.', tip: 'The outlet flange is bigger than the inlet because the gas expands as its pressure drops.' },
+  bellows: { name: 'Bellows', at: [-19, 40], what: 'A flexible metal tube with the same area as the seat. It keeps back pressure off the top of the disc, so the valve still opens at its set pressure.', tip: 'Used when header pressure changes, or built-up back pressure is above about 10% of set.' },
+  outlet: { name: 'Outlet pipe', at: [172, 50], what: 'Carries the gas to the flare header or a safe vent.', tip: 'Must be large enough to keep back pressure low.' },
+  inletpipe: { name: 'Inlet pipe', at: [-29, -165], what: 'Joins the valve to the vessel. Short and wide is best.', tip: 'Usual rule: lose no more than 3% of set pressure between vessel and valve.' },
+  vessel: { name: 'Vessel', at: [-72, -203], what: 'The equipment being protected. Its MAWP (maximum allowable working pressure) here is 10 barg.', tip: 'A single PSV must keep it at or below 110% of MAWP, or 121% in a fire.' }
+};
+
+function buildValve() {
+  const root = new THREE.Group(), parts = {}, REAR = [Math.PI, 2 * Math.PI], FRONT = [0, Math.PI], ALL = [0, 2 * Math.PI];
+  const moving = new THREE.Group(), stem = new THREE.Group(); root.add(moving);
+
+  /* ---- finishes ---- */
+  const cast = castNormals();
+  const finish = {
+    paint: (colour = '#7590c0', rule) => coated(new THREE.MeshPhysicalMaterial({ color: colour, roughness: 0.48, metalness: 0.1, normalMap: cast, normalScale: new THREE.Vector2(0.4, 0.4), clearcoat: 0.45, clearcoatRoughness: 0.35, envMapIntensity: 0.9 }), '#e3e9f1', rule),
+    metal: rule => coated(new THREE.MeshStandardMaterial({ color: '#b4bcc8', roughness: 0.4, metalness: 1, envMapIntensity: 1.1 }), '#b4bcc8', rule),
+    steel: () => new THREE.MeshStandardMaterial({ color: '#ccd2da', roughness: 0.26, metalness: 1, envMapIntensity: 1.15 }),
+    satin: () => new THREE.MeshStandardMaterial({ color: '#b4bcc8', roughness: 0.4, metalness: 1, envMapIntensity: 1.1 }),
+    dark: () => new THREE.MeshStandardMaterial({ color: '#6d7788', roughness: 0.42, metalness: 0.9, envMapIntensity: 1.1 }),
+    yellow: () => new THREE.MeshPhysicalMaterial({ color: '#ffc800', roughness: 0.42, metalness: 0, clearcoat: 0.4, clearcoatRoughness: 0.3, envMapIntensity: 0.7 }),
+    green: () => new THREE.MeshStandardMaterial({ color: '#17c79c', roughness: 0.38, metalness: 0.35, envMapIntensity: 0.9 }),
+    gasket: () => new THREE.MeshStandardMaterial({ color: '#6b7893', roughness: 0.8 })
+  };
+  const part = id => parts[id] ??= { id, mats: [], hatches: [], front: [], caps: [], meshes: [] };
+  const mesh = (id, geo, mat, parent = root, opt = {}) => {
+    const m = new THREE.Mesh(geo, mat), p = part(id); m.userData.part = id; m.castShadow = opt.cast !== false && !opt.front; m.receiveShadow = true;
+    if (!p.mats.includes(mat)) p.mats.push(mat); p.meshes.push(m); if (opt.front) { m.userData.front = true; p.front.push(m); } parent.add(m); return m;
+  };
+  const inkMat = new THREE.MeshBasicMaterial({ color: '#0f3487', side: THREE.DoubleSide, toneMapped: false });
+  const TINT = { ring: '#a9f0dc', disc: '#fff0ba', holder: '#fff0ba' };   // green: you adjust it. yellow: it moves with the spring
+  const caps = (id, loops, angle, gap, parent, edge = 0.55, world = 0) => {
+    const h = hatchMaterial(angle, gap, TINT[id], world); part(id).hatches.push(h);
+    for (const loop of loops) {
+      const f = new THREE.Mesh(faceGeo(loop), h), e = new THREE.Mesh(edgeGeo(loop, edge), inkMat);
+      f.userData.part = id; e.position.z = 0.12; e.renderOrder = 1; parent.add(f, e); part(id).caps.push(f, e); part(id).meshes.push(f);
+    }
+  };
+  /* a part cut in half: rear shell, front shell, hatched faces */
+  const turned = (id, outline, mat, { parent = root, hatch = [Math.PI / 4, 4], seg = 48, loops, edge, world } = {}) => {
+    const poly = rounded(outline);
+    mesh(id, revolve(poly, ...REAR, seg), mat, parent);
+    mesh(id, revolve(poly, ...FRONT, seg), mat, parent, { front: true });
+    caps(id, loops ?? cutLoops(poly), hatch[0], hatch[1], parent, edge, world);
+    return poly;
+  };
+  const D45 = Math.PI / 4, hexGeo = (af, h, hole = 0) => {
+    const s = new THREE.Shape(); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3, r = af / 2 / Math.cos(Math.PI / 6); s[i ? 'lineTo' : 'moveTo'](r * Math.cos(a), r * Math.sin(a)); } s.closePath();
+    if (hole) { const c = new THREE.Path(); c.absarc(0, 0, hole, 0, 2 * Math.PI, true); s.holes.push(c); }
+    const g = new THREE.ExtrudeGeometry(s, { depth: h - 1.6, bevelEnabled: true, bevelThickness: 0.8, bevelSize: 0.8, bevelOffset: -0.8, bevelSegments: 2, curveSegments: 24 }); g.rotateX(-Math.PI / 2); g.translate(0, 0.8, 0); return g;
+  };
+
+  /* ---- body: a vertical shell and a horizontal outlet, joined ---- */
+  {
+    const inner = rounded([[32.4, -113], [32.4, -60, 3], [49, -55, 12], [BOWL_R, -43, 10], [BOWL_R, 58]].map(p => [...p])).filter((p, i, a) => i === 0 || p[1] > a[i - 1][1]);
+    const outer = rounded([[76, -113, 1.2], [76, -94, 1.5], [48, -91, 6], [45, -78, 8], [66, -51, 20], [71, -20, 20], [71, 42, 6], [88, 50, 5], [88, 66]].map(p => [...p]));
+    const outerUp = outer.filter((p, i, a) => i === 0 || p[1] > a[i - 1][1] + 1e-4);
+    const top = [[69, 66], [69, 58]];
+    const poly = [[32.4, -113], ...outer, ...top, ...inner.slice().reverse().slice(0, -1)];
+    const hole = `q.x > 0. && (q.y-${OUT_Y}.)*(q.y-${OUT_Y}.)+q.z*q.z < ${(OUT_R - 0.3) ** 2}`;
+    const m = finish.paint(undefined, hole);
+    mesh('body', revolve(poly, ...REAR, 72), m); mesh('body', revolve(poly, ...FRONT, 72), m, root, { front: true });
+    // outlet branch, turned about the x axis
+    const tube = rounded([[OUT_R, 30], [46.5, 30], [46.5, 88, 9], [56, 99, 4], [95, 100, 1.5], [95, 122.4, 1], [63.5, 122.4], [63.5, 124, 0.4], [OUT_R, 124, 1]]);
+    const lay = g => { g.rotateZ(-Math.PI / 2); g.translate(0, OUT_Y, 0); return g; };
+    const t = finish.paint(undefined, `q.x*q.x+q.z*q.z < (vOut > .5 ? ${(BOWL_R + 2) ** 2}. : ${(BOWL_R - 0.5) ** 2})`);
+    mesh('body', lay(revolve(tube, ...REAR, 60)), t); mesh('body', lay(revolve(tube, ...FRONT, 60)), t, root, { front: true });
+    // section: left wall as turned; right side is an upper and a lower piece round the outlet bore
+    const wall = tube.filter(p => p[0] > OUT_R + 0.2 && p[1] > 60), up = wall.map(([r, x]) => [x, OUT_Y + r]).reverse(), dn = wall.map(([r, x]) => [x, OUT_Y - r]);
+    const right1 = [[BOWL_R, OUT_Y + OUT_R], [124, OUT_Y + OUT_R], ...up, [88, OUT_Y + 46.5 + 1.5], [88, 66], ...top, [BOWL_R, 58]];
+    const lowIn = slice(inner, -113, OUT_Y - OUT_R), lowOut = slice(outerUp, -112.9, OUT_Y - 46.5);
+    const right2 = [[32.4, -113], [75, -113], ...lowOut, ...dn, [124, OUT_Y - OUT_R], ...lowIn.slice().reverse().slice(0, -1)];
+    caps('body', [poly.map(([x, y]) => [-x, y]).reverse(), right1, right2], D45, 5, root, 0.7);
+  }
+
+  /* ---- nozzle, blowdown ring, ring pin ---- */
+  const steelN = finish.steel();
+  turned('nozzle', [[25, -120], [46, -120, 0.6], [46, -113.2, 0.5], [32, -113.2, 0.8], [32, -61, 1], [28, -56, 1.5], [28, -37, 1], ...thread(22.2, -35, -4, 2.2, 0.7), [20.6, -2.4, 0.4], [19.4, 0, 0.12], [17.5, 0, 0.1], [17.25, -0.5], [17.25, -27, 40], [24.6, -84, 40], [25, -96]], steelN, { hatch: [-D45, 3], edge: 0.45 });
+  const ring = new THREE.Group(); root.add(ring);
+  const ringMat = finish.green();
+  turned('ring', [[22.6, -22, 0.4], [30.5, -22, 0.6], [30.5, -12, 0.6], [29, -10.5, 0.6], [29, -2.4, 0.6], [27.6, -1, 0.5], [25.2, -1, 0.6], [22.6, -3.4]], ringMat, { parent: ring, hatch: [D45 * 1.35, 2], edge: 0.4 });
+  { const g = new THREE.BoxGeometry(2.6, 7, 3.4), n = 30; for (let i = 0; i < n; i++) { const a = (i + 0.5) / n * 2 * Math.PI, z = Math.sin(a), b = g.clone(); b.translate(31.4, -16.5, 0); b.rotateY(-a); mesh('ring', b, ringMat, ring, { front: z > 0 }); } }
+  { const m = finish.dark(), g = revolve(rounded([[0, 0], [2.6, 0, 1], [2.6, 12], ...thread(4.2, 13, 40, 2, 0.6), [4.2, 42], [0, 42]]), ...ALL, 24); g.rotateZ(Math.PI / 2); g.translate(-31.6, -17, 0); mesh('pin', g, m); const h = hexGeo(15, 8); h.rotateZ(Math.PI / 2); h.translate(-72, -17, 0); mesh('pin', h, m); }
+
+  /* ---- moving parts: disc, holder, spindle, lower washer ---- */
+  turned('disc', [[0, 1.8], [15.2, 1.8, 0.5], [16.6, 0, 0.2], [20.2, 0, 0.3], [20.2, 9], [0, 9]], finish.steel(), { parent: moving, hatch: [D45, 1.7], edge: 0.4 });
+  turned('holder', [[0, 9.3], [20.5, 9.3], [20.5, 3.2, 0.3], [22.4, 3.2, 0.5], [23.4, 6.4, 2], [28.4, 6.4, 2.4], [29.9, 1.1, 0.5], [34, 1.1, 1], [35.5, 3.4, 1], [35.5, 12, 3], [30, 17.6, 4], [13.5, 23.4, 5], [11.5, 31, 5], [11.5, 92, 0.8], [7.2, 92, 0.5], [7.2, 19, 2], [4.5, 15, 1.5], [0, 14]], finish.satin(), { parent: moving, hatch: [-D45, 2.6], edge: 0.45 });
+  const spMat = finish.steel();
+  mesh('spindle', revolve(rounded([[0, 14.4], [4.4, 15.4, 1.5], [6.5, 19, 1.5], [6.5, 98], [12, 98, 0.8], [12, 104, 0.8], [6.5, 104], [6.5, 318, 2.2], [0, 318]]), ...ALL, 40), spMat, moving);
+  const washMat = finish.dark();
+  mesh('washers', revolve(rounded([[6.9, 104.2], [14, 104.2, 1], [31.5, 106.4, 1.2], [31.5, 111, 0.6], [21, 111], [21, 116.5, 1.2], [6.9, 116.5]]), ...ALL, 56), washMat, moving);
+
+  /* ---- spring: rebuilt whenever its length changes ---- */
+  const TURNS = 8.4, WIRE = 4.2, RS = 26.6, NL = 300, NR = 10, spGeo = new THREE.BufferGeometry();
+  { const I = []; for (let i = 0; i < NL; i++) for (let j = 0; j < NR; j++) { const a = i * (NR + 1) + j, b = a + NR + 1; I.push(a, a + 1, b + 1, a, b + 1, b); } spGeo.setIndex(I);
+    spGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array((NL + 1) * (NR + 1) * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    spGeo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array((NL + 1) * (NR + 1) * 3), 3).setUsage(THREE.DynamicDrawUsage)); }
+  const springMesh = mesh('spring', spGeo, finish.yellow()); springMesh.frustumCulled = false;
+  let springWas = '';
+  function shapeSpring(lo, hi) {
+    const key = lo.toFixed(2) + hi.toFixed(2); if (key === springWas) return; springWas = key;
+    const P = spGeo.attributes.position.array, N = spGeo.attributes.normal.array, end = 2 * WIRE * 1.03, mid = hi - lo - 2 * WIRE - 2 * end; let k = 0;
+    for (let i = 0; i <= NL; i++) {
+      const u = i / NL * TURNS, th = u * 2 * Math.PI + 0.6, f = u < 1 ? end * u : u > TURNS - 1 ? end + mid + end * (u - TURNS + 1) : end + mid * (u - 1) / (TURNS - 2), y = lo + WIRE + f, c = Math.cos(th), s = Math.sin(th);
+      const slope = (u < 1 || u > TURNS - 1 ? end : mid / (TURNS - 2)) / (2 * Math.PI * RS);
+      for (let j = 0; j <= NR; j++) { const a = j / NR * 2 * Math.PI, r = Math.cos(a), h = Math.sin(a), nx = r * c + h * slope * s, nz = r * s - h * slope * c; P[k] = (RS + WIRE * r) * c + WIRE * h * slope * s; P[k + 1] = y + WIRE * h; P[k + 2] = (RS + WIRE * r) * s - WIRE * h * slope * c; N[k] = nx; N[k + 1] = h; N[k + 2] = nz; k += 3; }
+    }
+    spGeo.attributes.position.needsUpdate = spGeo.attributes.normal.needsUpdate = true; spGeo.computeBoundingSphere();
+  }
+
+  /* ---- top works ---- */
+  const upper = new THREE.Group(), screw = new THREE.Group(); root.add(upper, screw);
+  mesh('washers', revolve(rounded([[6.9, 205.5], [21, 205.5, 1.2], [21, 211], [31.5, 211, 0.6], [31.5, 215.6, 1.2], [15, 219, 1], [6.9, 219]]), ...ALL, 56), washMat, upper);
+  const scMat = finish.green();
+  mesh('screw', revolve([[7.2, 219], [9.5, 219], [11.5, 221], ...thread(12.9, 223, 296, 2.6, 1), [7.2, 296]], ...ALL, 40), scMat, screw);
+  { const h = hexGeo(21, 13, 7.4); h.translate(0, 296, 0); mesh('screw', h, scMat, screw); const dot = new THREE.Mesh(new THREE.BoxGeometry(6, 0.8, 2.2), new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false })); dot.position.set(8.6, 309.2, 0); screw.add(dot); }
+  { const h = hexGeo(37, 11, 13.1); h.translate(0, 276.2, 0); h.rotateY(0.3); mesh('locknut', h, finish.dark()); }
+  const ventRule = 'q.x < 0. && (q.y-108.)*(q.y-108.)+q.z*q.z < 25.';
+  {
+    const out = rounded([[58, 66], [88, 66, 1], [88, 80, 2.5], [61, 83.5, 7], [53, 98, 14], [50.5, 122], [47.5, 212, 26], [38, 238, 16], [26, 247, 5], [24, 256, 2], [24, 276, 1], [13.2, 276, 0.6], [13.2, 246, 1.5], [31, 236, 12], [39.5, 212, 18], [42, 122], [44, 100, 10], [57, 79, 6]]);
+    const m = finish.paint(undefined, ventRule);
+    mesh('bonnet', revolve(out, ...REAR, 72), m); mesh('bonnet', revolve(out, ...FRONT, 72), m, root, { front: true });
+    // left wall is split by the vent hole
+    const iTop = out.findIndex(p => p[1] > 275), rise = out.slice(1, iTop + 1), fall = out.slice(iTop + 1).filter(p => p[1] < 275.9).reverse(), lo = 103, hi = 113;
+    const o1 = slice(rise, 66, lo), i1 = slice([[58, 66], ...fall], 66, lo), o2 = slice(rise, hi, 275.99), i2 = slice([[58, 66], ...fall], hi, 275.4);
+    const flip = l => l.map(([x, y]) => [-x, y]).reverse();
+    caps('bonnet', [out, flip([...o1, ...i1.slice().reverse()]), flip([...o2, [24, 276], [13.2, 276], ...i2.slice().reverse()])], D45 * 1.02, 5, root, 0.7);
+    const bore = revolve([[5, 40], [5, 56]].reverse(), ...ALL, 24); bore.rotateZ(Math.PI / 2); bore.translate(0, 108, 0); const bm = finish.satin(); bm.side = THREE.DoubleSide; mesh('vent', bore, bm, root, { cast: false });
+  }
+  const plug = new THREE.Group(); root.add(plug);
+  { const m = finish.dark(), g = revolve(rounded([[0, 41], [4.9, 41, 0.6], ...thread(5, 42, 54, 1.8, 0.5), [0, 54]]), ...ALL, 24); g.rotateZ(Math.PI / 2); g.translate(0, 108, 0); mesh('vent', g, m, plug); const h = hexGeo(13, 7); h.rotateZ(Math.PI / 2); h.translate(-54, 108, 0); mesh('vent', h, m, plug); }
+  turned('cap', [[0, 330.5], [23.4, 330.5, 13], [23.4, 276.5], [24.2, 276], [24.2, 261], [29.5, 261, 1.2], [29.5, 337, 18], [0, 337]], finish.paint(), { hatch: [-D45, 3.4], edge: 0.6 });
+
+  /* ---- nameplate on the front of the bonnet ---- */
+  const plateCan = document.createElement('canvas'); plateCan.width = 768; plateCan.height = 480; const plateTex = new THREE.CanvasTexture(plateCan); plateTex.colorSpace = THREE.SRGBColorSpace; plateTex.anisotropy = 8;
+  { const g = new THREE.CylinderGeometry(49.3, 50.5, 36, 24, 1, true, -0.58, 1.16); g.translate(0, 158, 0); mesh('bonnet', g, new THREE.MeshStandardMaterial({ map: plateTex, roughness: 0.36, metalness: 0.55, envMapIntensity: 0.8 }), root, { front: true }); }
+  let plateWas = '';
+  function plate(set) {
+    if (set === plateWas) return; plateWas = set; const c = plateCan.getContext('2d'); c.fillStyle = '#e9edf3'; c.fillRect(0, 0, 768, 480); c.strokeStyle = '#20304f'; c.lineWidth = 7; c.strokeRect(20, 20, 728, 440); c.fillStyle = '#16233f'; c.textBaseline = 'middle';
+    c.font = '700 74px "Barlow Semi Condensed", Arial Narrow, Arial'; c.fillText('PSV-101', 52, 84); c.textAlign = 'right'; c.fillText('2 J 3', 716, 84); c.textAlign = 'left'; c.fillRect(20, 134, 728, 5);
+    [['SET', `${set} barg`], ['ORIFICE', 'J, 830 mm²'], ['CAPACITY', `${Math.round(massFlow(1, 1.1 * set * BAR, 0) * 3600).toLocaleString('en-US')} kg/h air`]].forEach(([k, v], i) => { const y = 196 + i * 98; c.font = '600 42px "Barlow Semi Condensed", Arial Narrow, Arial'; c.fillText(k, 52, y); c.font = '700 60px "Barlow Semi Condensed", Arial Narrow, Arial'; c.fillText(v, 268, y); });
+    for (const [x, y] of [[40, 40], [728, 40], [40, 440], [728, 440]]) { c.beginPath(); c.arc(x, y, 9, 0, 7); c.fill(); } plateTex.needsUpdate = true;
+  }
+
+  /* ---- guide, with a hole that lets outlet pressure into the bonnet ---- */
+  {
+    const poly = rounded([[11.9, 34, 0.5], [14.6, 34, 0.6], [14.6, 55, 1], [18, 58, 1], [68.6, 58], [68.6, 66], [18, 66, 1], [14.6, 69, 1], [14.6, 86, 0.6], [11.9, 86, 0.5]]);
+    const m = finish.metal('(abs(q.x)-38.)*(abs(q.x)-38.)+q.z*q.z < 25.');
+    mesh('guide', revolve(poly, ...REAR, 60), m); mesh('guide', revolve(poly, ...FRONT, 60), m, root, { front: true });
+    const pieceIn = rounded([[11.9, 34, 0.5], [14.6, 34, 0.6], [14.6, 55, 1], [18, 58, 1], [33, 58], [33, 66], [18, 66, 1], [14.6, 69, 1], [14.6, 86, 0.6], [11.9, 86, 0.5]]), pieceOut = [[43, 58], [68.6, 58], [68.6, 66], [43, 66]], flip = l => l.map(([x, y]) => [-x, y]).reverse();
+    caps('guide', [pieceIn, pieceOut, flip(pieceIn), flip(pieceOut)], -D45, 3, root, 0.45);
+    for (const x of [-38, 38]) { const g = revolve([[5, 66], [5, 58]], ...REAR, 16); g.translate(x, 0, 0); mesh('guide', g, finish.satin(), root, { cast: false }).material.side = THREE.DoubleSide; }
+  }
+
+  /* ---- bellows (only on the balanced valve): mean diameter = seat diameter ---- */
+  const bellows = new THREE.Group(), convo = new THREE.Group(), HB = 32.4; bellows.add(convo); root.add(bellows);
+  {
+    const m = finish.steel(); m.side = THREE.DoubleSide; const line = [], back = [], n = 7;
+    for (let i = 0; i <= n * 8; i++) { const a = i / 8 * 2 * Math.PI, y = -HB + HB * i / (n * 8), r = 18.3 - 3 * Math.cos(a); line.push([r + 0.45, y]); back.push([r - 0.45, y]); }
+    const poly = [...line, ...back.reverse()];
+    mesh('bellows', revolve(poly, ...REAR, 48), m, convo); mesh('bellows', revolve(poly, ...FRONT, 48), m, convo, { front: true });
+    caps('bellows', cutLoops(poly), 0, 50, convo, 0.32); convo.position.y = 56.2;
+    turned('bellows', [[15, 56.2], [57.4, 56.2, 0.4], [57.4, 57.9, 0.4], [15, 57.9]], finish.steel(), { parent: bellows, hatch: [D45, 1.6], edge: 0.35 });
+  }
+
+  /* ---- bolting, pipes and vessel ---- */
+  const bolt = (id, r, ang, y0, y1, d, af, parent = root, lay) => {
+    const front = Math.sin(ang) > 0, g = [revolve([[0, y0], ...thread(d / 2, y0 + 0.6, y1 - 0.6, 2, 0.5), [0, y1]], ...ALL, 14), hexGeo(af, d * 0.85), hexGeo(af, d * 0.85)];
+    g[1].translate(0, y1 - d * 0.85 - 4, 0); g[2].translate(0, y0 + 4, 0);
+    for (const q of g) { q.translate(r * Math.cos(ang), 0, r * Math.sin(ang)); if (lay) lay(q); mesh(id, q, boltMat, parent, { front }); }
+  };
+  const boltMat = finish.dark(), sixth = Math.PI / 3;
+  for (let i = 0; i < 6; i++) bolt('bonnet', 78.5, sixth * i + sixth / 2, 38, 96, 11, 17);
+  const inlet = new THREE.Group(), pipe = new THREE.Group(), vessel = new THREE.Group(); root.add(inlet, vessel); inlet.add(pipe);
+  const gk1 = finish.gasket(), pmat = finish.paint('#b3c1da');
+  turned('inletpipe', [[25.5, -122.6], [45, -122.6], [45, -120.1], [25.5, -120.1]], gk1, { parent: inlet, hatch: [0, 60], edge: 0.5 });
+  turned('inletpipe', [[25, -158], [30.2, -158], [31, -150, 6], [40, -143, 5], [76, -142, 1.2], [76, -124.4, 1.2], [46, -124.4], [46, -122.8], [25, -122.8]], pmat, { parent: inlet, hatch: [-D45, 5], edge: 0.65 });
+  for (let i = 0; i < 4; i++) bolt('inletpipe', 60.5, D45 + i * Math.PI / 2, -158, -80, 14, 22, inlet);
+  turned('inletpipe', [[25, -1], [30.2, -1], [30.2, 0], [25, 0]], pmat, { parent: pipe, hatch: [-D45, 5], edge: 0.02, world: 1 });
+  {
+    const R = 430, r0 = 30.2, r1 = 215, T = 12, c = -Math.sqrt(R * R - r0 * r0), arc = (rad, a, b) => { const o = []; for (let i = 0; i <= 26; i++) { const r = lerp(a, b, i / 26); o.push([r, c + Math.sqrt(rad * rad - r * r)]); } return o; };
+    const topA = arc(R, r0, r1), botA = arc(R - T, 25, r1 - 3), vm = finish.paint('#b3c1da');
+    const poly = [...botA, ...topA.slice().reverse(), [30.2, 0], [25, 0]];
+    mesh('vessel', revolve(poly, ...REAR, 72), vm, vessel); mesh('vessel', revolve(poly, ...FRONT, 72), vm, vessel, { front: true }); caps('vessel', cutLoops(poly), D45, 5, vessel, 0.7);
+    turned('vessel', [[30.4, 3.5], [30.4, -4], [62, -8], [62, -0.4, 1], [36, 3.2, 3]].reverse().map(p => p), vm, { parent: vessel, hatch: [-D45, 4], edge: 0.6 });
+    vessel.userData = { inner: botA, c };
+  }
+  const outlet = new THREE.Group(); root.add(outlet);
+  {
+    const lay = g => { g.rotateZ(-Math.PI / 2); g.translate(0, OUT_Y, 0); return g; }, X1 = 205, om = finish.paint('#b3c1da');
+    const g1 = rounded([[38, 124.1], [62, 124.1], [62, 126.9], [38, 126.9]]), f1 = rounded([[38, 127], [63.5, 127], [63.5, 128.6], [95, 128.6, 1.2], [95, 150, 1.5], [56, 151, 5], [46, 163, 8], [44.5, 170], [44.5, X1], [38, X1]]);
+    for (const [poly, m, h, gp] of [[g1, gk1, 0, 60], [f1, om, -D45, 5]]) {
+      mesh('outlet', lay(revolve(poly, ...REAR, 60)), m, outlet); mesh('outlet', lay(revolve(poly, ...FRONT, 60)), m, outlet, { front: true });
+      caps('outlet', [poly.map(([r, x]) => [x, OUT_Y + r]).reverse(), poly.map(([r, x]) => [x, OUT_Y - r])], h, gp, outlet, 0.65);
+    }
+    for (let i = 0; i < 4; i++) bolt('outlet', 76, D45 + i * Math.PI / 2, 92, 160, 14, 22, outlet, lay);
+  }
+
+  /* ---- gas: tinted sheets just behind the section plane, one per pressure zone ---- */
+  const gasMat = (fade = 0) => new THREE.ShaderMaterial({
+    uniforms: { c: { value: new THREE.Color('#ff3a1c') }, a: { value: 0 }, fade: { value: fade } }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: 'varying float y; void main(){ y = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+    fragmentShader: 'varying float y; uniform vec3 c; uniform float a, fade; void main(){ gl_FragColor = vec4(c, a*(fade>0. ? smoothstep(-fade,-fade*.35,y) : 1.));\n#include <colorspace_fragment>\n}'
+  });
+  const gas = {}, sheet = (id, loop, parent = root, z = -0.4, fade = 0) => { const m = gasMat(fade), s = new THREE.Mesh(faceGeo(loop), m); s.position.z = z; s.renderOrder = 2; parent.add(s); gas[id] = { mesh: s, mat: m }; return s; };
+  const both = l => [...l, ...l.slice().reverse().map(([x, y]) => [-x, y])];
+  sheet('nozzle', both(rounded([[25, -158], [25, -96], [24.6, -84, 40], [17.25, -27, 40], [17.25, 0]])));
+  sheet('pipe', [[-25, -1], [25, -1], [25, 0], [-25, 0]], pipe);
+  sheet('gap', [[-19.4, 0], [19.4, 0], [19.4, 1], [-19.4, 1]]);
+  sheet('huddle', [[-33.5, -3], [33.5, -3], [33.5, 6.4], [-33.5, 6.4]], root, -0.5);
+  { const v = vessel.userData.inner; sheet('vessel', [[-212, -190], [212, -190], ...v.slice().reverse(), [25, 0], [-25, 0], ...v.map(([x, y]) => [-x, y])], vessel, -0.4, 175); }
+  sheet('bowl', [[-30, -60], [30, -60], [49, -54], [BOWL_R, -40], [BOWL_R, OUT_Y - OUT_R], [205, OUT_Y - OUT_R - 1], [205, OUT_Y + OUT_R + 1], [BOWL_R, OUT_Y + OUT_R], [BOWL_R, 58], [-BOWL_R, 58], [-BOWL_R, -40], [-49, -54]], root, -0.7);
+  sheet('bonnet', both([[57, 66], [57, 79], [44, 100], [42, 122], [39.5, 212], [31, 236], [13, 246]]), root, -0.7);
+
+  /* ---- areas for the "curtain equals bore" step ---- */
+  const areas = new THREE.Group(); areas.visible = false; root.add(areas);
+  const aMat = new THREE.MeshBasicMaterial({ color: '#19e0ff', transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false, toneMapped: false });
+  const curtain = new THREE.Mesh(new THREE.CylinderGeometry(18.6, 18.6, 1, 40, 1, true, Math.PI / 2, Math.PI).translate(0, 0.5, 0), aMat), boreDisc = new THREE.Mesh(new THREE.CircleGeometry(17.2, 32, 0, Math.PI).rotateX(-Math.PI / 2), aMat); boreDisc.position.y = -20; curtain.renderOrder = boreDisc.renderOrder = 4; areas.add(curtain, boreDisc);
+
+  /* ---- force arrows ---- */
+  const arrows = {};
+  const arrow = (id, colour, x, w, down) => {
+    const m = new THREE.MeshBasicMaterial({ color: colour, toneMapped: false }), g = new THREE.Group(), shaft = new THREE.Mesh(new THREE.CylinderGeometry(w, w, 1, 16).translate(0, 0.5, 0), m), head = new THREE.Mesh(new THREE.ConeGeometry(w * 2.3, w * 4.4, 20).translate(0, -w * 2.2, 0), m);
+    g.add(shaft, head); g.position.set(x, 0, 2.4); if (down) g.rotation.z = Math.PI; root.add(g); (arrows[id] ??= []).push({ g, shaft, head, w });
+  };
+  for (const x of [-10, 0, 10]) arrow('seat', '#ff2f12', x, 1.5);
+  for (const x of [-26, 26]) arrow('boost', '#ff8a1f', x, 1.35);
+  for (const x of [-25, 25]) arrow('spring', '#ffc400', x, 1.7, true);
+  for (const x of [-32.2, 32.2]) arrow('back', '#c77dff', x, 1.15, true);
+  const setArrow = (id, tip, len) => { for (const a of arrows[id]) { const on = len > a.w * 5; a.g.visible = on && arrowsOn; if (on) { a.g.position.y = tip; a.shaft.scale.y = len - a.w * 4; a.shaft.position.y = -len; } } };
+  let arrowsOn = true;
+
+  /* ---- flow streaks ---- */
+  const flow = buildFlow(root);
+
+  let hot = null, alone = false;
+  const api = {
+    plate,
+    root, parts, moving, flow, areas,
+    setArrows(v) { arrowsOn = v; },
+    /* cut: 1 = front half off, 0 = whole valve */
+    setCut(v) {
+      const show = v < 0.995;
+      for (const id in parts) { const p = parts[id]; for (const m of p.front) m.visible = show; for (const m of p.caps) m.visible = v > 0.02; }
+      for (const id in gas) gas[id].mesh.visible = v > 0.02 && !alone;
+    },
+    highlight(id) { if (hot === id) return; for (const k of [hot, id]) if (k && parts[k]) { const on = k === id ? 1 : 0; for (const h of parts[k].hatches) h.uniforms.hot.value = on; for (const m of parts[k].mats) if (m.emissive) { m.emissive.set(on ? '#ff9d00' : '#000000'); m.emissiveIntensity = on ? 0.42 : 0; } } hot = id; },
+    /* fade everything but the named parts */
+    isolate(ids) {
+      const id = !!ids; alone = id; flow.mesh.visible = !id; for (const k in gas) gas[k].mesh.visible = !id;
+      for (const k in parts) { const p = parts[k], fade = id && !ids.includes(k); for (const m of p.mats) { if (m.transparent !== !!fade) m.needsUpdate = true; m.transparent = !!fade; m.opacity = fade ? 0.1 : 1; m.depthWrite = !fade; } for (const h of p.hatches) { h.transparent = !!fade; h.uniforms.alpha.value = fade ? 0.13 : 1; h.depthWrite = !fade; } }
+    },
+    update(s) {
+      /* s: lift mm, ringMm, screwMm, screwTurn, bellows, pipe mm, pIn, pB, pSet barg, force shares, q, dt */
+      moving.position.y = s.lift; ring.position.y = s.ringMm; ring.rotation.y = 0; upper.position.y = screw.position.y = -s.screwMm; screw.rotation.y = -s.screwTurn * 2 * Math.PI;
+      shapeSpring(SPRING_LOW + s.lift, SPRING_HIGH - s.screwMm);
+      bellows.visible = s.bellows; plug.visible = !s.bellows; convo.scale.y = (HB - s.lift) / HB;
+      pipe.position.y = -158; pipe.scale.y = s.pipe; vessel.position.y = -158 - s.pipe;
+      const tint = p => 0.76 * clamp(p / 10, 0, 1.15) ** 0.9;
+      gas.nozzle.mat.uniforms.a.value = tint(s.pIn); gas.pipe.mat.uniforms.a.value = gas.vessel.mat.uniforms.a.value = tint(s.pV);
+      gas.gap.mesh.scale.y = Math.max(0.01, s.lift + 1.7); gas.gap.mat.uniforms.a.value = tint(s.pIn * 0.62);
+      gas.huddle.mesh.scale.y = (9.4 + s.lift) / 9.4; gas.huddle.mesh.position.y = 3 * (9.4 + s.lift) / 9.4 - 3; gas.huddle.mat.uniforms.a.value = tint(Math.max(s.pB, s.boost * 3.6));
+      gas.bowl.mat.uniforms.a.value = tint(s.pB * 1.6 + 0.35 * s.q); gas.bonnet.mat.uniforms.a.value = s.bellows ? 0 : tint(s.pB * 1.6);
+      setArrow('seat', s.lift + 1.2, 46 * s.fSeat); setArrow('boost', s.lift + 5.6, 150 * s.fBoost); setArrow('spring', s.lift + 20.4, 32 * s.fSpring); setArrow('back', s.lift + 13.6, s.fBack > 0.045 ? 7 + 70 * s.fBack : 0);
+      for (const a of arrows.back) a.g.position.z = 2.6;
+      if (areas.visible) curtain.scale.y = Math.max(0.05, s.lift);
+      flow.update(s);
+    },
+    gas, arrows
+  };
+  return api;
+}
+
+/* A soft cast-iron bump, made once. */
+function castNormals() {
+  const n = 256, h = new Float32Array(n * n), rnd = mulberry(7);
+  for (const [cell, amp] of [[32, 1], [12, 0.7], [5, 0.45]]) {
+    const m = Math.ceil(n / cell), g = Array.from({ length: m * m }, rnd), sm = t => t * t * (3 - 2 * t);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const fx = x / n * m, fy = y / n * m, ix = fx | 0, iy = fy | 0, tx = sm(fx - ix), ty = sm(fy - iy), G = (a, b) => g[(b % m) * m + a % m]; h[y * n + x] += amp * lerp(lerp(G(ix, iy), G(ix + 1, iy), tx), lerp(G(ix, iy + 1), G(ix + 1, iy + 1), tx), ty); }
+  }
+  const d = new Uint8Array(n * n * 4);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const a = h[y * n + (x + 1) % n] - h[y * n + (x + n - 1) % n], b = h[((y + 1) % n) * n + x] - h[((y + n - 1) % n) * n + x], i = (y * n + x) * 4, l = Math.hypot(a, b, 0.55); d[i] = 128 - 127 * a / l; d[i + 1] = 128 - 127 * b / l; d[i + 2] = 127 + 127 * 0.55 / l; d[i + 3] = 255; }
+  const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+}
+function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+/* Gas streaks. Each lane is a path from the vessel, up the nozzle, out under the
+   disc, down off the skirt, round the bowl and away through the outlet. */
+function buildFlow(root) {
+  const LANES = 150, STEPS = 64, N = 900, rnd = mulberry(21), V = (x, y, z) => new THREE.Vector3(x, y, z), lanes = [];
+  for (let i = 0; i < LANES; i++) {
+    const th = Math.PI + (i + 0.5) / LANES * Math.PI + (rnd() - 0.5) * 0.02, rho = Math.sqrt(0.04 + 0.9 * rnd()), c = Math.cos(th), s = Math.sin(th), j = rnd(), k = rnd(), path = lift => {
+      const at = (r, y) => V(r * c, y, r * s), pts = [];
+      pts.push(at(rho * 185, -352), at(rho * 105, -272), at(rho * 34, -222), at(rho * 23, -158), at(rho * 23, -96), at(rho * 16, -30), at(rho * 15.6 + 0.6, -9), at(16.6 + 1.5 * rho, lift * (0.25 + 0.4 * j) - 0.6));
+      pts.push(at(22.5, lift * 0.62 + 0.6), at(27, lift * 0.55 + 0.8), at(31.6, lift * 0.3 - 2.6), at(38, -8 - 7 * k), at(46, -14 - 12 * k));
+      const oy = OUT_Y + (j - 0.5) * 58, oz = -4 - k * 26; let a = th, r = 50;
+      const turn = c > 0 ? 1 : 3; for (let q = 1; q <= turn; q++) { const goal = c > 0 ? 2 * Math.PI : (s < 0 ? 2 * Math.PI : 0); a = lerp(th, goal, q / (turn + 0.6)); pts.push(V(r * Math.cos(a), lerp(-16 - 10 * k, oy, q / (turn + 1)), Math.min(-3, r * Math.sin(a)))); }
+      pts.push(V(66, oy, oz), V(110, OUT_Y + (oy - OUT_Y) * 0.95, oz * 0.95), V(165, OUT_Y + (oy - OUT_Y) * 0.95, oz * 0.95), V(214, OUT_Y + (oy - OUT_Y) * 1.1, oz * 1.05), V(262, OUT_Y + (oy - OUT_Y) * 1.5, oz * 1.2));
+      return new THREE.CatmullRomCurve3(pts, false, 'centripetal').getSpacedPoints(STEPS);
+    };
+    const lo = path(0.6), hi = path(10.4), lane = new Float32Array((STEPS + 1) * 6);
+    for (let q = 0; q <= STEPS; q++) { lane.set([lo[q].x, lo[q].y, lo[q].z, hi[q].x, hi[q].y, hi[q].z], q * 6); }
+    let seat = 0; for (let q = 0; q <= STEPS; q++) if (Math.hypot(lo[q].x, lo[q].z) < 18 && lo[q].y < 0) seat = q;
+    lanes.push({ lane, seat: seat / STEPS });
+  }
+  const geo = new THREE.InstancedBufferGeometry(); geo.instanceCount = N;
+  geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); geo.setIndex([0, 1, 2, 0, 2, 3]);
+  const mk = n => new THREE.InstancedBufferAttribute(new Float32Array(N * n), n).setUsage(THREE.DynamicDrawUsage), aPos = mk(3), aDir = mk(3), aLook = mk(3);
+  geo.setAttribute('at', aPos); geo.setAttribute('along', aDir); geo.setAttribute('look', aLook);      // look: length, half width, opacity
+  const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: `attribute vec3 at, along, look; varying vec2 uvw; varying float o, k;
+      void main(){ vec4 c = modelViewMatrix*vec4(at,1.); vec3 d = normalize((modelViewMatrix*vec4(along,0.)).xyz), s = cross(d,normalize(c.xyz)); float l = length(s); s = l > .05 ? s/l : vec3(1.,0.,0.);
+        uvw = position.xy; o = look.z; k = look.y*2./max(look.x,look.y*2.); if (k > .95) { d = vec3(0.,1.,0.); s = vec3(1.,0.,0.); } c.xyz += d*((position.y-.5)*look.x) + s*(position.x*look.y); gl_Position = projectionMatrix*c; }`,
+    fragmentShader: `varying vec2 uvw; varying float o, k; void main(){ float y = uvw.y, tail = mix(smoothstep(0.,1.,y),1.,k), cap = smoothstep(1.,1.-k*.5-.001,y)*mix(1.,smoothstep(0.,k*.5,y),k); float r = abs(uvw.x), w = mix(mix(.35,1.,smoothstep(0.,.75,y)),1.,k);
+        if (k > .95) r = length(vec2(uvw.x,(y-.5)*2.)); float a = o*tail*cap*(1.-smoothstep(w*.62,w,r)); if (a < .01) discard; gl_FragColor = vec4(1.,.985,.96,a); }` });
+  const im = new THREE.Mesh(geo, mat); im.frustumCulled = false; im.renderOrder = 3; root.add(im);
+  const p = Array.from({ length: N }, (_, i) => ({ l: lanes[(i * 37) % LANES], s: rnd(), w: rnd() * 6.28, f: 0.7 + 0.6 * rnd(), k: rnd() }));
+  const a = V(0, 0, 0), b = V(0, 0, 0);
+  const sample = (L, s, m, out) => { const u = clamp(s, 0, 0.9999) * STEPS, i = u | 0, f = u - i, A = L.lane, j = i * 6, g = (o) => { const x = lerp(A[j + o], A[j + 6 + o], f), y = lerp(A[j + 3 + o], A[j + 9 + o], f); return lerp(x, y, m); }; out.set(g(0), g(1), g(2)); };
+  return {
+    mesh: im,
+    update(st) {
+      const m = clamp(st.lift / 10.4, 0, 1), go = st.q > 0.004, speed = go ? (0.12 + 0.62 * Math.sqrt(st.q)) * st.pace : 0, shift = st.pipe - 57;
+      for (let i = 0; i < N; i++) {
+        const o = p[i], seat = o.l.seat;
+        o.w += st.dt * (1.6 + o.k * 2) * st.pace;
+        if (o.s <= seat || go) o.s += st.dt * speed * o.f * (o.s > seat ? 1.25 : 0.75);
+        else o.s += st.dt * 0.35;                           // gas already past the seat drifts out
+        if (o.s > 1) { o.s = rnd() * 0.06; o.l = lanes[(rnd() * LANES) | 0]; }
+        if (!go && o.s < seat) o.s = Math.min(o.s, seat - 0.004);
+        sample(o.l, o.s, m, a); sample(o.l, o.s + 0.012, m, b);
+        const j = o.s < seat ? 1 - 0.6 * st.q : 0.25;        // still gas jostles about
+        a.x += Math.sin(o.w * 2.3 + i) * 1.5 * j; a.y += Math.cos(o.w * 2.9 + i * 2) * 1.7 * j; a.z = Math.min(-1.2, a.z + Math.sin(o.w * 1.9) * 1.4 * j);
+        if (a.y < -158) a.y -= shift * clamp((-158 - a.y) / 40, 0, 1);
+        const past = o.s > seat, fade = clamp((1 - o.s) / 0.12, 0, 1) * clamp(o.s / 0.05, 0, 1), dense = past ? clamp(0.16 + st.q * 1.5, 0, 1) * (go ? 1 : 0.6) : clamp(st.pV / 10, 0.15, 1.1);
+        aPos.setXYZ(i, a.x, a.y, a.z); aDir.setXYZ(i, b.x - a.x, b.y - a.y, b.z - a.z + 1e-4);
+        const len = Math.max(1.7, (past ? 21 : 14) * Math.sqrt(st.q) * o.f); aLook.setXYZ(i, len, len > 4 ? 0.66 : 0.85, o.k < dense ? 0.95 * fade : 0);
+      }
+      aPos.needsUpdate = aDir.needsUpdate = aLook.needsUpdate = true;
+    }
+  };
+}
+
+/* ------------------------------------------------------------------
+   3. THE VIEW: renderer, light, camera, seat close-up, part labels
+   ------------------------------------------------------------------ */
+const VIEWS = {              // what each camera preset looks at: centre, width and height in mm, angles in degrees
+  full:   { at: [47, 58], w: 330, h: 560, az: -20, el: 9 },
+  works:  { at: [14, 96], w: 236, h: 330, az: -18, el: 8 },
+  tall:   { at: [10, 136], w: 236, h: 404, az: -20, el: 8 },
+  seat:   { at: [4, 7], w: 128, h: 104, az: -13, el: 8 },
+  spring: { at: [0, 196], w: 170, h: 270, az: -20, el: 9 },
+  bowl:   { at: [44, 34], w: 290, h: 235, az: -17, el: 9 },
+  inlet:  { at: [10, -78], w: 270, h: 330, az: -18, el: 9 },
+  ring:   { at: [0, -1], w: 96, h: 74, az: -16, el: 13 }
+};
+
+function makeView(stage, canvas, pip, svg, tags) {
+  // a tone curve that keeps the part colours true (Khronos "neutral")
+  THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',
+    `vec3 CustomToneMapping( vec3 color ) { color *= toneMappingExposure; float x = min(color.r,min(color.g,color.b)); float o = x<.08 ? x-6.25*x*x : .04; color -= o;
+      float p = max(color.r,max(color.g,color.b)); if(p<.76) return color; float n = 1.-.0576/(p-.52); color *= n/p; return mix(color,vec3(n),1.-1./(.15*(p-n)+1.)); }`);
+  const R = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+  R.toneMapping = THREE.CustomToneMapping; R.toneMappingExposure = 0.84; R.autoClear = false; R.localClippingEnabled = true;
+  R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.shadowMap.autoUpdate = false;
+  const scene = new THREE.Scene();
+  scene.environment = studio(R);
+  const key = new THREE.DirectionalLight('#ffffff', 2.6); key.position.set(-420, 640, 760); key.target.position.set(30, 60, 0); key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -330, right: 330, top: 380, bottom: -380, near: 200, far: 1900 }); key.shadow.bias = -0.0006; key.shadow.normalBias = 1.2;
+  scene.add(key, key.target, new THREE.HemisphereLight('#e6eeff', '#5a6f9c', 0.75));
+  const grid = backGrid(); scene.add(grid);
+  const valve = buildValve(); scene.add(valve.root);
+
+  // the front half is planed away by a moving clip plane when the cutaway opens
+  const plane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0), sliced = new Set();
+  for (const id in valve.parts) for (const m of valve.parts[id].front) sliced.add(m.material);
+  for (const m of sliced) m.clippingPlanes = [plane];
+  let cut = 1, cutGoal = 1;
+  const applyCut = v => { cut = v; plane.constant = v >= 1 ? 0.5 : 225 * (1 - v) ** 1.6 + 0.5; valve.setCut(v); R.shadowMap.needsUpdate = true; };
+  applyCut(1);
+
+  /* ---- camera ---- */
+  const FOV = 26, cam = new THREE.PerspectiveCamera(FOV, 1, 40, 7000), cam2 = new THREE.PerspectiveCamera(FOV, 1, 40, 7000);
+  const NONE = { l: 0, r: 0, t: 0, b: 0 };
+  let W = 1, H = 1, pads = { wide: NONE, near: NONE }, blocks = [], now = null, goal = null, tween = null, preset = 'full', free = false;   // free: the viewer has turned the valve themselves
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const fit = (v, w, h, p) => { const t = Math.tan(FOV / 2 * Math.PI / 180), fw = Math.max(60, w - p.l - p.r), fh = Math.max(60, h - p.t - p.b); return { x: v.at[0], y: v.at[1], z: 0, az: v.az, el: v.el, ox: (p.r - p.l) / 2, oy: (p.b - p.t) / 2, d: Math.max(v.h / 2 / t * (h / fh), v.w / 2 / t * (h / fw)) }; };
+  const place = (c, s) => { const a = s.az * Math.PI / 180, e = s.el * Math.PI / 180; c.position.set(s.x + s.d * Math.sin(a) * Math.cos(e), s.y + s.d * Math.sin(e), s.z + s.d * Math.cos(a) * Math.cos(e)); c.lookAt(s.x, s.y, s.z); };
+  function goTo(name, quick) {
+    preset = name; free = false; const to = fit(VIEWS[name], W, H, name === 'full' || name === 'tall' ? pads.wide : pads.near);
+    if (!now || quick || still.matches) { now = { ...to }; goal = { ...to }; tween = null; return; }
+    let da = ((now.az - to.az) % 360 + 540) % 360 - 180; tween = { from: { ...now, az: to.az + da }, to, t: 0 };
+  }
+  function resize(p, b) {
+    const r = stage.getBoundingClientRect(), w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height)), same = w === W && h === H && drawn === quality.dpr; W = w; H = h; pads = p; blocks = b; if (same) return;
+    drawn = quality.dpr; R.setPixelRatio(Math.min(devicePixelRatio || 1, quality.dpr)); R.setSize(W, H, false);
+    cam.aspect = W / H;
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    if (now && free) { const f = fit(VIEWS[preset], W, H, preset === 'full' || preset === 'tall' ? pads.wide : pads.near); now.ox = goal.ox = f.ox; now.oy = goal.oy = f.oy; } else goTo(preset, true);
+  }
+  const quality = { dpr: 2, slow: 0 }; let drawn = 0;
+
+  /* drag to turn, wheel or pinch to zoom, two fingers or right button to move */
+  const ptr = new Map(); let moved = 0, gap = 0, mid = null, onPick = null;
+  const take = () => { tween = null; free = true; if (!goal) goal = { ...now }; else goal = { ...goal }; };
+  canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, b: e.button }); moved = 0; gap = 0; mid = null; if (tween) { goal = { ...now }; tween = null; } });
+  canvas.addEventListener('pointermove', e => {
+    const p = ptr.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
+    if (moved < 5) return; take();
+    const pan = (mx, my) => { const k = 2 * goal.d * Math.tan(FOV / 2 * Math.PI / 180) / H, a = goal.az * Math.PI / 180; goal.x = clamp(goal.x - mx * k * Math.cos(a), -140, 240); goal.z = clamp(goal.z + mx * k * Math.sin(a), -120, 120); goal.y = clamp(goal.y + my * k, -260, 360); };
+    if (ptr.size === 1) { if (p.b === 2 || e.shiftKey) pan(dx, dy); else { goal.az -= dx * 0.34; goal.el = clamp(goal.el + dy * 0.28, -35, 80); } }
+    else { const [a, b] = [...ptr.values()], g = Math.hypot(a.x - b.x, a.y - b.y), m = [(a.x + b.x) / 2, (a.y + b.y) / 2]; if (gap) { goal.d = clamp(goal.d * gap / g, 190, 3200); pan(m[0] - mid[0], m[1] - mid[1]); } gap = g; mid = m; }
+  });
+  const lift = e => { const p = ptr.get(e.pointerId); ptr.delete(e.pointerId); gap = 0; if (p && moved < 5 && e.type === 'pointerup' && onPick) onPick(pick(e.clientX, e.clientY)); };
+  canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift); canvas.addEventListener('contextmenu', e => e.preventDefault());
+  canvas.addEventListener('wheel', e => { e.preventDefault(); if (tween) { goal = { ...now }; } take(); goal.d = clamp(goal.d * Math.exp(clamp(e.deltaY, -120, 120) * 0.0014), 190, 3200); }, { passive: false });
+  canvas.addEventListener('keydown', e => { const k = { ArrowLeft: [-8, 0], ArrowRight: [8, 0], ArrowUp: [0, 6], ArrowDown: [0, -6] }[e.key]; if (k) { e.preventDefault(); take(); goal.az += k[0]; goal.el = clamp(goal.el + k[1], -35, 80); } if (e.key === '+' || e.key === '=') { take(); goal.d = clamp(goal.d * 0.88, 190, 3200); } if (e.key === '-') { take(); goal.d = clamp(goal.d / 0.88, 190, 3200); } });
+  const ray = new THREE.Raycaster();
+  function pick(cx, cy) {
+    const r = canvas.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2((cx - r.left) / r.width * 2 - 1, 1 - (cy - r.top) / r.height * 2), cam);
+    const list = []; for (const id in valve.parts) for (const m of valve.parts[id].meshes) if (m.visible && shown(m)) list.push(m);
+    for (const h of ray.intersectObjects(list, false)) { if (h.object.userData.front && h.point.z > plane.constant) continue; return h.object.userData.part; } return null;
+  }
+  const shown = o => { while (o) { if (!o.visible) return false; o = o.parent; } return true; };
+
+  /* ---- labels with leader lines ---- */
+  let list = [], pool = {}, numbered = false, st = { lift: 0, ringMm: 0, screwMm: 0, pipe: 57 }; const v3 = new THREE.Vector3();
+  const drift = id => ({ disc: st.lift, holder: st.lift, spindle: st.lift, ring: st.ringMm, screw: -st.screwMm, spring: (st.lift - st.screwMm) / 2, vessel: 57 - st.pipe }[id] || 0);
+  function setLabels(ids, opt = {}) {
+    list = ids; numbered = !!opt.numbered; const keep = new Set(ids);
+    for (const id in pool) if (!keep.has(id)) { pool[id].el.remove(); pool[id].line.remove(); pool[id].dot.remove(); delete pool[id]; }
+    ids.forEach(id => {
+      let o = pool[id]; if (!o) { const el = document.createElement('button'), ns = 'http://www.w3.org/2000/svg'; el.type = 'button'; el.className = 'tag'; el.addEventListener('click', () => onPick && onPick(id)); tags.append(el); const line = document.createElementNS(ns, 'path'), dot = document.createElementNS(ns, 'circle'); dot.setAttribute('r', 3); svg.append(line, dot); o = pool[id] = { el, line, dot, y: null }; }
+      o.el.textContent = numbered ? opt.number[id] : PARTS[id].name; o.el.setAttribute('aria-label', PARTS[id].name); o.el.classList.toggle('num', numbered); o.size = null;
+    });
+  }
+  function markLabel(id) { for (const k in pool) pool[k].el.classList.toggle('on', k === id); }
+  const proj = (x, y, z = 0) => { v3.set(x, y, z).project(cam); return [(v3.x * 0.5 + 0.5) * W, (0.5 - v3.y * 0.5) * H]; };
+  function drawLabels() {
+    if (!list.length) return;
+    const cx = proj(8, 60)[0], many = list.length > 5, L = [[], []], floor = H - (many ? 66 : 8), GAP = 5; let xl = 1e9, xr = -1e9;
+    if (many) { for (const y of [-120, -20, 60, 200]) xl = Math.min(xl, proj(-92, y)[0]); xr = Math.max(proj(196, 0)[0], proj(196, 60)[0]); }
+    for (const id of list) { const o = pool[id], [ax, ay] = PARTS[id].at; if (!o.size) o.size = [o.el.offsetWidth, o.el.offsetHeight]; o.p = proj(ax, ay + drift(id)); L[o.p[0] < cx ? 0 : 1].push(o); }
+    // no room on one side: hand its inner labels to the other
+    const room = Math.floor((floor - 4) / ((L[0][0] || L[1][0]).size[1] + GAP));
+    for (const [from, to, dir] of [[L[0], L[1], 1], [L[1], L[0], -1]]) while (from.length > room && to.length < room) { let k = 0; from.forEach((o, i) => { if (o.p[0] * dir > from[k].p[0] * dir) k = i; }); to.push(from.splice(k, 1)[0]); }
+    L.forEach((side, s) => {
+      side.sort((a, b) => a.p[1] - b.p[1]); let y = 4;
+      for (const o of side) { o.ty = Math.max(o.p[1] - o.size[1] / 2 - (many ? 0 : 26), y); y = o.ty + o.size[1] + GAP; }
+      let top = floor + GAP; for (let i = side.length - 1; i >= 0; i--) { const o = side[i]; o.ty = Math.min(o.ty, top - GAP - o.size[1]); top = o.ty; }
+      side.forEach((o, i) => {
+        const [w, h] = o.size; let x = s ? clamp(many ? xr + 26 : o.p[0] + 58, 8, W - 8 - w) : clamp((many ? xl - 26 : o.p[0] - 58) - w, 8, W - 8 - w);
+        for (const b of blocks) if (o.ty < b.b + 4 && o.ty + h > b.t - 4 && x < b.r + 6 && x + w > b.l - 6) {      // slide above a box below, else beside it
+          const y = b.t - h - 8, prev = i ? side[i - 1].ty + side[i - 1].size[1] + GAP : 4; if (b.t > H / 2 && y > prev) o.ty = y; else x = s ? b.l - 8 - w : b.r + 8;
+        }
+        o.el.style.transform = `translate(${x.toFixed(1)}px,${o.ty.toFixed(1)}px)`; const right = o.p[0] > x + w / 2, ex = right ? x + w : x, ey = o.ty + h / 2, kx = ex + (right ? 12 : -12), hit = o.p[0] > x - 2 && o.p[0] < x + w + 2;
+        o.line.setAttribute('d', hit ? `M${o.p[0].toFixed(1)} ${(o.p[1] > ey ? o.ty + h : o.ty).toFixed(1)}L${o.p[0].toFixed(1)} ${o.p[1].toFixed(1)}` : `M${ex.toFixed(1)} ${ey.toFixed(1)}H${kx.toFixed(1)}L${o.p[0].toFixed(1)} ${o.p[1].toFixed(1)}`); o.dot.setAttribute('cx', o.p[0].toFixed(1)); o.dot.setAttribute('cy', o.p[1].toFixed(1));
+      });
+    });
+  }
+
+  /* ---- one frame ---- */
+  let shade = 0, base = new THREE.Color('#1d56c9');
+  function frame(s, dt) {
+    st = s;
+    if (cut !== cutGoal) applyCut(still.matches ? cutGoal : cut < cutGoal ? Math.min(cutGoal, cut + dt / 0.9) : Math.max(cutGoal, cut - dt / 0.9));
+    if (tween) { tween.t = Math.min(1, tween.t + dt / 1.1); const e = tween.t < 0.5 ? 4 * tween.t ** 3 : 1 - (2 - 2 * tween.t) ** 3 / 2; for (const k in now) now[k] = lerp(tween.from[k], tween.to[k], e); if (tween.t >= 1) { goal = { ...tween.to }; tween = null; } }
+    else if (goal) { const k = 1 - Math.exp(-dt / 0.09); for (const i in now) now[i] += (goal[i] - now[i]) * k; }
+    cam.setViewOffset(W, H, now.ox, now.oy, W, H); place(cam, now); valve.update(s);
+    if ((shade -= dt) <= 0 && (s.moving || cut !== cutGoal)) { R.shadowMap.needsUpdate = true; shade = 0.05; }
+    R.setScissorTest(false); R.setViewport(0, 0, W, H); R.setClearColor(0, 0); R.clear(); R.render(scene, cam); drawLabels();
+    if (!pip.hidden && pip.offsetParent) {
+      const c = canvas.getBoundingClientRect(), r = pip.getBoundingClientRect(), x = r.left - c.left, y = c.bottom - r.bottom, w = r.width, h = r.height;
+      R.setScissorTest(true); R.setScissor(x, y, w, h); R.setViewport(x, y, w, h); R.setClearColor(base, 1); R.clear();
+      const was = cut; if (was < 1) { plane.constant = 0.5; valve.setCut(1); }                  // the inset always looks inside
+      const v = preset === 'seat' || preset === 'ring' ? VIEWS.full : VIEWS.seat; cam2.aspect = w / h; cam2.updateProjectionMatrix(); place(cam2, fit(v, w, h, { ...NONE, b: 18 })); R.render(scene, cam2); R.setScissorTest(false);
+      if (was < 1) { plane.constant = 225 * (1 - was) ** 1.6 + 0.5; valve.setCut(was); }
+    }
+  }
+  /* slow phones: fewer pixels first, then no shadows */
+  function pace(ms) { quality.slow = ms > 34 ? quality.slow + 1 : Math.max(0, quality.slow - 0.5); if (quality.slow > 40) { quality.slow = 0; if (quality.dpr > 1) { quality.dpr = Math.max(1, quality.dpr - 0.5); return true; } if (R.shadowMap.enabled) { R.shadowMap.enabled = false; key.castShadow = false; } } return false; }
+
+  return {
+    valve, frame, resize, goTo, setLabels, markLabel, pick, pace,
+    get preset() { return preset; }, onPick(f) { onPick = f; },
+    cutaway(on) { cutGoal = on ? 1 : 0; }, get isCut() { return cutGoal === 1; },
+    theme(c, dark) { base.set(c); for (const id in valve.parts) for (const h of valve.parts[id].hatches) h.uniforms.dim.value = dark ? 0.9 : 1; grid.material.uniforms.k.value = dark ? 0.75 : 1; },
+    refreshShadow() { R.shadowMap.needsUpdate = true; }
+  };
+}
+
+/* Soft boxes in a blue-grey room, for reflections on the steel. */
+function studio(R) {
+  const s = new THREE.Scene(), sky = new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: 'varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec3 p; void main(){ gl_FragColor = vec4(mix(vec3(.10,.15,.30),vec3(.66,.76,.98),smoothstep(.1,.9,p.y*.5+.5)),1.); }' });
+  s.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), sky));
+  for (const [x, y, z, w, h, i] of [[-24, 22, 20, 20, 26, 9], [26, 14, 16, 10, 28, 5], [0, 34, -6, 30, 12, 6], [-30, 2, -8, 8, 30, 3]]) { const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(i, i, i), side: THREE.DoubleSide })); q.position.set(x, y, z); q.lookAt(0, 0, 0); s.add(q); }
+  const p = new THREE.PMREMGenerator(R), t = p.fromScene(s, 0.03).texture; p.dispose(); return t;
+}
+/* Drawing-paper grid behind the valve: 20 mm and 100 mm squares. */
+function backGrid() {
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { k: { value: 1 } }, vertexShader: 'varying vec2 p; void main(){ p = position.xy; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: `varying vec2 p; uniform float k; float g(float s){ vec2 u = p/s, w = fwidth(u), f = abs(fract(u-.5)-.5)/w; return (1.-min(min(f.x,f.y),1.))*(1.-smoothstep(.15,.5,max(w.x,w.y))); }
+      void main(){ float a = (g(20.)*.09+g(100.)*.15)*(1.-smoothstep(500.,1500.,length(p)))*k; gl_FragColor = vec4(1.,1.,1.,a); }` });
+  const q = new THREE.Mesh(new THREE.PlaneGeometry(3200, 3200), m); q.position.set(40, 60, -330); q.renderOrder = -5; return q;
+}
+
+/* ------------------------------------------------------------------
+   4. THE LESSON: clock, read-outs, tour, parts, challenges
+   ------------------------------------------------------------------ */
+const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const sim = new PsvSim(), START = { ...sim.set }, SLOW = 1 / 40, DT = 4e-5;
+const n0 = v => Math.round(v).toLocaleString('en-US'), n1 = v => (Math.round(v * 10) / 10).toFixed(1), n2 = v => v.toFixed(2);
+let view = null, playing = !calm, speed = 'auto', rate = 1, tab = 'tour', step = 0, chart = 'lift', marks = sim.landmarks(), done = new Set(), ran = false;
+try { done = new Set(JSON.parse(localStorage.getItem('psv-done') || '[]')); } catch (e) { /* private window */ }
+
+/* ---- clock: real time, but the pop and the reseat are slowed 40 times ---- */
+let slow = null, slowT = 0, linger = 0, bursts = [], hot = null, hotFor = 0;
+function pace() {
+  if (speed !== 'auto') return speed === 'slow' ? SLOW : 1;
+  const xh = sim.xh, v = sim.v, t = sim.t;
+  if (!slow) {
+    const busy = sim.chattering || sim.fluttering || (bursts.length > 1 && t - bursts[bursts.length - 2] < 0.5);      // chatter is watched at real speed
+    if (!busy && !sim.open && xh > 0.036 && v > 0.003) { slow = 'pop'; slowT = t; bursts.push(t); }
+    else if (!busy && sim.open && xh < 0.42 && v < -0.012 && t - sim.cyc.t0 > 0.2) { slow = 'shut'; slowT = t; bursts.push(t); }
+    if (bursts.length > 6) bursts.shift();
+  } else if (slow === 'pop' ? xh > 0.72 || (v < 0 && xh > 0.3) || t - slowT > 0.15 : sim.x === 0 || xh > 0.55 || t - slowT > 0.2) { slow = null; linger = 0.5; }
+  return slow || linger > 0 ? SLOW : 1;
+}
+function advance(dt) {
+  for (let left = dt, guard = 0; left > 1e-6 && guard < 300; guard++) {
+    const real = Math.min(left, 5e-4 / rate), n = Math.max(1, Math.ceil(real * rate / DT)), h = real * rate / n;
+    for (let i = 0; i < n; i++) sim.step(h);
+    left -= real; linger = Math.max(0, linger - real);
+    const want = pace(); rate = want < 1 ? want : Math.min(1, rate * Math.exp(real * 3.4));
+  }
+  if (sim.Pv > 13 * BAR) sim.tripped = true;
+}
+
+/* ---- changing something ---- */
+function change(what) {
+  Object.assign(sim.set, what); sim.apply(); if ('load' in what) { sim.hold = null; sim.tripped = false; }
+  marks = sim.landmarks(); chartStale = true; sync(); if (view) view.valve.plate(n1(sim.set.pSet));
+}
+function scene(p, set = {}, hold = null) {                 // start again from a known state
+  sim.set = { ...START, ...set }; sim.reset(p); sim.hold = hold; slow = null; linger = 0; bursts = []; rate = 1; trail.length = 0; sim.pops = [];
+  marks = sim.landmarks(); chartStale = true; if (!calm) play(true); sync(); if (view) { view.refreshShadow(); view.valve.plate(n1(sim.set.pSet)); }
+}
+
+/* ---- sliders ---- */
+const lift1 = r => r < 0.5 ? lerp(-3, 0, r * 2) : lerp(0, 2.2, r * 2 - 1);          // ring height above its middle position, mm
+const pct = v => `${Math.round(v * 1000) / 10}%`;
+const CTL = {
+  load: { name: 'Gas flowing in', min: 0, max: 1.3, step: 0.01, c: 'var(--red)', part: 'vessel', out: v => v ? `${Math.round(v * 100)}% of rated flow` : 'normal, no excess', hint: v => v ? `${n0(v * W_RATED * 3600)} kg/h in. At 11 barg the valve passes ${n0(W_RATED * 3600)}.` : 'Pressure control holds the vessel at 8 barg.' },
+  pSet: { name: 'Adjusting screw', min: 9, max: 11, step: 0.05, c: 'var(--green)', part: 'screw', out: v => `${n2(v)} barg set`, hint: v => v > 10.001 ? 'Above the vessel’s MAWP of 10 barg. Not allowed on a real vessel.' : `Spring squeezed ${n1(sim.F0 / VALVE.k * 1e3)} mm, pushing with ${n0(sim.F0)} N.` },
+  ring: { name: 'Blowdown ring', min: 0, max: 1, step: 0.01, c: 'var(--green)', part: 'ring', out: v => Math.abs(v - 0.5) < 0.005 ? 'middle' : `${n1(Math.abs(lift1(v)))} mm ${v > 0.5 ? 'up' : 'down'}`, hint: () => `Starts to simmer at ${n2(marks.start)}, shuts at ${n2(marks.shut)} barg.` },
+  inlet: { name: 'Inlet pipe loss', min: 0, max: 0.15, step: 0.005, c: 'var(--btn)', part: 'inletpipe', out: v => `${pct(v)} of set`, hint: v => v <= 0.03001 ? 'Within the usual 3% limit.' : 'Over the usual 3% limit: a longer or narrower pipe.' },
+  superB: { name: 'Header pressure', min: 0, max: 3, step: 0.1, c: 'var(--violet)', part: 'outlet', out: v => `${n1(v)} barg`, hint: v => v ? (sim.set.bellows ? `The bellows shields the disc: it still opens at ${n1(marks.pop)} barg.` : `It adds to the spring: the valve now opens at ${n1(marks.pop)} barg.`) : 'Outlet open to atmosphere.' },
+  builtUp: { name: 'Built-up back pressure', min: 0, max: 0.4, step: 0.01, c: 'var(--violet)', part: 'outlet', out: v => `${pct(v)} of set`, hint: v => sim.set.bellows ? 'A bellows valve copes with about 50% in total.' : v <= 0.1001 ? 'Within the usual 10% for a conventional valve.' : 'Too much for a conventional valve: it loses lift and turns unstable.' },
+  hold: { name: 'Vessel pressure', min: 7, max: 10.8, step: 0.02, c: 'var(--red)', part: null, out: v => `${n2(v)} barg`, hint: () => '' }
+};
+const live = [];                                          // every slider on the page, so they stay in step
+function slider(key, opt = {}) {
+  const c = CTL[key], id = `s-${key}-${live.length}`, box = document.createElement('div'); box.className = 'ctl';
+  box.innerHTML = `<label for="${id}">${c.name}</label><output for="${id}"></output><input type="range" id="${id}" min="${opt.min ?? c.min}" max="${opt.max ?? c.max}" step="${c.step}" style="--c:${c.c}"><small></small>`;
+  const input = box.querySelector('input'), o = { key, box, input, out: box.querySelector('output'), small: box.querySelector('small') };
+  input.addEventListener('input', () => { const v = +input.value; if (key === 'hold') { sim.hold = v; sync(); } else change({ [key]: v }); point(c.part, 1.6); });
+  input.addEventListener('focus', () => point(c.part, 1.6));
+  live.push(o); return box;
+}
+function typeSwitch() {
+  const d = document.createElement('div'); d.className = 'seg'; d.setAttribute('role', 'group'); d.setAttribute('aria-label', 'Valve type');
+  d.innerHTML = '<button type="button" data-bel="0">Conventional</button><button type="button" data-bel="1">Balanced bellows</button>'; return d;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-bel]'); if (b) { change({ bellows: b.dataset.bel === '1' }); point(sim.set.bellows ? 'bellows' : 'holder', 2); }
+  const l = e.target.closest('[data-load]'); if (l) { change({ load: +l.dataset.load }); point('vessel', 1.2); play(true); }
+});
+function point(part, secs) { hot = part; hotFor = secs; if (view) { view.valve.highlight(part); if (tab !== 'parts') showLabels(); } }
+function sync() {
+  for (let i = live.length - 1; i >= 0; i--) if (!live[i].box.isConnected && live[i].born) live.splice(i, 1);
+  for (const o of live) {
+    o.born = o.born || o.box.isConnected; const c = CTL[o.key], v = o.key === 'hold' ? (sim.hold ?? sim.Pv / BAR) : sim.set[o.key], lo = +o.input.min, hi = +o.input.max;
+    if (document.activeElement !== o.input || Math.abs(+o.input.value - v) > c.step) o.input.value = v;
+    o.input.style.setProperty('--f', `${clamp((v - lo) / (hi - lo), 0, 1) * 100}%`); o.out.textContent = c.out(v); o.small.textContent = c.hint(v); o.input.setAttribute('aria-valuetext', c.out(v));
+  }
+  document.querySelectorAll('[data-bel]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.bel === '1') === sim.set.bellows)));
+  document.querySelectorAll('[data-load]').forEach(b => b.setAttribute('aria-pressed', String(Math.abs(+b.dataset.load - sim.set.load) < 0.004)));
+  drawTicks();
+}
+
+/* ---- pressure ladder, 7 to 13 barg ---- */
+const LO = 7, HI = 13, up = p => clamp((p - LO) / (HI - LO), 0, 1) * 100;
+function drawTicks() {
+  const h = $('ticks').clientHeight || 400, rows = [['Limit', 11, 1], ['Opens', marks.pop], ['Shuts', marks.shut], ['Normal', 8]].map(([t, p, lim]) => ({ t, p, lim, y: (100 - up(p)) / 100 * h })).sort((a, b) => a.y - b.y);
+  let y = -99; for (const r of rows) { r.ly = Math.max(r.y, y + 19); y = r.ly; }
+  $('ticks').innerHTML = rows.map(r => `<i class="tick${r.lim ? ' lim' : ''}" style="top:${r.y - 1}px"></i><span class="tl" style="top:${r.ly}px">${r.t} <b>${n1(r.p)}</b></span>`).join('');
+}
+
+/* ---- what is happening, in words ---- */
+function story() {
+  const gain = (sim.tripped ? 0 : sim.set.load) - sim.W / W_RATED, P = sim.Pv / BAR, f = sim.forces(), kg = n0(sim.W * 3600), hits = sim.impacts, k = hits.length;
+  if (sim.tripped) return ['Stopped', 'The vessel reached 13 barg, so the gas supply is cut. This valve is too small for that much gas.', 1];
+  if (sim.chattering) return ['Chattering', `The disc hits the seat about ${Math.max(2, Math.round(3 / (hits[k - 1] - hits[k - 4])))} times a second. This soon ruins the seat.`, 1];
+  if (sim.fluttering) return ['Fluttering', 'The disc swings up and down without touching the seat. It wears the guide.', 1];
+  if (slow === 'pop') return ['Popping open', 'Gas fills the huddling chamber and throws the disc up.'];
+  if (slow === 'shut') return ['Snapping shut', 'The spring has won. The disc drops onto the seat.'];
+  if (sim.open && P > 11.05) return ['Over the limit', `Even at full lift, ${kg} kg/h is not enough. The vessel is above 110% of its MAWP.`, 1];
+  if (sim.open) return ['Open', `${kg} kg/h is going out. ` + (sim.hold != null ? `The disc is ${n1(sim.x * 1e3)} mm up.` : gain > 0.012 ? 'More is coming in, so pressure still rises.' : gain < -0.012 ? 'Less is coming in, so pressure falls.' : 'The same is coming in, so pressure holds.')];
+  if (sim.x > 0) return ['Simmering', 'The two forces are almost equal. A little gas hisses past the seat.'];
+  if (sim.last && sim.t - sim.last.tClose < 3 && !sim.set.superB) return ['Shut again', `It shut at ${n2(sim.last.close / BAR)} barg, ${n1(sim.last.blowdown * 100)}% below set. That gap is the blowdown.`];
+  return ['Shut', sim.hold == null && gain > 0.012 ? `Pressure is climbing. The spring is still ${n0(-f.net)} N stronger than the gas.` : `The spring is ${n0(-f.net)} N stronger than the gas, so the seat stays tight.`];
+}
+let told = '';
+function tell() {
+  const [s, w, alarm] = playing ? story() : [...story().slice(0, 1), 'Paused. ' + story()[1], story()[2]];
+  if (s !== told) { $('state').textContent = s; told = s; } if ($('why').textContent !== w) $('why').textContent = w; $('say').classList.toggle('alarm', !!alarm);
+}
+function readouts() {
+  const f = sim.forces(), P = sim.Pv / BAR, w = v => `${clamp(v / 1500, 0, 1) * 100}%`, set = (id, v) => { $(id).style.width = w(v); $(id).hidden = v < 1; };
+  $('pval').textContent = n1(P); set('fSeat', f.seat); set('fBoost', f.boost); set('fSpring', f.spring); set('fBack', f.back);
+  $('nSeat').textContent = `${n0(f.seat)} N`; $('nBoost').textContent = `${n0(f.boost)} N`; $('nSpring').textContent = `${n0(f.spring)} N`; $('nBack').textContent = `${n0(f.back)} N`;
+  $('net').textContent = sim.x === 0 && f.net <= 0 ? `${n0(-f.net)} N holding it shut` : sim.xh >= 1 && f.net > 0 ? `${n0(f.net)} N against the lift stop` : Math.abs(f.net) < 12 ? 'in balance' : `${n0(Math.abs(f.net))} N ${f.net > 0 ? 'pushing up' : 'pushing down'}`;
+  $('pipcap').textContent = view && (view.preset === 'seat' || view.preset === 'ring') ? 'Whole valve' : `${$('scene').clientWidth < 640 ? 'Lift' : 'Seat close-up: lift'} ${n1(sim.x * 1e3)} mm`;
+  const r = STEPS[step].read; if (tab === 'tour' && r) $('tread').textContent = r();
+}
+
+/* ---- charts ---- */
+const trail = []; let chartStale = true, geo = null;
+function record() { const p = sim.Pv / BAR, x = sim.x * 1e3, l = trail[trail.length - 1]; if (!l || sim.t - l.t > 0.06 || Math.abs(x - l.x) > 0.25 || Math.abs(p - l.p) > 0.012) trail.push({ t: sim.t, p, x }); while (trail.length > 1100 || (trail.length && trail[0].t < sim.t - 42)) trail.shift(); }
+function drawChart() {
+  const svg = $('chart'), log = chart === 'log'; svg.style.display = log ? 'none' : ''; $('logbox').hidden = !log; if (log) return drawLog();
+  const W = svg.clientWidth, H = svg.clientHeight; if (!W) return; const L = 26, R = chart === 'lift' ? 10 : 74, T = chart === 'lift' ? 20 : 8, B = 36, pw = W - L - R, ph = H - T - B, lift = chart === 'lift';
+  const g = geo = lift ? { x: p => L + (clamp(p, 8, 13) - 8) / 5 * pw, y: m => T + ph - m / 11 * ph, L, R, T, B, W, H } : { x: t => L + pw + t / 40 * pw, y: p => T + ph - (clamp(p, 7.5, 12.5) - 7.5) / 5 * ph, L, R, T, B, W, H };
+  let s = '';
+  if (lift) {
+    for (const m of [0, 5, 10]) s += `<line class="grid" x1="${L}" x2="${W - R}" y1="${g.y(m)}" y2="${g.y(m)}"/><text x="${L - 7}" y="${g.y(m) + 4.5}" text-anchor="end">${m}</text>`;
+    for (const p of [8, 9, 10, 11, 12, 13]) s += `<text x="${g.x(p)}" y="${T + ph + 17}" text-anchor="middle">${p}</text>`;
+    s += `<text x="${W - R}" y="${H - 3}" text-anchor="end">Lift in mm, by vessel pressure in barg</text>`;
+    const c = marks.curve, open = [], shut = [], far = c.findIndex(p => p[1] > marks.shutLift), top = c.slice(far), j = Math.max(0, top.findIndex(p => p[0] >= marks.pop)), pt = p => `${g.x(p[0]).toFixed(1)} ${g.y(p[1] * 10.4).toFixed(1)}`;
+    for (const p of c) { if (p[1] > marks.popLift) break; open.push(p); }
+    if (marks.pop - marks.shut > 0.04) { const up1 = marks.full <= marks.pop ? [[marks.pop, 1]] : top.slice(j), dn = top.slice().reverse(); s += `<path class="guide" d="M${g.x(8)} ${g.y(0)}L${open.map(pt).join('L')}L${up1.map((p, i) => pt(i ? p : [marks.pop, p[1]])).join('L')}L${g.x(13)} ${g.y(10.4)}"/><path class="guide" d="M${g.x(Math.max(marks.full, marks.pop))} ${g.y(10.4)}L${dn.map(pt).join('L')}L${g.x(marks.shut).toFixed(1)} ${g.y(0)}"/>`; }
+    const xs = g.x(marks.shut), xo = g.x(marks.pop); s += `<line class="ref" x1="${xo}" x2="${xo}" y1="${T}" y2="${T + ph}"/><text x="${xo + 5}" y="${T - 7}">opens ${n1(marks.pop)}</text>`; if (xo - xs > 6) s += `<line class="ref" x1="${xs}" x2="${xs}" y1="${T}" y2="${T + ph}"/>${xs - L > 42 ? `<text x="${xs - 5}" y="${T - 7}" text-anchor="end">shuts ${n1(marks.shut)}</text>` : ''}<path class="way" d="M${xs - 4.5} ${g.y(3.1)}h9l-4.5 8z"/>`; s += `<path class="way" d="M${xo - 4.5} ${g.y(3.1)}h9l-4.5 -8z"/>`;
+  } else {
+    for (const p of [8, 9, 10, 11, 12]) s += `<line class="grid" x1="${L}" x2="${W - R}" y1="${g.y(p)}" y2="${g.y(p)}"/><text x="${L - 7}" y="${g.y(p) + 4.5}" text-anchor="end">${p}</text>`;
+    for (const t of [-40, -30, -20, -10, 0]) s += `<text x="${g.x(t)}" y="${T + ph + 17}" text-anchor="${t ? 'middle' : 'end'}">${t ? -t + ' s' : 'now'}</text>`;
+    s += `<text x="${W - 10}" y="${H - 3}" text-anchor="end">Vessel pressure in barg, last 40 seconds</text>`;
+    const refs = [[`limit ${n1(11)}`, 11], [`opens ${n1(marks.pop)}`, marks.pop], [`shuts ${n1(marks.shut)}`, marks.shut]]; let y = -99; for (const [t, p] of refs.sort((a, b) => b[1] - a[1])) { const yy = g.y(p); s += `<line class="ref" x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}"/>`; const ty = Math.max(yy + 4.5, y + 14); y = ty; s += `<text x="${W - R + 7}" y="${ty}">${t}</text>`; }
+  }
+  svg.innerHTML = s + `<path class="run" id="run"/><line class="cross" id="cross" y1="${T}" y2="${T + ph}" visibility="hidden"/><circle class="dot" id="dot" r="5"/>`;
+  svg.setAttribute('aria-label', lift ? `Disc lift against vessel pressure. The valve opens at ${n1(marks.pop)} barg and shuts at ${n1(marks.shut)} barg.` : 'Vessel pressure over the last 40 seconds.'); chartStale = false; runChart();
+}
+function runChart() {
+  if (chart === 'log' || !geo || !$('run')) return; const g = geo, lift = chart === 'lift', now = sim.t, X = o => lift ? g.x(o.p) : g.x(o.t - now), Y = o => lift ? g.y(o.x) : g.y(o.p), pts = lift ? trail : trail.filter(o => o.t > now - 40), cur = { t: now, p: sim.Pv / BAR, x: sim.x * 1e3 };
+  $('run').setAttribute('d', pts.length ? 'M' + [...pts, cur].map(o => `${X(o).toFixed(1)} ${Y(o).toFixed(1)}`).join('L') : ''); $('dot').setAttribute('cx', X(cur)); $('dot').setAttribute('cy', Y(cur));
+}
+function drawLog() {
+  const rows = sim.pops || []; $('logbox').innerHTML = rows.length ? `<table><thead><tr><th>Opened, barg</th><th>Peak, barg</th><th>Shut, barg</th><th>Blowdown</th><th>Opened in</th></tr></thead><tbody>${rows.slice(-4).reverse().map(r => `<tr><td>${n2(r.pop / BAR)}</td><td>${n2(r.peak / BAR)}</td><td>${n2(r.close / BAR)}</td><td>${r.tClose - r.t0 < 0.15 ? 'chatter' : n1(r.blowdown * 100) + '%'}</td><td>${r.tOpen ? n0(r.tOpen * 1e3) + ' ms' : '–'}</td></tr>`).join('')}</tbody></table>` : '<p style="color:var(--dim);font-size:15px;padding-top:6px">No full opening yet. Each time the valve pops and shuts again, it is logged here.</p>';
+}
+$('charts').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; chart = b.dataset.c; $('charts').querySelectorAll('button').forEach(x => x.setAttribute('aria-selected', String(x === b))); $('tip').hidden = true; drawChart(); });
+$('chart').addEventListener('pointermove', e => {
+  if (!geo || trail.length < 2) return; const r = $('chart').getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top, lift = chart === 'lift'; let best = null, bd = 1e9;
+  for (const o of trail) { const x = lift ? geo.x(o.p) : geo.x(o.t - sim.t), d = lift ? Math.hypot(x - mx, geo.y(o.x) - my) : Math.abs(x - mx); if (d < bd) { bd = d; best = o; } }
+  const x = lift ? geo.x(best.p) : geo.x(best.t - sim.t); $('cross').setAttribute('x1', x); $('cross').setAttribute('x2', x); $('cross').setAttribute('visibility', 'visible');
+  const t = $('tip'); t.hidden = false; t.textContent = `${n2(best.p)} barg, lift ${n1(best.x)} mm`; t.style.transform = `translate(${clamp(x - t.offsetWidth / 2, 0, r.width - t.offsetWidth)}px,${clamp(my - 40, 0, r.height - 60)}px)`;
+});
+$('chart').addEventListener('pointerleave', () => { $('tip').hidden = true; $('cross') && $('cross').setAttribute('visibility', 'hidden'); });
+
+/* ---- guided tour ---- */
+const P = (...t) => t.map(x => `<p>${x}</p>`).join('');
+const STEPS = [
+  { t: 'Watch it work once', cam: 'full', labels: ['spring', 'disc', 'nozzle', 'vessel', 'outlet'],
+    x: P('This valve guards the vessel below it, which is rated for 10 barg: its MAWP, or maximum allowable working pressure. If pressure gets too high, the valve must open by itself, with no power, signal or operator, and then shut again.', 'Pressure is climbing now. <b>Red</b> is gas under pressure, <b>yellow</b> is what the spring moves, <b>green</b> is what you can adjust.') + '<p class="note">Drag to turn the valve. Scroll or pinch to zoom.</p>',
+    enter() { scene(9.35, { load: 0.42 }); }, acts: [['Play it again', () => scene(9.35, { load: 0.42 })]] },
+  { t: 'Shut: the spring is stronger', cam: 'tall', labels: ['spring', 'disc', 'nozzle'],
+    x: P('Gas pushes up on the disc (red arrows) with a force of pressure × seat area: about 830 N at 8 barg. The spring pushes down (yellow arrows) with about 1,020 N.', 'The difference presses the disc onto the nozzle and keeps the seat tight. Raise the pressure and watch it shrink.'),
+    enter() { scene(8, {}, 8); }, ctl: [['hold', { min: 5, max: 9.7 }]], read: () => { const f = sim.forces(); return `${n0(f.seat)} N up, ${n0(f.spring)} N down: ${n0(Math.max(0, -f.net))} N left on the seat`; } },
+  { t: 'Close to set: it simmers', cam: 'seat', labels: ['disc', 'nozzle'],
+    x: P('At set pressure, 10 barg here, the two forces are equal. Just below it the seat is barely loaded and a little gas hisses past. This is the simmer.', 'It is why plants normally run at least 10% below set. Any closer and the seat can leak and wear.'),
+    enter() { scene(9.7, {}, 9.94); }, ctl: [['hold', { min: 9, max: 9.96 }]], read: () => sim.x > 0 ? `Leaking: the disc is ${n2(sim.x * 1e3)} mm off its seat` : 'Seat is tight: no leak' },
+  { t: 'The pop', cam: 'seat', labels: ['holder', 'huddle', 'ring'],
+    x: P('Escaping gas does not go straight out. The skirt of the disc holder catches it in the <b>huddling chamber</b>, so the gas now pushes on a bigger area (orange arrows). The upward force jumps, and the disc snaps open in about 25 milliseconds.', 'With a spring alone it would only creep open. The huddling chamber is what makes it pop.'),
+    enter() { scene(9.9, { load: 0.6 }); }, acts: [['Pop it again, slowly', () => scene(9.93, { load: 0.6 }), 1]] },
+  { t: 'Full lift: the nozzle takes over', cam: 'seat', labels: ['gapA', 'boreA'], areas: 1,
+    x: P('Gas leaves through the gap round the disc. Once the disc is up by a quarter of the bore, 8.6 mm here, the gap is as big as the bore. More lift then passes no more gas.', 'So a PSV is sized by its nozzle. This API “J” orifice passes about 8,170 kg/h of air at 10% above set pressure.'),
+    enter() { scene(10.1, {}, 10.9); sim.x = 0.004; }, ctl: [['hold', { min: 9.5, max: 11 }]], read: () => { const g = Math.PI * VALVE.bore * sim.x * 1e6, b = Math.PI / 4 * VALVE.bore ** 2 * 1e6; return `Lift ${n1(sim.x * 1e3)} mm. Gap ${n0(g)} mm², bore ${n0(b)} mm²: the ${g < b ? 'gap' : 'nozzle'} is the limit`; } },
+  { t: 'Blowdown: it shuts late', cam: 'works', labels: ['disc', 'spring'],
+    x: P('Bring the pressure down. The valve stays open below 10 barg, because gas still pushes on the bigger area. Here the spring wins only at about 9.4 barg.', 'That gap, about 6% of set, is the <b>blowdown</b>. Without it the valve would open and shut over and over.'),
+    enter() { scene(10.5, {}, 10.5); sim.x = 0.009; }, ctl: [['hold', { min: 8.8, max: 10.8 }]], acts: [['Do it for me', () => { scene(10.5, {}, 10.5); sim.x = 0.009; sim.hold = 9.1; sync(); }]] },
+  { t: 'The two green parts', cam: 'tall', labels: ['screw', 'ring'],
+    x: P('The <b>adjusting screw</b> squeezes the spring: it sets where the valve opens. The <b>blowdown ring</b> narrows the gap under the disc holder: it sets where the valve shuts.', 'In a plant, only an authorised shop touches these, on a test bench. Then both are sealed.'),
+    enter() { scene(9.3, { load: 0.4 }); }, ctl: [['pSet'], ['ring']] },
+  { t: 'Back pressure and bellows', cam: 'bowl', labels: ['holder', 'outlet'],
+    x: P('A shared flare header has a pressure of its own. On a conventional valve it pushes down on the back of the disc (purple arrows) and helps the spring: with 1 barg in the header, this valve opens at 11, not 10.', 'A bellows shields an area as big as the seat. Switch to bellows and it opens at 10 again.'),
+    enter() { scene(9.6, { load: 0.5, superB: 1 }); }, ctl: [['type'], ['superB']], acts: [['Start again from 9.6 barg', () => { const s = { ...sim.set }; scene(9.6, { load: 0.5, superB: s.superB, bellows: s.bellows }); }]] },
+  { t: 'Chatter: how a PSV wrecks itself', cam: 'inlet', labels: ['inletpipe', 'disc'],
+    x: P('Gas rushing up the inlet pipe loses pressure on the way. If the disc then sees less than its closing pressure, it slams shut. Flow stops, pressure returns, and it opens again, many times a second.', 'So the usual limit for inlet pipe loss is 3% of set pressure. An oversized valve makes chatter more likely.'),
+    enter() { scene(9.85, { load: 0.45, inlet: 0.12 }); }, ctl: [['inlet']], first: 1, acts: [['Make it chatter', () => scene(9.85, { load: 0.45, inlet: 0.12 })], ['Fix the pipe', () => scene(9.85, { load: 0.45, inlet: 0.02 })]] },
+  { t: 'Your turn', cam: 'full', labels: [],
+    x: P('You have seen the whole cycle: shut, simmer, pop, full lift, blowdown, reseat. Now run the valve yourself. Try upsets, bad piping and different settings, or take the challenges.'),
+    enter() { scene(9.3, { load: 0.42 }); }, acts: [['Run it myself', () => go('run'), 1], ['Take the challenges', () => go('jobs')]] }
+];
+Object.assign(PARTS, {
+  huddle: { name: 'Huddling chamber', at: [-26, 4.6], what: 'Not a part but a space: the ring-shaped pocket between the disc holder’s skirt and the blowdown ring. Gas that slips past the seat collects here and pushes on the wider area. This gives the pop.', tip: 'Its outlet gap is set by the height of the blowdown ring.' },
+  gapA: { name: 'Gap round the disc', at: [18.6, 5], hide: 1 }, boreA: { name: 'Bore', at: [12, -20], hide: 1 }
+});
+function showStep(i, quiet) {
+  step = clamp(i, 0, STEPS.length - 1); const s = STEPS[step]; $('tt').textContent = s.t; $('tx').innerHTML = s.x; $('tctl').replaceChildren(...(s.ctl || []).map(([k, o]) => k === 'type' ? typeSwitch() : slider(k, o)));
+  $('tact').replaceChildren(...(s.acts || []).map(([t, f, main]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (main ? ' main' : ''); b.textContent = t; b.addEventListener('click', f); return b; })); $('tact').hidden = !s.acts; s.first ? $('tctl').before($('tact')) : $('tctl').after($('tact')); $('tread').hidden = !s.read;
+  $('tback').disabled = !step; $('tnext').hidden = step === STEPS.length - 1; $('tdots').innerHTML = STEPS.map((q, j) => `<li><button type="button" data-step="${j}" aria-label="Step ${j + 1}: ${q.t}"${j === step ? ' aria-current="step"' : ''}></button></li>`).join('');
+  s.enter(); if (view) { view.valve.areas.visible = !!s.areas; view.goTo(s.cam, quiet); showLabels(); } if (!quiet) { $('pages').scrollTop = 0; tools(); }
+}
+function showLabels() {
+  if (!view) return; const phone = $('scene').clientWidth < 640;
+  if (tab === 'parts') { const ids = shownParts(); return view.setLabels(ids, { numbered: phone, number: Object.fromEntries(ids.map((id, i) => [id, i + 1])) }); }
+  let ids = tab === 'tour' ? STEPS[step].labels.slice(0, phone ? 3 : 9) : []; if (hot && !ids.includes(hot)) ids = [...ids, hot].filter(id => PARTS[id]); view.setLabels(ids); view.markLabel(hot);
+}
+$('tnext').addEventListener('click', () => showStep(step + 1)); $('tback').addEventListener('click', () => showStep(step - 1)); $('tdots').addEventListener('click', e => { const b = e.target.closest('[data-step]'); if (b) showStep(+b.dataset.step); });
+
+/* ---- parts ---- */
+const ORDER = ['cap', 'screw', 'locknut', 'bonnet', 'spring', 'washers', 'spindle', 'vent', 'guide', 'bellows', 'holder', 'disc', 'huddle', 'ring', 'pin', 'nozzle', 'body', 'outlet', 'inletpipe', 'vessel'], shownParts = () => ORDER.filter(id => id !== 'bellows' || sim.set.bellows);
+let picked = null;
+function pickPart(id) {
+  if (!id || !PARTS[id] || PARTS[id].hide) id = null; if (id && tab !== 'parts') go('parts', true);
+  picked = id === picked ? null : id; const p = PARTS[picked]; $('pname').textContent = p ? p.name : 'Pick a part'; $('pwhat').textContent = p ? p.what : 'Choose one here, or tap it on the valve. Everything else fades so you can see where it sits.'; $('ptip').textContent = p ? p.tip : '';
+  $('plist').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.part === picked)));
+  if (view) { view.valve.isolate(picked && (picked === 'huddle' ? ['holder', 'ring'] : [picked])); view.valve.highlight(null); view.markLabel(picked); }
+}
+function listParts() { $('plist').innerHTML = shownParts().map((id, i) => `<button type="button" data-part="${id}" aria-pressed="false"><i>${i + 1}</i>${PARTS[id].name}</button>`).join(''); }
+$('plist').addEventListener('click', e => { const b = e.target.closest('[data-part]'); if (b) pickPart(b.dataset.part); });
+
+/* ---- challenges ---- */
+const JOBS = [
+  { id: 'over', t: 'Stop the overload', d: 'More gas is coming in than the valve can pass. Cut the flow until the open valve holds the vessel under 11 barg for 8 seconds.', win: 'The valve must be able to pass more than the worst case brings in. That worst case is the relief load you size for.', ctl: ['load', 'ring'],
+    start() { scene(10.2, { load: 1.25 }); }, ok: dt => sim.open && sim.Pv < 11 * BAR && sim.Pv > 9.2 * BAR && sim.set.load > 0.3 ? 'keep' : 'no', secs: 8 },
+  { id: 'bd', t: 'Waste less gas', d: 'This valve shuts about 6% below set. Get one full pop with a blowdown under 4%.', win: 'Lower ring, shorter blowdown. The price is a longer simmer before the pop.', ctl: ['ring', 'pSet', 'load'],
+    start() { scene(9.5, { load: 0.35 }); }, ok: () => sim.last && sim.last.blowdown < 0.04 && sim.last.maxLift > 0.5 && !sim.set.superB ? 'yes' : 'no' },
+  { id: 'set', t: 'Protect a weaker vessel', d: 'The vessel is re-rated to 9.5 barg. Make the valve pop at 9.5, within 0.05.', win: 'Less squeeze on the spring, lower set pressure. A single PSV may never be set above the MAWP.', ctl: ['ring', 'pSet'],
+    start() { scene(8.6, { load: 0.4 }); }, ok: () => { const l = sim.log.filter(e => e.kind === 'pop').pop(); return l && Math.abs(l.p / BAR - 9.5) <= 0.055 ? 'yes' : 'no'; } },
+  { id: 'head', t: 'Beat the header', d: 'The flare header now sits at 1.5 barg, so the valve opens at 11.5. Make it open at 10 again.', win: 'The bellows keeps header pressure off the back of the disc. Lowering the spring setting also works, but only while the header pressure never changes.', ctl: ['pSet', 'ring', 'type'],
+    start() { scene(9.5, { load: 0.4, superB: 1.5 }); }, ok: () => { const l = sim.log.filter(e => e.kind === 'pop').pop(); return l && Math.abs(l.p / BAR - 10) <= 0.06 ? 'yes' : 'no'; } },
+  { id: 'chat', t: 'Stop the chatter', d: 'The disc is hammering its seat. Get 6 quiet seconds without cutting the gas flow.', win: 'The loss in the inlet pipe must stay well below the blowdown. Shorten or widen the pipe first; a longer blowdown buys some margin.', ctl: ['inlet', 'ring', 'pSet'],
+    start() { scene(9.85, { load: 0.45, inlet: 0.12 }); }, ok: () => sim.log.some(e => e.kind === 'pop') && !sim.chattering && !sim.fluttering && !(sim.turns.length && sim.t - sim.turns[sim.turns.length - 1] < 0.4) ? 'keep' : 'no', secs: 6 },
+  { id: 'tail', t: 'Fix the discharge', d: 'A long, narrow outlet pipe builds up 25% back pressure when gas flows. Make the valve hold the vessel under 11 barg, steady, for 8 seconds.', win: 'A conventional valve takes about 10% built-up back pressure. Make the outlet pipe bigger, or fit a bellows valve.', ctl: ['builtUp', 'type', 'inlet'],
+    start() { scene(9.9, { load: 0.9, builtUp: 0.25 }); }, ok: () => sim.open && sim.Pv < 11 * BAR && !sim.chattering && !sim.fluttering && !(sim.turns.length && sim.t - sim.turns[sim.turns.length - 1] < 0.4) ? 'keep' : 'no', secs: 8 }
+];
+let job = null, quiet = 0;
+function listJobs() {
+  $('jobs').innerHTML = JOBS.map(j => `<li id="j-${j.id}" class="${done.has(j.id) ? 'done' : ''}${job === j ? ' live' : ''}"><span class="tick2"><svg viewBox="0 0 24 24"><path d="M5 12.5l5 5L19 7"/></svg></span><b>${j.t}</b><button type="button" class="b" data-job="${j.id}">${job === j ? 'Restart' : done.has(j.id) ? 'Again' : 'Start'}</button><p>${done.has(j.id) && job !== j ? j.win : j.d}</p><p class="jc"></p></li>`).join('');
+  if (job) { const box = $('j-' + job.id).querySelector('.jc'); box.outerHTML = '<div class="jc" style="grid-column:2/-1"></div>'; const d = $('j-' + job.id).querySelector('.jc'); d.append(...job.ctl.map(k => k === 'type' ? typeSwitch() : slider(k))); const p = document.createElement('p'); p.className = 'read'; p.id = 'jread'; p.hidden = true; d.append(p); sync(); }
+}
+$('jobs').addEventListener('click', e => { const b = e.target.closest('[data-job]'); if (!b) return; job = JOBS.find(j => j.id === b.dataset.job); quiet = 0; listJobs(); job.start(); view && view.goTo('full'); $('jread').hidden = true; });
+function judge(dt) {
+  if (!job || job.won === sim) return; const r = job.ok(); if (r === 'keep') quiet += dt; else if (r === 'no') quiet = 0;
+  const show = $('jread'); if (show && job.secs && quiet > 0.5) { show.hidden = false; show.textContent = `Holding: ${Math.min(job.secs, Math.floor(quiet))} of ${job.secs} seconds`; } else if (show) show.hidden = true;
+  if (r === 'yes' || (r === 'keep' && quiet >= job.secs)) { const j = job; done.add(j.id); try { localStorage.setItem('psv-done', JSON.stringify([...done])); } catch (e) { /* not kept */ } job = null; listJobs(); const li = $('j-' + j.id); li.querySelector('p').textContent = 'Done. ' + j.win; li.classList.add('live'); }
+}
+
+/* ---- tabs and view buttons ---- */
+const TABS = ['tour', 'run', 'parts', 'jobs'];
+function go(name, keep) {
+  const was = tab; tab = name; for (const t of TABS) { $('t-' + t).setAttribute('aria-selected', String(t === name)); $('t-' + t).tabIndex = t === name ? 0 : -1; $('p-' + t).hidden = t !== name; } $('pages').setAttribute('aria-labelledby', 't-' + name); $('pages').scrollTop = 0; $('stage').dataset.mode = $('panel').dataset.tab = name; hot = null; layout();
+  if (view) { view.valve.highlight(null); view.valve.areas.visible = false; view.valve.setArrows(name !== 'parts'); }
+  if (was === 'parts' && name !== 'parts') { picked = null; if (view) view.valve.isolate(null); }
+  if (name === 'tour') showStep(step); else if (name === 'parts') { const b = sim.set.bellows; scene(8, { bellows: b }, 8); listParts(); if (view) { view.cutaway(true); view.goTo('full'); } if (!keep) { picked = null; pickPart(null); } }
+  else if (name === 'run') { if (sim.hold != null || was === 'parts') { sim.hold = null; } if (!ran) { ran = true; scene(9.2, { load: 0.4 }); } view && view.goTo('full'); }
+  else { job = null; listJobs(); view && view.goTo('full'); }
+  showLabels(); tools(); sync();
+}
+$('tabs').addEventListener('click', e => { const b = e.target.closest('[role=tab]'); if (b) go(b.id.slice(2)); });
+$('tabs').addEventListener('keydown', e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { const n = TABS[(TABS.indexOf(tab) + d + 4) % 4]; go(n); $('t-' + n).focus(); } });
+const label = (b, t) => { const s = $(b).querySelector('span'); if (s.textContent !== t) s.textContent = t; $(b).setAttribute('aria-label', t); $(b).title = t; };
+function play(v) { playing = v; tools(); }
+function tools() {
+  label('bPlay', playing ? 'Pause' : 'Play'); $('bPlay').querySelector('path').setAttribute('d', playing ? 'M8 5v14M16 5v14' : 'M7 4.5v15l12-7.5z');
+  label('bSpeed', { auto: 'Slow-mo: auto', real: 'Slow-mo: off', slow: 'Slow-mo: on' }[speed]); if (view) { label('bCut', view.isCut ? 'Whole valve' : 'Cutaway'); label('bView', view.preset === 'full' ? 'Close-up' : 'See it all'); }
+  label('bSound', snd.on ? 'Sound on' : 'Sound off'); $('bSound').setAttribute('aria-pressed', String(snd.on)); $('waves').setAttribute('d', snd.on ? 'M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11' : 'M16 9l5 6M21 9l-5 6');
+}
+$('bPlay').addEventListener('click', () => play(!playing));
+$('bSpeed').addEventListener('click', () => { speed = { auto: 'real', real: 'slow', slow: 'auto' }[speed]; slow = null; linger = 0; rate = speed === 'slow' ? SLOW : 1; tools(); });
+$('bCut').addEventListener('click', () => { if (view) { view.cutaway(!view.isCut); tools(); } });
+const swap = () => { if (view) { view.goTo(view.preset === 'full' ? 'seat' : 'full'); tools(); } };
+$('bView').addEventListener('click', swap); $('pip').addEventListener('click', swap);
+$('bSound').addEventListener('click', () => { snd.toggle(); tools(); });
+$('reset').addEventListener('click', () => scene(8));
+
+/* ---- sound: hiss, thump and clack, made on the spot ---- */
+const snd = {
+  on: false, seen: 0, ctx: null,
+  toggle() {
+    this.on = !this.on; if (this.on && !this.ctx) try {
+      const c = this.ctx = new (window.AudioContext || window.webkitAudioContext)(), b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.noise = b;
+      const s = this.src = c.createBufferSource(); s.buffer = b; s.loop = true; this.out = c.createGain(); this.out.gain.value = 0.8; this.out.connect(c.destination);
+      const band = this.band = c.createBiquadFilter(); band.type = 'bandpass'; band.frequency.value = 1500; band.Q.value = 0.5; const low = c.createBiquadFilter(); low.type = 'lowpass'; low.frequency.value = 180; this.g1 = c.createGain(); this.g2 = c.createGain(); this.g1.gain.value = this.g2.gain.value = 0;
+      s.connect(band).connect(this.g1).connect(this.out); s.connect(low).connect(this.g2).connect(this.out); s.start();
+    } catch (e) { this.on = false; }
+    if (this.ctx) this.on ? this.ctx.resume() : this.ctx.suspend(); this.seen = sim.impacts.length ? sim.impacts[sim.impacts.length - 1] : 0;
+  },
+  hit(f, dur, vol) { const c = this.ctx, o = c.createOscillator(), g = c.createGain(), t = c.currentTime; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 0.4, t + dur); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g).connect(this.out); o.start(t); o.stop(t + dur); },
+  frame() {
+    if (!this.on || !this.ctx) return; const q = playing ? sim.W / W_RATED : 0, t = this.ctx.currentTime, s = rate < 0.5; this.g1.gain.setTargetAtTime(0.3 * Math.sqrt(q) * (s ? 0.6 : 1), t, 0.03); this.g2.gain.setTargetAtTime(0.9 * q, t, 0.05); this.band.frequency.setTargetAtTime((q < 0.08 ? 4200 : 1500) * (s ? 0.35 : 1), t, 0.05);
+    const l = sim.impacts[sim.impacts.length - 1]; if (l && l !== this.seen) { this.seen = l; this.hit(s ? 240 : 420, 0.07, clamp(sim.impactV * 0.7, 0.08, 0.5)); } if (sim.open && !this.was) this.hit(s ? 70 : 120, 0.22, 0.55); this.was = sim.open;
+  }
+};
+
+/* ---- one frame ---- */
+const ease = { ring: 0, screw: 0, pipe: 57 }; let lastT = 0, tick = 0, tick2 = 0, seenClose = null, asked = 0;
+function loop(t) {
+  requestAnimationFrame(loop); const dt = clamp((t - lastT) / 1000, 0, 0.05), ms = t - lastT; lastT = t;
+  if (playing) { advance(dt); record(); judge(dt * rate); }
+  if (sim.last && sim.last !== seenClose) { seenClose = sim.last; (sim.pops ||= []).push(sim.last); if (sim.pops.length > 20) sim.pops.shift(); if (chart === 'log') drawLog(); }
+  if (hotFor > 0 && (hotFor -= dt) <= 0) { hot = null; if (view) { view.valve.highlight(null); if (tab !== 'parts') showLabels(); } }
+  $('fill').style.height = up(sim.Pv / BAR) + '%'; $('slowtag').hidden = !(playing && rate < 0.5);
+  if ((tick -= dt) <= 0) { tick = 0.14; readouts(); tell(); } if ((tick2 -= dt) <= 0) { tick2 = 0.06; chartStale ? drawChart() : runChart(); }
+  if (sim.hold != null) for (const o of live) if (o.key === 'hold' && document.activeElement !== o.input) { /* follows the slider's own value */ }
+  if (view) {
+    const k = calm ? 1 : 1 - Math.exp(-dt / 0.12), f = sim.forces(), F = VALVE.aSeat * 10 * BAR, sc = (sim.F0 - PRE) / VALVE.k * 1e3; ease.ring += (lift1(sim.set.ring) - ease.ring) * k; ease.screw += (sc - ease.screw) * k; ease.pipe += (35 + sim.set.inlet * 1100 - ease.pipe) * k;
+    view.frame({ lift: sim.x * 1e3, ringMm: ease.ring, screwMm: ease.screw, screwTurn: ease.screw / (VALVE.pitch * 1e3), bellows: sim.set.bellows, pipe: ease.pipe, pV: sim.Pv / BAR, pIn: sim.Pin / BAR, pB: sim.Pb / BAR, pSet: sim.set.pSet, boost: f.boost / F, q: sim.W / W_RATED,
+      fSeat: f.seat / F, fBoost: f.boost / F, fSpring: f.spring / F, fBack: f.back / F, dt: playing ? dt : 0, pace: 0.3 + 0.7 * rate, moving: sim.x > 0 || Math.abs(sc - ease.screw) > 0.01 || Math.abs(ease.pipe - 35 - sim.set.inlet * 1100) > 0.2 }, dt);
+    if (ms < 250 && t - asked > 400 && view.pace(ms)) { asked = t; layout(); }
+  }
+  snd.frame();
+}
+const PRE = sim.F0;
+
+/* ---- fit the valve into the space the read-outs leave free ---- */
+function layout() {
+  if (!view) return; const w = $('scene').clientWidth, parts = tab === 'parts', phone = w < 640, o = $('scene').getBoundingClientRect(); $('pip').hidden = false;
+  const blocks = ['say', 'pip', 'ladder'].map($).filter(e => e.offsetParent && getComputedStyle(e).position === 'absolute').map(e => { const r = e.getBoundingClientRect(), t = r.top - o.top; return { l: r.left - o.left, r: r.right - o.left, t, b: e.id === 'say' ? Math.max(t + 206, r.bottom - o.top) : r.bottom - o.top }; });
+  const near = phone ? { l: 6, r: 112, t: 6, b: 40 } : { l: w < 760 ? 120 : 190, r: 150, t: 14, b: 62 };
+  view.resize({ near, wide: parts ? (phone ? { l: 48, r: 48, t: 8, b: 60 } : { l: 130, r: 130, t: 12, b: 66 }) : phone ? { l: 88, r: 116, t: 8, b: 14 } : w < 760 ? { l: 200, r: 152, t: 18, b: 62 } : { l: 250, r: 152, t: 26, b: 66 } }, blocks);
+}
+function paint() { if (view) { const c = getComputedStyle($('stage')), probe = document.createElement('i'); probe.style.color = 'var(--stage)'; $('stage').append(probe); const col = getComputedStyle(probe).color; probe.remove(); view.theme(col, matchMedia('(prefers-color-scheme: dark)').matches ? document.documentElement.dataset.theme !== 'light' : document.documentElement.dataset.theme === 'dark'); } }
+new MutationObserver(paint).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paint);
+const sized = new ResizeObserver(() => { layout(); showLabels(); drawTicks(); chartStale = true; }); sized.observe($('scene')); sized.observe($('plot'));
+
+/* ---- start ---- */
+$('g-process').append(slider('load')); $('g-valve').append(slider('pSet'), slider('ring')); $('g-pipe').append(slider('inlet'), slider('superB'), slider('builtUp')); $('type').replaceWith(typeSwitch());
+function start(saved) {
+  if (saved && saved.v === 1) { tab = saved.tab; step = saved.step; ran = true; }
+  const s = saved && saved.set; showStep(step, true); if (tab !== 'tour') { const t = tab; tab = 'tour'; go(t); } if (s) change(s);
+  sync(); tell(); readouts(); drawChart(); requestAnimationFrame(t => { lastT = t; loop(t); });
+}
+const hotData = window.claude?.hot; hotData?.snapshot?.(() => ({ v: 1, tab, step, set: { ...sim.set } }));
+if (hotData?.ready) hotData.ready(start); else start(hotData?.data);
+
+/* the 3D library, from the first source that answers */
+const need = u => new Promise((ok, no) => { const s = document.createElement('script'); s.src = u; s.onload = () => window.THREE ? ok() : no(); s.onerror = no; document.head.append(s); });
+need('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js').catch(() => need('https://unpkg.com/three@0.160.0/build/three.min.js')).then(() => {
+  view = makeView($('scene'), $('gl'), $('pip'), $('leads'), $('tags')); view.onPick(id => { if (id) pickPart(id); else if (tab === 'parts') pickPart(null); });
+  layout(); paint(); document.fonts.ready.then(() => view.valve.plate(n1(sim.set.pSet))); const s = STEPS[step]; view.goTo(tab === 'tour' ? s.cam : 'full', true); view.valve.areas.visible = tab === 'tour' && !!s.areas; view.valve.setArrows(tab !== 'parts'); showLabels(); tools(); $('wait').remove();
+}).catch(e => { $('wait').textContent = (window.THREE ? 'The 3D view could not start in this browser. Try a current version of Chrome, Edge, Firefox or Safari.' : 'The 3D library did not load. Check the connection, or ask IT to allow cdn.jsdelivr.net, then reload.') + ' The controls, forces and charts still work.'; if (window.THREE) console.error(e); });
+}
+</script>
+</body>
+</html>
