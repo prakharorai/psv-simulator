@@ -1,0 +1,1058 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Breather valve simulator</title>
+<meta name="claude:search" content="Interactive PVRV / breather valve simulator for people learning process engineering. A storage tank with a weighted-pallet pressure and vacuum relief valve in cutaway, with a pressure ladder of set points. Fill, empty, heat and rain on the tank, add nitrogen blanketing, block the vent, start a fire, and run predict-try-explain experiments based on API 2000 breathing rates. Bright sky-blue cutaway training-model style.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap">
+<style>
+/* sky blue ground, canary yellow for anything cut open or switched on, ink for lines and instruments */
+:root{color-scheme:light;--sky:#8fd0f0;--floor:#7dbad9;--ink:#0b2434;--ink2:#35546a;--paper:#fff;--wash:#edf6fb;--line:#c3d8e4;--cut:#ffd21f;--on:#0b2434;--panel:#0b2434;--hot:#c62d18;--hotwash:#ffe4dd;
+--grid:#e4edf2;--axis:#9db4c1;--muted:#5a7484;--faint:#a9bfcb;--sys:#1877b8;--surge:#d9341f;--surgewash:rgba(217,52,31,.09);--wallwash:rgba(11,36,52,.07);--work:rgba(255,210,31,.34)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--sky:#1a4f6e;--floor:#153f59;--ink:#eaf5fb;--ink2:#b3cddb;--paper:#0d2c3f;--wash:#14394f;--line:#2b5168;--panel:#071b28;--hot:#ff8c76;--hotwash:#4a2420;
+--grid:#1c4257;--axis:#5d8299;--muted:#8fb0c2;--faint:#456a80;--sys:#3d94d6;--surge:#e5573f;--surgewash:rgba(229,87,63,.16);--wallwash:rgba(160,205,230,.1);--work:rgba(255,210,31,.2)}}
+:root[data-theme=dark]{color-scheme:dark;--sky:#1a4f6e;--floor:#153f59;--ink:#eaf5fb;--ink2:#b3cddb;--paper:#0d2c3f;--wash:#14394f;--line:#2b5168;--panel:#071b28;--hot:#ff8c76;--hotwash:#4a2420;
+--grid:#1c4257;--axis:#5d8299;--muted:#8fb0c2;--faint:#456a80;--sys:#3d94d6;--surge:#e5573f;--surgewash:rgba(229,87,63,.16);--wallwash:rgba(160,205,230,.1);--work:rgba(255,210,31,.2)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--sky);color:var(--ink);font:16px/1.5 Barlow,"Helvetica Neue",Arial,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+h1,h2,h3,p{margin:0}h1,h2,h3,.sc,.k,.tag,button,output{font-family:"Barlow Semi Condensed",Barlow,"Arial Narrow",Arial,sans-serif}
+button{font-size:16px;font-weight:600;line-height:1.15;color:var(--ink);background:var(--paper);border:1.5px solid var(--line);border-radius:5px;padding:8px 13px;min-height:42px;cursor:pointer;touch-action:manipulation}
+button:hover{border-color:var(--ink)}button[aria-pressed=true],button[aria-selected=true],button[aria-checked=true],.go{background:var(--cut);color:var(--on);border-color:var(--on)}
+:focus-visible{outline:3px solid var(--sys);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.top{display:flex;align-items:center;gap:10px 22px;padding:10px 16px;flex-wrap:wrap}
+.top h1{font-size:clamp(23px,2.5vw,31px);font-weight:700;line-height:1.05}.how{flex:1 1 0;font-size:16px;line-height:1.3;color:var(--ink2);max-width:46ch}.kinds{margin-left:auto}
+@media (min-width:640px) and (max-width:1079px){.how{order:4;flex:1 0 100%;max-width:none;margin:-3px 0 1px}}
+.hslot:empty{display:none}.kinds,.clock{display:flex;gap:6px}.clock button{min-height:38px;padding:6px 12px;font-size:15px}.clock svg{display:none;width:18px;height:18px}#slow.use{box-shadow:0 0 0 4px var(--cut);border-color:#0b2434}.kinds button{display:flex;align-items:center;gap:9px;padding-inline:12px 15px}.kinds svg{width:25px;height:25px;flex:none}
+@media (max-width:639px){.how{display:none}.top{gap:8px;padding:8px 12px}.top h1{margin-right:auto}.kinds{margin:0}.top h1{font-size:clamp(19px,5.7vw,23px)}.kinds{order:3;width:100%}.kinds button{flex:1;justify-content:center;padding-inline:6px}
+.clock{gap:5px}.clock button{min-height:40px;padding:7px 10px}.clock .ic{padding:7px 9px;display:grid;place-items:center}.clock .ic svg{display:block}.clock .ic span,#slow i{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}}#slow i{font-style:normal}
+
+.rig{display:grid;gap:12px;padding:0 0 18px}
+.machine{position:relative;container-type:inline-size}.stage{position:relative;height:var(--sh);overflow:hidden}.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.tag{position:absolute;left:0;top:0;min-height:0;padding:2px 7px 3px;font-size:14px;font-weight:600;line-height:1.15;border:1.3px solid #0b2434;border-radius:3px;background:#fff;color:#0b2434;text-align:left;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tag.wrap{white-space:normal}.tag::after{content:"";position:absolute;inset:-8px -5px}.tag:hover,.tag[aria-expanded=true]{background:var(--cut);border-color:#0b2434}
+.pop{position:absolute;z-index:5;width:min(300px,calc(100% - 20px));padding:13px 15px 14px;background:var(--paper);color:var(--ink);border:1.5px solid #0b2434;border-radius:5px;font-size:15px;line-height:1.42}
+.pop h3{font-size:18px;padding-right:34px;line-height:1.2;margin-bottom:4px}.pop button{position:absolute;right:5px;top:5px;min-height:34px;width:34px;padding:0;border:0;background:none;font-size:21px}
+.pop dl{display:grid;grid-template-columns:auto auto;gap:1px 14px;margin:8px 0 0;font-variant-numeric:tabular-nums}.pop dt{color:var(--ink2)}.pop dd{margin:0;font-weight:600;text-align:right}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:6px 18px;background:var(--floor);padding:3px 14px 8px;min-height:44px}.clock,.swap{flex:none}
+.state{font:600 17px/1.2 "Barlow Semi Condensed",Barlow,sans-serif;display:flex;align-items:center;gap:9px}.state::before{content:"";width:12px;height:12px;border-radius:50%;border:2px solid var(--ink);background:var(--paper);flex:none}
+.state[data-l="1"]::before{background:var(--cut)}.state[data-l="2"]{background:var(--hot);color:#fff;padding:4px 11px 5px 9px;border-radius:4px;margin:-3px 0}.state[data-l="2"]::before{border-color:#fff;background:#fff;border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%);width:13px}
+:root[data-theme=dark] .state[data-l="2"]{color:#0b2434}@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .state[data-l="2"]{color:#0b2434}}
+.key{display:flex;align-items:center;gap:0 15px;flex-wrap:wrap;background:var(--floor);padding:3px 14px 4px;font:500 15px/1.5 "Barlow Semi Condensed",Barlow,sans-serif}.key i{display:inline-block;width:84px;height:9px;border-radius:5px;margin:0 6px;border:1.3px solid #0b2434;vertical-align:0;background:linear-gradient(90deg,#86e6ff,#a8c8ff 28%,#e2a6ec 52%,#ff848c 74%,#ff4222)}
+.kpi{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,1.24fr) repeat(3,minmax(0,1fr));background:var(--panel);color:#fff;gap:1px}
+.k{padding:8px 11px 9px;font-variant-numeric:tabular-nums}.k span{display:block;font-size:14px;line-height:1.2;color:#b5cfdd;margin-top:4px}.k b{font-size:25px;font-weight:600;line-height:1.1}.k small{font-size:15px;color:#d5e5ee;margin-left:4px}
+.k u{display:block;height:6px;border-radius:3px;background:#28485b;margin-top:3px;text-decoration:none;overflow:hidden}.k u.no{background:none}.k u i{display:block;height:100%;width:0;background:var(--cut);border-radius:3px}
+.k.bad{background:#b52814}.k.bad span,.k.bad small{color:#fff}.k.bad u{background:#7d1708}.k.bad u i{background:#fff}
+.card{background:var(--paper);padding:13px 15px 15px;border-radius:6px}
+.chart{display:flex;flex-direction:column}.chart header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}.card h2{font-size:20px;line-height:1.2}
+.seg{display:inline-flex}.seg button{border-radius:0;margin-left:-1.5px;min-height:38px;padding:6px 11px;font-size:15px}.seg button:first-child{border-radius:5px 0 0 5px;margin:0}.seg button:last-child{border-radius:0 5px 5px 0}.seg [aria-checked=true]{position:relative;z-index:1}
+.plot{position:relative;flex:1;min-height:var(--ch)}.plot canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:crosshair}
+.tip{font-size:15px;line-height:1.38;color:var(--ink2);min-height:4.15em;margin-top:5px}.tip b{color:var(--ink)}
+.controls h3{font-size:16px;color:var(--ink2);margin:9px 0 0;padding-top:8px;border-top:1.5px solid var(--line)}.controls h3:first-of-type{margin-top:3px;padding:0;border:0}
+.c{margin:4px -7px 0;padding:3px 7px 2px;border-radius:5px}.c.use{background:var(--cut);color:var(--on)}.c.use output,.c.use em{color:var(--on)}
+.c>div:first-child{display:flex;justify-content:space-between;gap:8px;align-items:baseline;line-height:1.25}.c label,.c .lb{font-weight:500}.c output{font-weight:600;font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap}.c em{font-style:normal;font-weight:500;font-size:14px;color:var(--ink2);margin-left:5px}
+.sl{position:relative;height:28px}.sl::before{content:"";position:absolute;left:calc(12px + (100% - 24px)*var(--d));top:2px;height:24px;width:2px;margin-left:-1px;background:currentColor;opacity:.45}
+input[type=range]{-webkit-appearance:none;appearance:none;position:relative;width:100%;height:28px;margin:0;background:none;cursor:pointer;touch-action:pan-y}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--ink) calc(12px + (100% - 24px)*var(--v)),var(--line) 0)}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--ink) calc(12px + (100% - 24px)*var(--v)),var(--line) 0)}
+.c.use input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(90deg,#0b2434 calc(12px + (100% - 24px)*var(--v)),#c79c00 0)}.c.use input[type=range]::-moz-range-track{background:linear-gradient(90deg,#0b2434 calc(12px + (100% - 24px)*var(--v)),#c79c00 0)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-9px;border-radius:50%;background:var(--cut);border:2.5px solid #0b2434}
+input[type=range]::-moz-range-thumb{width:19px;height:19px;border-radius:50%;background:var(--cut);border:2.5px solid #0b2434}
+.c.use input[type=range]::-webkit-slider-thumb{background:#fff}.c.use input[type=range]::-moz-range-thumb{background:#fff}input:disabled{opacity:.4;cursor:default}
+.c .seg{display:flex;margin:5px 0 4px}.c .seg button{flex:1;padding-inline:4px}.c.use .seg [aria-checked=false]{background:#fff;color:#0b2434}.c.use .seg [aria-checked=true]{background:#0b2434;color:#fff}
+.trip{width:100%;margin-top:13px;border-color:var(--hot);color:var(--hot);background:var(--paper)}.trip.use{background:var(--cut);color:var(--on);border-color:var(--on)}
+.guide .gh{display:flex;justify-content:space-between;align-items:center;gap:8px 18px;flex-wrap:wrap;margin-bottom:9px}.dots{display:flex;gap:4px}.dots button{min-height:34px;width:34px;padding:0;border-radius:50%;font-variant-numeric:tabular-nums}
+.dots .ok{background:var(--wash);border-color:var(--sys);color:var(--ink)}.dots .ok::after{content:" ✓";font-size:12px}.dots .ok{font-size:14px}.dots [aria-current=true]{background:var(--cut);color:var(--on);border-color:var(--on)}
+.gb{display:grid;gap:14px 26px}.gb h3{font-size:16px;color:var(--ink2);margin-bottom:2px}.gb p{line-height:1.45}.ask{font-weight:500}.opts{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}.opts button{text-align:left;font-weight:500;min-height:40px}
+.opts .hit{background:var(--wash);border-color:var(--sys)}.opts .hit::before{content:"✓ ";font-weight:700}.opts .miss::before{content:"✗ ";font-weight:700}.opts .miss{color:var(--ink2);border-style:dashed}
+.act{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.job{margin-top:8px;padding:8px 12px 9px;background:var(--wash);border-radius:4px}
+@media (min-width:640px){.view{grid-area:m}.chart{grid-area:chart}.guide{grid-area:guide}.controls{grid-area:controls}.gb{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}.gb.done{grid-template-columns:minmax(0,5fr) minmax(0,8fr)}}
+@media (min-width:640px) and (max-width:1079px){.rig{--sh:clamp(212px,34vh,350px);--ch:290px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"m m" "k k" "guide guide" "controls chart";row-gap:0}.view{position:sticky;top:0;z-index:4;background:var(--sky);box-shadow:0 3px 0 rgba(11,36,52,.18)}.machine>.key{display:none}
+.keym{grid-area:k;margin-bottom:12px}.guide{margin:0 14px 12px}.controls{margin-left:14px}.chart{margin-right:14px;align-self:start;position:sticky;top:calc(var(--sh) + 132px)}.plot{flex:none;height:var(--ch)}}
+/* a phone on its side: machine pinned left, everything else scrolls on the right */
+@media (min-width:640px) and (max-width:1079px) and (max-height:540px){.rig{--sh:clamp(150px,calc(100vh - 152px),300px);grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);grid-template-areas:"m guide" "m controls" "m chart";grid-template-rows:auto auto 1fr;column-gap:12px}.view{align-self:start;box-shadow:none}.rig .keym{display:none}.guide{margin:0 14px 12px 0}.gb,.gb.done{grid-template-columns:minmax(0,1fr)}.controls{margin:0 14px 12px 0}.chart{margin-right:14px;position:static}.how{display:none}
+.k{padding:3px 9px!important}.k b{font-size:19px!important;line-height:1.05}.k span{font-size:13px;margin-top:0;white-space:nowrap}.k small{font-size:13px!important}.k u{height:3px;margin-top:1px}}
+@media (min-width:1080px){.rig{--ch:220px;--sh:clamp(312px,calc(100vh - 402px),480px);gap:12px 14px;padding:0 14px 20px;grid-template-columns:clamp(248px,21vw,292px) minmax(0,1fr) clamp(318px,27.5vw,420px);grid-template-areas:"controls m chart" "controls guide guide";grid-template-rows:auto 1fr}.kpi{border-radius:0 0 6px 6px}}
+@container (max-width:600px){.key{gap:0 11px;font-size:14px}.key i{width:58px}.k{padding-inline:9px}.k b{font-size:23px}.k small{font-size:14px;margin-left:3px}}
+@container (max-width:545px){.kpi{grid-template-columns:repeat(3,minmax(0,1fr))}.k{padding-block:5px 6px}}
+.swap{display:none}
+@media (max-width:639px){.pop{left:10px!important;right:10px;width:auto;top:calc(var(--sh) + 6px)!important;box-shadow:0 6px 0 rgba(11,36,52,.2)}.rig{--sh:clamp(172px,min(60vw,30.5vh),262px);--ch:calc(var(--sh) - 10px);gap:0}.view{display:block;position:sticky;top:0;z-index:4;background:var(--sky);box-shadow:0 3px 0 rgba(11,36,52,.18)}
+.swap{display:inline-flex}.swap button{min-height:32px;padding:4px 10px;font-size:14px}.bar{padding:4px 10px;min-height:40px;gap:8px}.state{font-size:15.5px;line-height:1.12}.machine>.key{display:none}
+.kpi{grid-template-columns:repeat(3,minmax(0,1fr))}.k{padding:3px 9px 3px}.k span{font-size:13px;margin-top:0;white-space:nowrap;line-height:1.15}.k b{font-size:19px;line-height:1.05}.k small{font-size:13px;margin-left:3px}.k u{height:3px;margin-top:1px}
+.chart{padding:4px 6px 0;border-radius:0;position:relative}.chart header{position:absolute;right:8px;top:5px;margin:0;z-index:2}.chart header h2{display:none}.chart .seg button{min-height:32px;padding:3px 9px;font-size:14px}.chart .tip{display:none;position:absolute;left:46px;right:8px;bottom:42px;min-height:0;margin:0;padding:5px 9px;background:var(--panel);color:#fff;border-radius:4px;font-size:14px;line-height:1.25}.chart .tip.on{display:block}.chart .tip b{color:#fff}.view[data-v=machine] .chart,.view[data-v=chart] .stage{display:none}
+.guide,.controls{border-radius:0;padding:15px 14px 18px}.guide{border-bottom:8px solid var(--sky)}.tag{font-size:13px;padding:1px 5px 2px}.dots button{width:36px;min-height:36px}.c .sl,.c input[type=range]{height:36px}.sl::before{top:6px}}
+.keym{display:none;padding:8px 14px 9px}.tapme{width:100%;font-weight:600}@media (max-width:1079px){.keym{display:flex}}@media (min-width:640px){.tapme{display:none}}
+
+.band{padding:clamp(26px,4vw,52px) max(16px,calc((100vw - 1200px)/2))}.band>h2{font-size:clamp(26px,3vw,36px);line-height:1.08;margin-bottom:6px;font-weight:700}.band>p{max-width:68ch}
+.maths{background:var(--paper)}.eq{display:grid;margin-top:20px}.eq>div{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,2fr) minmax(0,2fr) minmax(0,1fr);gap:4px 20px;padding:11px 0;border-top:1.5px solid var(--line);align-items:baseline}
+.eq.two>div{grid-template-columns:minmax(0,1.1fr) minmax(0,1.9fr) minmax(0,1.9fr) minmax(0,.75fr) minmax(0,.75fr)}.eq span:first-child{font-weight:600}.eq .n{color:var(--ink2);font-variant-numeric:tabular-nums}.eq .r{font:600 19px/1.2 "Barlow Semi Condensed",Barlow,sans-serif;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.eq sub,.eq sup{font-size:.74em;line-height:0}.eq .hd{border:0;padding:0 0 6px;color:var(--ink2);font-size:15px}.eq .hd span{font-weight:500!important}.eq .hd .r{font:500 15px/1.2 Barlow,sans-serif}.eq.off{opacity:.45}
+@media (max-width:860px){.eq>div,.eq.two>div{grid-template-columns:minmax(0,1fr) auto}.eq .f,.eq .n{grid-column:1/-1}.eq .hd .f,.eq .hd .n{display:none}.eq span:first-child{order:-2}.eq .r{order:-1}.eq.two>div{grid-template-columns:minmax(0,1fr) auto 5.6em}}
+.versus{background:var(--cut);color:#0b2434}.versus table{width:100%;border-collapse:collapse;margin-top:18px;font-size:16px}.versus th,.versus td{text-align:left;vertical-align:top;padding:11px 18px 12px 0;border-top:1.5px solid rgba(11,36,52,.35);width:36%}.versus thead th{border:0;font:700 21px/1.2 "Barlow Semi Condensed",Barlow,sans-serif;padding-block:0 8px}.versus tbody th{width:28%;font-weight:600}
+:root[data-theme=dark] .versus{background:var(--sky);color:var(--ink)}:root[data-theme=dark] .versus thead th{color:var(--cut)}:root[data-theme=dark] .versus :is(td,th,tr){border-color:rgba(255,210,31,.45)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .versus{background:var(--sky);color:var(--ink)}:root:not([data-theme=light]) .versus thead th{color:var(--cut)}:root:not([data-theme=light]) .versus :is(td,th,tr){border-color:rgba(255,210,31,.45)}}
+@media (max-width:600px){.versus table,.versus tbody,.versus tr,.versus td,.versus th{display:block;width:auto}.versus thead{display:none}.versus tbody th,.versus td{width:auto}.versus tbody th{padding:12px 0 2px;font-size:17px}.versus td{border:0;padding:2px 0 3px}.versus td::before{content:attr(data-l) ": ";font-weight:600}.versus tr{border-top:1.5px solid rgba(11,36,52,.35);padding-bottom:9px}.versus tbody th{border:0}}
+.limits ul{margin:14px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px 30px}.limits li{padding-top:10px;border-top:1.5px solid var(--ink)}.limits b{display:block}
+.words{background:var(--paper)}.words dl{margin:16px 0 0;columns:3 290px;column-gap:34px}.words div{break-inside:avoid;padding:9px 0 11px;border-top:1.5px solid var(--line)}.words dt{font:600 18px/1.3 "Barlow Semi Condensed",Barlow,sans-serif}.words dd{margin:0;line-height:1.42}
+
+.top h1{margin-right:0}
+.key .dot i{width:11px;height:11px;border-radius:50%;margin:0 6px 0 0;background-image:none}
+.clock .seg button{min-height:38px;padding:6px 9px;font-size:15px}
+.kpi{grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,1.1fr) repeat(3,minmax(0,1fr))}
+.trip.on{background:var(--hot);color:#fff}
+.fix{width:100%;margin-top:13px}
+.versus th,.versus td{width:auto}.versus tbody th{width:17%}
+@media (max-width:600px){.versus tbody th{width:auto}}
+@media (min-width:1080px){.rig{--sh:clamp(360px,calc(100vh - 340px),520px);--ch:250px}}
+@media (min-width:640px) and (max-width:1079px){.rig{--sh:clamp(280px,44vh,420px)}.chart{top:calc(var(--sh) + 132px)}}
+@media (min-width:640px) and (max-width:1079px) and (max-height:540px){.rig{--sh:clamp(190px,calc(100vh - 152px),300px)}.chart{position:static}}
+@media (max-width:639px){.rig{--sh:clamp(236px,37vh,320px);--ch:calc(var(--sh) - 10px)}.clock .seg button{min-height:40px;padding:6px 8px}}
+@container (max-width:545px){.kpi{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Breather valve simulator</h1>
+  <p class="how">Fill, empty, heat and cool the tank, and watch the valve breathe. Click any label to see what that part does.</p>
+  <div class="hslot" id="hslot"></div>
+</header>
+<main class="rig" id="rig">
+  <div class="view" data-v="machine">
+    <section class="machine" aria-label="Cutaway of the tank and breather valve">
+      <div class="stage" id="stage"><canvas id="rigc" role="img" aria-label="Animated cutaway of a storage tank and its pressure vacuum relief valve"></canvas><div id="tags"></div></div>
+      <div class="pop" id="pop" role="dialog" aria-live="off" hidden></div>
+      <div class="key"><span class="dot"><i style="background:#cfefff"></i>Air</span><span class="dot"><i style="background:#63f29b"></i>Nitrogen</span><span class="dot"><i style="background:#ffab2e"></i>Product vapour</span><span class="dot"><i style="background:#ff5a3c"></i>Arrow: pressure push</span><span class="dot"><i style="background:#fff"></i>Arrow: weight</span></div>
+      <div class="bar"><div class="state" id="state" role="status">Valve shut</div>
+        <div class="clock" id="clock"><button id="play" class="ic" aria-pressed="false"><svg viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><path id="playi" d="M4 2h3.600v14H4zM10.400 2H14v14h-3.600z"/></svg><span>Pause</span></button><div class="seg" role="radiogroup" aria-label="Speed of plant time"><button role="radio" data-time="1" aria-checked="false">×1</button><button role="radio" data-time="10" aria-checked="true">×10</button><button role="radio" data-time="60" aria-checked="false">×60</button></div><button id="reset" class="ic"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.200 9a6 6 0 1 0 2-4.500M5 1.500v3.400h3.400"/></svg><span>Reset</span></button></div>
+        <div class="seg swap" role="radiogroup" aria-label="View"><button role="radio" aria-checked="true" data-view="machine">Tank</button><button role="radio" aria-checked="false" data-view="chart">Chart</button></div></div>
+      <div class="kpi" id="kpi"></div>
+    </section>
+  </div>
+  <div class="key keym"><span class="tapme">Tap a label on the drawing to see what that part does.</span><span class="dot"><i style="background:#cfefff"></i>Air</span><span class="dot"><i style="background:#63f29b"></i>Nitrogen</span><span class="dot"><i style="background:#ffab2e"></i>Vapour</span><span class="dot"><i style="background:#ff5a3c"></i>Pressure push</span><span class="dot"><i style="background:#fff"></i>Weight</span></div>
+  <section class="card guide" id="guide" aria-label="Experiments"></section>
+  <section class="card controls" id="controls" aria-label="Controls"></section>
+  <section class="card chart" id="chartcard" aria-label="Live chart">
+    <header><h2 id="ctitle">Live chart</h2><div class="seg" id="cmode" role="radiogroup" aria-label="Chart type"><button role="radio" data-mode="time" aria-checked="true">History</button><button role="radio" data-mode="curve" aria-checked="false">Valve curve</button></div></header>
+    <div class="plot" id="plot"><canvas id="chart" role="img" aria-label="Tank pressure over time, with the set points"></canvas></div>
+    <p class="tip" id="tip"></p>
+  </section>
+</main>
+
+<section class="band maths"><h2>The numbers behind this moment</h2><p>Every line is worked with the tank as it stands now. The breathing rates are the API 2000 (7th edition) methods for a site below 42° latitude, which covers all of India. Flows are volumes of air at about room conditions.</p><div class="eq" id="eq"></div></section>
+
+<section class="band versus"><h2>Who protects the tank from what</h2>
+<table><thead><tr><th></th><th>What it does</th><th>When it acts</th><th>What it can’t do</th></tr></thead><tbody id="vs"></tbody></table></section>
+
+<section class="band words"><h2>Words worth knowing</h2><dl>
+<div><dt>PVRV</dt><dd>Pressure and vacuum relief valve. Also called a breather valve or conservation vent.</dd></div>
+<div><dt>Out-breathing and in-breathing</dt><dd>Gas leaving the tank, and air or gas entering it.</dd></div>
+<div><dt>mbar gauge</dt><dd>Thousandths of a bar above or below the air outside. 1 mbar is about 10 mm of water.</dd></div>
+<div><dt>Pallet</dt><dd>The weighted disc that sits on the valve seat.</dd></div>
+<div><dt>Set pressure</dt><dd>The pressure at which the pallet starts to lift.</dd></div>
+<div><dt>Overpressure</dt><dd>How far above set pressure the tank has to go for the valve to pass the flow needed.</dd></div>
+<div><dt>Reseat</dt><dd>The pressure at which an open pallet drops back, a little below set.</dd></div>
+<div><dt>Design pressure and vacuum</dt><dd>The most the tank is built to take each way. Atmospheric tanks take very little.</dd></div>
+<div><dt>Blanketing or padding</dt><dd>Holding nitrogen over the liquid to keep air out.</dd></div>
+<div><dt>Frangible roof</dt><dd>A roof seam made weak on purpose, so it tears before the shell or bottom does.</dd></div>
+<div><dt>Flame arrester</dt><dd>A fine metal element that stops a flame passing into the tank. It adds pressure drop.</dd></div>
+<div><dt>API 2000</dt><dd>The standard for venting atmospheric and low-pressure storage tanks.</dd></div>
+</dl></section>
+
+<section class="band limits"><h2>What this model leaves out</h2><p>The tank (12 m across, 10 m high, designed for +20 and −6 mbar) is made up, and so are the pressures at which it fails. Use this to build a feel for tank breathing, not to size a valve.</p>
+<ul><li><b>Made-up valve curves</b>Real capacities come from the maker’s tested flow curves, with any flame arrester and pipework included.</li>
+<li><b>Weather as a switch</b>API’s heating and cooling rates are design maxima. Here they act for as long as you leave them on.</li>
+<li><b>One simple gas space</b>One temperature, no condensation, and vapour that mixes instantly.</li>
+<li><b>Not every cause</b>Pump-out, filling, weather, pad gas and fire are here. Flashing feed, blow-through from upstream and failed heating coils are not.</li></ul></section>
+
+<script>
+/* ==========================================================================
+   THE MODEL. One cone-roof tank, a weighted-pallet breather valve, an
+   emergency vent and a nitrogen pad. Pressures are mbar gauge, gas flows are
+   m³/h, time is plant seconds. Breathing rates follow API 2000 (7th ed.).
+   ========================================================================== */
+const C0 = 273.15, BAR = 1e5;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+
+const TANK = { D: 12, H: 10, V: 1131, area: 113.1, roofV: 28, pDes: 20, vDes: 6, burst: 35, collapse: 10, Lmin: .5, Lmax: 9.2, P0: 1013.25 };
+const AIR_RHO = 1.2, CD = .6, OPEN_FRAC = .8, RESEAT = .93;
+const SIZES = { 100: .1, 150: .15, 200: .2 };           // seat diameter, m
+const seatArea = size => Math.PI * SIZES[size] ** 2 / 4;
+const ERV = { set: 16, opf: .15, cda: .17, d: .6 };
+const PAD_CAP = 500, WIND = 25;                          // m³/h
+const LIQUIDS = { diesel: { name: 'Diesel', k: 1, ysat: .001 }, petrol: { name: 'Gasoline', k: 2, ysat: .38 } };
+const API = { Y: .32, C: 6.5, F: 1, L: 334000, T: 341.9, M: 86.17 };   // below 42° latitude; hexane for fire
+const VAP_RHO = 2.7;                                     // kg/m³ of product vapour
+const DEFAULTS = { pump: 0, liquid: 'diesel', weather: 'calm', vent: 'pvrv', size: 150, setP: 10, setV: 3, erv: true, pad: false, padSet: 5, blocked: false, fire: false };
+
+const thermalOut = () => API.Y * TANK.V ** .9;
+const thermalIn = () => API.C * TANK.V ** .7;
+const wetted = level => Math.PI * TANK.D * Math.min(level, 9.14);
+const fireHeat = A => A < 18.6 ? 63150 * A : A < 93 ? 224200 * A ** .566 : A < 260 ? 630400 * A ** .338 : 4129700;
+const fireVent = level => 906.6 * fireHeat(wetted(level)) * API.F / API.L * Math.sqrt(API.T / API.M);
+/* flow through a fully lifted seat at a pressure difference of dp mbar */
+const seatFlow = (cda, dp) => cda * Math.sqrt(2 * Math.max(dp, 0) * 100 / AIR_RHO) * 3600;
+const liftAt = (dp, set, opf) => clamp(.06 + .94 * (dp - set) / (opf * set), .03, 1);
+const palletMass = (mbar, size) => mbar * 100 * seatArea(size) / 9.81;
+
+class Pallet {
+  constructor() { this.open = false; this.lam = 0; }
+  step(dp, set, opf, tau, dt) {
+    if (dp >= set) this.open = true; else if (dp < RESEAT * set) this.open = false;
+    const target = this.open ? liftAt(dp, set, opf) : 0;
+    this.lam += (target - this.lam) * Math.min(1, dt / tau);
+    if (!this.open && this.lam < .004) this.lam = 0;
+    return this.lam;
+  }
+}
+
+class Tank {
+  constructor() { this.set = { ...DEFAULTS }; this.reset(); }
+  reset(level = 5) {
+    this.level = level; this.p = 0; this.t = 0; this.failed = null;
+    const y = LIQUIDS[this.set.liquid].ysat; this.y = { air: 1 - y, n2: 0, vap: y };
+    this.pv = new Pallet(); this.vv = new Pallet(); this.ev = new Pallet();
+    this.qT = 0; this.qFire = 0; this.qPad = 0; this.qLiq = 0; this.out = 0; this.inn = 0; this.erOut = 0;
+    this.lost = 0; this.n2used = 0; this.pumping = 0; this.liq = this.set.liquid;
+  }
+  get Vg() { return TANK.area * (TANK.H - this.level) + TANK.roofV; }
+  get need() { return this.qLiq + this.qT + this.qFire; }          // + means the tank must breathe out
+  repair() { this.failed = null; this.p = 0; this.set.blocked = false; this.set.fire = false; this.set.pump = 0; this.set.weather = 'calm'; }
+  step(dt) {
+    const s = this.set, liq = LIQUIDS[s.liquid]; this.t += dt;
+    if (s.liquid !== this.liq) { this.liq = s.liquid; const air = this.y.air / Math.max(1e-9, this.y.air + this.y.n2); this.y = { vap: liq.ysat, air: (1 - liq.ysat) * air, n2: (1 - liq.ysat) * (1 - air) }; }   // the new liquid's vapour is there at once
+    if (this.failed) { this.p *= Math.exp(-dt); this.out = this.inn = this.erOut = this.qLiq = this.qT = this.qPad = this.pumping = 0; this.qFire = 0; return; }
+    let pump = s.pump; if ((pump > 0 && this.level >= TANK.Lmax) || (pump < 0 && this.level <= TANK.Lmin)) pump = 0;
+    this.pumping = pump; this.qLiq = pump > 0 ? pump * liq.k : pump;
+    const wT = s.weather === 'sun' ? thermalOut() : s.weather === 'rain' ? -thermalIn() : 0;
+    this.qT += (wT - this.qT) * Math.min(1, dt / 4); if (Math.abs(this.qT - wT) < .5) this.qT = wT;
+    const wF = s.fire ? fireVent(this.level) : 0; this.qFire += (wF - this.qFire) * Math.min(1, dt / 6); if (!s.fire && this.qFire < 1) this.qFire = 0;
+    const wP = s.pad ? PAD_CAP * clamp((s.padSet - this.p) / 1.5, 0, 1) : 0; this.qPad += (wP - this.qPad) * Math.min(1, dt / .5); if (this.qPad < .05) this.qPad = 0;
+
+    /* what gets through the roof */
+    const p = this.p; let out = 0, inn = 0, wind = 0;
+    if (s.vent === 'pvrv') {
+      const cda = CD * seatArea(s.size);
+      this.pv.step(p, s.setP, OPEN_FRAC, .4, dt); this.vv.step(-p, s.setV, OPEN_FRAC, .4, dt);
+      if (!s.blocked) { out = this.pv.lam * seatFlow(cda, p); inn = this.vv.lam * seatFlow(cda, -p); }
+    } else {
+      this.pv = new Pallet(); this.vv = new Pallet();
+      if (!s.blocked) { const q = seatFlow(CD * seatArea(s.size), 1) * p / Math.sqrt(Math.max(Math.abs(p), .25)); if (q > 0) out = q; else inn = -q; wind = WIND; }
+    }
+    if (s.erv) this.ev.step(p, ERV.set, ERV.opf, .08, dt); else this.ev = new Pallet();
+    const er = this.ev.lam * seatFlow(ERV.cda, p);
+    this.out = out; this.inn = inn; this.erOut = er;
+
+    const Vg = this.Vg, net = this.qLiq + this.qT + this.qFire + this.qPad + inn - out - er;
+    this.p += (TANK.P0 + this.p) / Vg * net / 3600 * dt;
+
+    /* who is in the vapour space: only what comes in changes the mix */
+    const y = this.y, k = dt / 3600 / Vg;
+    const mix = (q, to) => { if (q <= 0) return; const f = Math.min(1, q * k); for (const n in y) y[n] += ((n === to ? 1 : 0) - y[n]) * f; };
+    mix(inn + wind, 'air'); mix(this.qPad, 'n2'); mix(pump > 0 ? pump * (liq.k - 1) : 0, 'vap'); mix(this.qFire, 'vap');
+    const v = y.vap + (liq.ysat - y.vap) * Math.min(1, dt / 500), rest = (1 - v) / Math.max(1e-9, y.air + y.n2); y.air *= rest; y.n2 *= rest; y.vap = v;
+
+    this.lost += (out + er + wind) * y.vap * VAP_RHO * dt / 3600; this.n2used += this.qPad * dt / 3600;
+    this.level = clamp(this.level + pump / 3600 / TANK.area * dt, TANK.Lmin, TANK.Lmax);
+    if (this.p > TANK.burst) this.failed = 'burst'; else if (this.p < -TANK.collapse) this.failed = 'collapse';
+  }
+  run(seconds, dt = .02) { for (let i = Math.round(seconds / dt); i > 0; i--) this.step(dt); return this; }
+}
+</script>
+<script>
+/* ==========================================================================
+   DRAWING KIT shared by both machines.
+   The look is a workshop cutaway trainer: sectioned metal painted canary
+   yellow, moving parts in bare steel, gas visible inside.
+   ========================================================================== */
+const INK = '#0b2434', PIT = '#0a2130', CUT = '#ffd21f', CUT2 = '#e8b400', STEEL = '#dfe7ec', PAINT = '#2f6f97', PAINT2 = '#235878';
+const TAU = Math.PI * 2;
+const rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+
+/* gas colour by temperature: cool cyan, through violet and pink, to red heat */
+const HEAT_STOPS = [[0, 134, 230, 255], [0.28, 168, 200, 255], [0.52, 226, 166, 236], [0.74, 255, 132, 140], [1, 255, 66, 34]];
+const HEAT_MIN = 10, HEAT_MAX = 190, HEAT_N = 22;
+function heatRGB(t) {
+  t = clamp(t, 0, 1);
+  let i = 1; while (i < HEAT_STOPS.length - 1 && t > HEAT_STOPS[i][0]) i++;
+  const a = HEAT_STOPS[i - 1], b = HEAT_STOPS[i], f = (t - a[0]) / (b[0] - a[0]);
+  return `rgb(${[1, 2, 3].map(j => Math.round(lerp(a[j], b[j], f))).join(',')})`;
+}
+const HEATS = Array.from({ length: HEAT_N }, (_, i) => heatRGB(i / (HEAT_N - 1)));
+const heatIndex = TK => clamp(Math.round((TK - C0 - HEAT_MIN) / (HEAT_MAX - HEAT_MIN) * (HEAT_N - 1)), 0, HEAT_N - 1);
+
+/* Particles are drawn as short streaks: colour is temperature, length is speed.
+   One path per colour keeps a few hundred of them cheap on a phone.           */
+class Streaks {
+  constructor() { this.b = Array.from({ length: HEAT_N }, () => []); }
+  clear() { for (const a of this.b) a.length = 0; }
+  add(x, y, vx, vy, TK) { this.b[heatIndex(TK)].push(x, y, vx, vy); }
+  draw(ctx, w, tau, cap = 26) {
+    ctx.lineCap = 'round'; ctx.lineWidth = w;
+    for (let i = 0; i < HEAT_N; i++) {
+      const a = this.b[i]; if (!a.length) continue;
+      ctx.strokeStyle = HEATS[i]; ctx.beginPath();
+      for (let j = 0; j < a.length; j += 4) {
+        let dx = a[j + 2] * tau, dy = a[j + 3] * tau; const d = Math.hypot(dx, dy);
+        if (d > cap) { dx *= cap / d; dy *= cap / d; }
+        ctx.moveTo(a[j] - dx, a[j + 1] - dy); ctx.lineTo(a[j] + 0.1, a[j + 1]);
+      }
+      ctx.stroke();
+    }
+  }
+}
+
+/* Pipes and casings are built in passes so every junction melts together:
+   ink outline, yellow section, inner ink line, dark gas space.               */
+class Section {
+  constructor(w, h, dpr) {
+    this.w = w; this.h = h; this.dpr = dpr; this.items = [];
+  }
+  pipe(pts, half, wall) { this.items.push({ pts, half, wall }); return this; }
+  body(path, wall) { this.items.push({ path, wall }); return this; }
+  solid(path) { this.items.push({ path, wall: 0, solid: true }); return this; }          // sectioned metal with no gas in it
+  layer() { const c = document.createElement('canvas'); c.width = this.w * this.dpr; c.height = this.h * this.dpr; const x = c.getContext('2d'); x.scale(this.dpr, this.dpr); return [c, x]; }
+  trace(x, it, grow, colour, fill) {
+    x.strokeStyle = colour; x.fillStyle = colour; x.lineJoin = 'round'; x.lineCap = 'butt';
+    if (it.pts) {
+      x.beginPath(); it.pts.forEach((p, i) => i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]));
+      x.lineJoin = 'round'; x.lineWidth = Math.max(0.1, 2 * (it.half + grow)); x.stroke();
+    } else {
+      if (grow > 0) { x.lineWidth = 2 * grow; x.stroke(it.path); }
+      if (fill) x.fill(it.path);
+    }
+  }
+  paint(ctx) {
+    const [cy, y] = this.layer();
+    for (const it of this.items) this.trace(ctx, it, it.wall + 1.4, INK, true);
+    for (const it of this.items) this.trace(y, it, it.wall, CUT, true);
+    y.globalCompositeOperation = 'source-atop'; y.strokeStyle = CUT2; y.lineWidth = 1.1; y.beginPath();
+    for (let q = -this.h; q < this.w; q += 6.5) { y.moveTo(q, this.h); y.lineTo(q + this.h, 0); }
+    y.stroke();
+    ctx.drawImage(cy, 0, 0, this.w, this.h);
+    const hollow = this.items.filter(it => !it.solid);
+    for (const it of hollow) this.trace(ctx, it, 0.9, INK, true);
+    for (const it of hollow) this.trace(ctx, it, 0, PIT, true);
+  }
+}
+
+const rr = (x, a, b, w, h, r) => { x.beginPath(); x.roundRect(a, b, w, h, r); };
+function box(x, a, b, w, h, r, fill, line = 1.3) { rr(x, a, b, w, h, r); x.fillStyle = fill; x.fill(); if (line) { x.strokeStyle = INK; x.lineWidth = line; x.stroke(); } }
+function steelV(x, y0, y1) { const g = x.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, '#f7fafb'); g.addColorStop(.35, '#dce5ea'); g.addColorStop(1, '#8fa3af'); return g; }
+function steelH(x, x0, x1) { const g = x.createLinearGradient(x0, 0, x1, 0); g.addColorStop(0, '#f7fafb'); g.addColorStop(.35, '#dce5ea'); g.addColorStop(1, '#8fa3af'); return g; }
+function paintV(x, y0, y1) { const g = x.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, '#4a90bb'); g.addColorStop(.3, PAINT); g.addColorStop(1, PAINT2); return g; }
+
+/* bolted flange across a horizontal (or vertical) pipe */
+function flange(x, cx, cy, half, wall, vertical) {
+  const d = Math.max(4, wall * 0.95), t = Math.max(7, wall * 1.5);
+  x.save(); x.translate(cx, cy); if (vertical) x.rotate(Math.PI / 2);
+  for (const s of [-1, 1]) {
+    const y = s < 0 ? -half - wall - d : half + wall - 0.5;
+    box(x, -t / 2, y, t, d + 0.5, 1, PAINT, 1.2);
+    x.beginPath(); x.moveTo(0, y); x.lineTo(0, y + d); x.lineWidth = 1; x.stroke();
+  }
+  x.restore();
+}
+/* leader line readable over sky, metal and dark gas space alike */
+function leader(x, pts) {
+  const go = () => { x.beginPath(); pts.forEach((p, i) => i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1])); x.stroke(); };
+  x.lineJoin = 'round'; x.lineCap = 'round';
+  x.strokeStyle = '#fff'; x.lineWidth = 3.4; go();
+  x.strokeStyle = INK; x.lineWidth = 1.4; go();
+  const [ex, ey] = pts[pts.length - 1];
+  x.beginPath(); x.arc(ex, ey, 3.6, 0, TAU); x.fillStyle = '#fff'; x.fill(); x.lineWidth = 1.4; x.stroke();
+}
+/* butterfly disc: along the pipe when open, across it when shut */
+function disc(x, cx, cy, half, open, vertical) {
+  x.save(); x.translate(cx, cy); if (vertical) x.rotate(Math.PI / 2);
+  x.rotate(-(1 - open) * Math.PI / 2 * 0.98);
+  const L = half * 0.97, w = Math.max(3.6, half * 0.24);
+  x.beginPath(); x.ellipse(0, 0, L, w / 2 + 0.6, 0, 0, TAU);
+  x.fillStyle = '#f1f5f7'; x.fill(); x.strokeStyle = INK; x.lineWidth = 1.3; x.stroke();
+  x.beginPath(); x.arc(0, 0, w * 0.62, 0, TAU); x.fillStyle = '#9fb2bd'; x.fill(); x.stroke();
+  x.restore();
+}
+/* diaphragm actuator, the mushroom on top of a control valve */
+function actuator(x, cx, cy, size, dir, hot) {
+  x.save(); x.translate(cx, cy); x.rotate({ up: 0, left: -Math.PI / 2, right: Math.PI / 2, down: Math.PI }[dir]);
+  x.strokeStyle = INK; x.lineWidth = 1.3;
+  box(x, -size * 0.09, -size * 0.62, size * 0.18, size * 0.62, 0, '#c9d5dc');
+  x.beginPath(); x.moveTo(-size * 0.5, -size * 0.62); x.lineTo(size * 0.5, -size * 0.62);
+  x.bezierCurveTo(size * 0.5, -size * 1.02, size * 0.22, -size * 1.12, 0, -size * 1.12);
+  x.bezierCurveTo(-size * 0.22, -size * 1.12, -size * 0.5, -size * 1.02, -size * 0.5, -size * 0.62); x.closePath();
+  x.fillStyle = hot ? '#ff5a3c' : PAINT; x.fill(); x.stroke();
+  box(x, -size * 0.56, -size * 0.68, size * 1.12, size * 0.12, 1, hot ? '#d8391e' : PAINT2, 1.2);
+  x.restore();
+}
+function arrow(x, x0, y0, x1, y1, w, colour) {
+  const a = Math.atan2(y1 - y0, x1 - x0), L = Math.hypot(x1 - x0, y1 - y0);
+  x.save(); x.translate(x0, y0); x.rotate(a); x.fillStyle = colour; x.beginPath();
+  x.moveTo(0, -w / 2); x.lineTo(L - w * 1.5, -w / 2); x.lineTo(L - w * 1.5, -w * 1.25); x.lineTo(L, 0);
+  x.lineTo(L - w * 1.5, w * 1.25); x.lineTo(L - w * 1.5, w / 2); x.lineTo(0, w / 2); x.closePath(); x.fill(); x.restore();
+}
+
+/* ==========================================================================
+   THE CUTAWAY. A tank below, its breather valve drawn much bigger than life
+   on top, and a pressure ladder down the right-hand side. Both pallets lift
+   upwards: the pressure pallet with tank gas under it, the vacuum pallet with
+   the outside air under it.
+   ========================================================================== */
+const GASCOL = { air: '#cfefff', n2: '#63f29b', vap: '#ffab2e' };
+const LIQCOL = { diesel: ['#d9a21b', '#a87708'], petrol: ['#f08a4b', '#c35a1e'] };
+const PSCALE = [-12, 26];
+
+class TankScene {
+  constructor() { this.gas = []; this.flow = []; this.acc = {}; this.clock = 0; this.ruler = null; }
+  layout(w, h) {
+    const R = w < 480 ? 80 : 90, W = w - R, u = Math.min(h / 400, W / 440), L = { w, h, R, W, u, small: w < 470 };
+    L.x0 = Math.max(10, W * .05); L.x1 = W - Math.max(8, W * .03); L.floor = h - Math.max(9, 14 * u);
+    L.roof = h * .575; L.apex = h * .515;
+    L.cx = L.x0 + (L.x1 - L.x0) * .43; L.yv = h * .285;                 // valve centre line and seat level
+    L.sep = 76 * u; L.half = 27 * u; L.yTop = L.yv - 62 * u; L.yLow = L.yv + 40 * u;
+    L.ex = L.x1 - Math.max(34, 46 * u); L.ey = L.roofAt ? 0 : 0;
+    L.nx = L.x0 + Math.max(16, 26 * u);                                  // nitrogen nozzle
+    return this.L = L;
+  }
+  roofY(x) { const L = this.L, m = (L.x0 + L.x1) / 2; return L.apex + (L.roof - L.apex) * Math.abs(x - m) / (m - L.x0); }
+  resize(w, h, dpr) {
+    this.dpr = dpr; this.layout(w, h); this.gas = []; this.flow = [];
+    this.bg = document.createElement('canvas'); this.bg.width = w * dpr; this.bg.height = h * dpr;
+    const x = this.bg.getContext('2d'); x.scale(dpr, dpr); const L = this.L;
+    x.fillStyle = 'rgba(11,36,52,.13)'; x.fillRect(0, L.floor, w, h - L.floor);
+    box(x, L.x0 - 6, L.floor - 3, L.x1 - L.x0 + 12, 6, 2, PAINT2, 1.2);
+  }
+  /* gas routes through the valve, in order of travel */
+  routes() {
+    const L = this.L, { cx, yv, sep, yTop, yLow, u } = L, base = this.roofY(cx) + 26 * u, a = cx - sep, b = cx + sep;
+    return {
+      out: [[cx, base], [cx, yLow], [a, yLow], [a, yv + 6 * u], [a, yv - 26 * u], [a - 30 * u, yv - 36 * u], [a - 72 * u, yv - 36 * u]],
+      inn: [[b, yv + 74 * u], [b, yv + 6 * u], [b, yv - 26 * u], [b - 4 * u, yTop], [cx, yTop], [cx, base]],
+    };
+  }
+  advance(dt, m) {
+    const L = this.L; if (!L) return; this.clock += dt; const u = L.u;
+    /* molecules resting in the vapour space: number follows pressure, colour follows the mix */
+    const want = Math.round(clamp((L.x1 - L.x0) * (L.floor - L.apex) / 520, 40, 190) * clamp(1 + m.p / 90, .7, 1.4));
+    while (this.gas.length < want) this.gas.push(this.spawn(m));
+    if (this.gas.length > want) this.gas.length = want;
+    const top = this.liquidY(m);
+    for (const q of this.gas) {
+      q.age -= dt; q.vx += rnd(-60, 60) * dt * 4; q.vy += rnd(-60, 60) * dt * 4; q.vx *= .94; q.vy *= .94;
+      q.x += q.vx * dt; q.y += q.vy * dt;
+      if (q.x < L.x0 + 5) { q.x = L.x0 + 5; q.vx = Math.abs(q.vx); } if (q.x > L.x1 - 5) { q.x = L.x1 - 5; q.vx = -Math.abs(q.vx); }
+      const ry = this.roofY(q.x) + 5; if (q.y < ry) { q.y = ry; q.vy = Math.abs(q.vy); }
+      if (q.y > top - 4) { q.y = Math.max(ry, top - 4 - rnd(3)); q.vy = -Math.abs(q.vy); }
+      if (q.age < 0) Object.assign(q, this.spawn(m));
+    }
+    /* streams */
+    if (m.failed) this.flow.length = 0;
+    const R = this.routes(), pick = () => { const r = Math.random(); return r < m.y.vap ? 'vap' : r < m.y.vap + m.y.n2 ? 'n2' : 'air'; };
+    const emit = (key, q, path, kind, spread) => {
+      if (q < 4 || m.failed) return; this.acc[key] = (this.acc[key] || 0) + dt * Math.min(70, 6 + q / 14);
+      while (this.acc[key] >= 1) { this.acc[key]--; this.flow.push({ path, s: rnd(4), o: rnd(-spread, spread) * u, v: (55 + Math.min(230, q / 5)) * u, kind: kind(), a: 1 }); }
+    };
+    if (m.set.vent === 'pvrv') { emit('out', m.out, R.out, pick, 8); emit('inn', m.inn, R.inn, () => 'air', 8); }
+    else { emit('out', m.out, this.openRoute(true), pick, 8); emit('inn', m.inn, this.openRoute(false), () => 'air', 8); }
+    if (m.erOut > 4) emit('erv', Math.min(m.erOut, 4000), [[L.ex, this.roofY(L.ex) + 20 * u], [L.ex + 2 * u, this.roofY(L.ex) - 26 * u], [L.ex - 24 * u, this.roofY(L.ex) - 80 * u]], pick, 14);
+    emit('n2', m.qPad * 2, [[-4, this.roofY(L.nx) - 30 * u], [L.nx, this.roofY(L.nx) - 30 * u], [L.nx, this.roofY(L.nx) + 34 * u]], () => 'n2', 3);
+    for (const f of this.flow) f.s += f.v * dt;
+    this.flow = this.flow.filter(f => f.s < f.len || f.len === undefined);
+    if (this.flow.length > 420) this.flow.splice(0, this.flow.length - 420);
+  }
+  openRoute(out) { const L = this.L, { cx, yv, u } = L, base = this.roofY(cx) + 26 * u; const r = [[cx, base], [cx, yv - 8 * u], [cx - 58 * u, yv - 4 * u], [cx - 80 * u, yv + 40 * u]]; return out ? r : r.slice().reverse(); }
+  spawn(m) {
+    const L = this.L, x = rnd(L.x0 + 6, L.x1 - 6), a = this.roofY(x) + 5, b = Math.max(a + 2, this.liquidY(m) - 5), r = Math.random();
+    return { x, y: rnd(a, b), vx: rnd(-20, 20), vy: rnd(-20, 20), age: rnd(1.5, 6), kind: r < m.y.vap ? 'vap' : r < m.y.vap + m.y.n2 ? 'n2' : 'air' };
+  }
+  liquidY(m) { const L = this.L; return L.floor - 3 - (L.floor - 3 - L.roof) * m.level / TANK.H; }
+  settle(m) { for (let i = 0; i < 70; i++) this.advance(1 / 30, m); }
+
+  draw(ctx, m, still) {
+    const L = this.L; if (!L) return; const { w, h, u, x0, x1, cx, yv } = L, s = m.set;
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+    this.weather(ctx, m);
+    ctx.drawImage(this.bg, 0, 0, w, h);
+    this.tank(ctx, m);
+    if (s.pad) this.n2line(ctx, m);
+    ctx.save();
+    if (m.failed === 'burst') { ctx.translate(x0, L.roof - 10 * u); ctx.rotate(-.08); ctx.translate(-x0, -L.roof); }   // the valve goes with the roof
+    s.vent === 'pvrv' ? this.valve(ctx, m) : this.openVent(ctx, m);
+    if (s.erv) this.emergency(ctx, m);
+    this.streams(ctx);
+    if (s.vent === 'pvrv') this.pallets(ctx, m);
+    if (s.blocked) this.plastic(ctx);
+    ctx.restore();
+    if (s.fire) this.flames(ctx);
+    this.ladder(ctx, m);
+  }
+  weather(ctx, m) {
+    const L = this.L, u = L.u, t = this.clock;
+    if (m.set.weather === 'sun') {
+      const x = L.x1 - 30 * u, y = 34 * u + 4;
+      ctx.strokeStyle = '#ffd21f'; ctx.lineWidth = 3 * u; ctx.lineCap = 'round';
+      for (let i = 0; i < 10; i++) { const a = i * TAU / 10 + t * .15; ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * 22 * u, y + Math.sin(a) * 22 * u); ctx.lineTo(x + Math.cos(a) * 31 * u, y + Math.sin(a) * 31 * u); ctx.stroke(); }
+      ctx.beginPath(); ctx.arc(x, y, 17 * u, 0, TAU); ctx.fillStyle = '#ffd21f'; ctx.fill(); ctx.lineWidth = 1.3; ctx.strokeStyle = INK; ctx.stroke();
+    } else if (m.set.weather === 'rain') {
+      ctx.fillStyle = 'rgba(11,36,52,.14)'; ctx.fillRect(0, 0, L.W + L.R, L.floor);
+      ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 1.4; ctx.beginPath();
+      for (let i = 0; i < 90; i++) { const x = (i * 97.3) % (L.W + 30), y = (i * 53.7 + t * 380 * u) % L.floor; ctx.moveTo(x, y); ctx.lineTo(x - 4 * u, y + 13 * u); }
+      ctx.stroke();
+    }
+  }
+  /* the tank outline, bent out of shape if it has failed */
+  shell(m) {
+    const L = this.L, { x0, x1, roof, apex, floor, u } = L, mid = (x0 + x1) / 2, p = new Path2D(), H = floor - 3 - roof;
+    if (m.failed === 'collapse') {
+      p.moveTo(x0, floor - 3); p.bezierCurveTo(x0 + 2, floor - H * .3, x0 + 44 * u, floor - H * .45, x0 + 26 * u, floor - H * .6); p.lineTo(x0 + 6 * u, roof + 12 * u);
+      p.quadraticCurveTo(mid - 60 * u, roof + 52 * u, mid, roof + 26 * u); p.quadraticCurveTo(mid + 50 * u, roof + 4 * u, x1 - 14 * u, roof + 20 * u);
+      p.bezierCurveTo(x1 - 40 * u, roof + H * .5, x1 + 2, floor - H * .4, x1, floor - 3); p.closePath();
+    } else if (m.failed === 'burst') {
+      p.moveTo(x0, floor - 3); p.lineTo(x0, roof); p.lineTo(x1, roof); p.lineTo(x1, floor - 3); p.closePath();
+    } else {
+      const b = clamp(m.p / TANK.burst, -.3, 1) * 5 * u, v = clamp(-m.p / TANK.collapse, 0, 1) * 7 * u, d = b - v;     // walls breathe a little, exaggerated
+      p.moveTo(x0, floor - 3); p.quadraticCurveTo(x0 - d, (roof + floor) / 2, x0, roof); p.quadraticCurveTo((x0 + mid) / 2, (roof + apex) / 2 - d, mid, apex - d);
+      p.quadraticCurveTo((x1 + mid) / 2, (roof + apex) / 2 - d, x1, roof); p.quadraticCurveTo(x1 + d, (roof + floor) / 2, x1, floor - 3); p.closePath();
+    }
+    return p;
+  }
+  tank(ctx, m) {
+    const L = this.L, { x0, x1, u, floor } = L, p = this.shell(m), wall = Math.max(4, 6 * u);
+    ctx.lineJoin = 'round'; ctx.strokeStyle = INK; ctx.lineWidth = 2 * wall + 2.6; ctx.stroke(p);
+    ctx.strokeStyle = CUT; ctx.lineWidth = 2 * wall; ctx.stroke(p);
+    ctx.fillStyle = PIT; ctx.fill(p); ctx.lineWidth = 1.2; ctx.strokeStyle = INK; ctx.stroke(p);
+    ctx.save(); ctx.clip(p);
+    const y = this.liquidY(m), [c1, c2] = LIQCOL[m.set.liquid], g = ctx.createLinearGradient(0, y, 0, floor); g.addColorStop(0, c1); g.addColorStop(1, c2);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x0, floor); ctx.lineTo(x0, y);
+    const amp = m.pumping ? 2.6 * u : .8 * u;
+    for (let x = x0; x <= x1 + 6; x += 6) ctx.lineTo(x, y + Math.sin(x * .07 + this.clock * 3) * amp);
+    ctx.lineTo(x1, floor); ctx.fill();
+    for (const q of this.gas) { if (q.y > y - 3) continue; ctx.fillStyle = GASCOL[q.kind]; ctx.globalAlpha = .85; ctx.beginPath(); ctx.arc(q.x, q.y, Math.max(1.5, 2.1 * u), 0, TAU); ctx.fill(); }
+    ctx.globalAlpha = 1; ctx.restore();
+    if (m.failed === 'burst') {                                    // the roof, torn along its seam and thrown up
+      const { apex, roof } = L; ctx.save(); ctx.translate(x0, roof - 10 * u); ctx.rotate(-.08);
+      const r = new Path2D(); r.moveTo(0, -4 * u); r.lineTo((x1 - x0) / 2, apex - roof - 4 * u); r.lineTo(x1 - x0 - 30 * u, -10 * u);
+      ctx.lineJoin = 'round'; ctx.lineWidth = wall * 2 + 2.6; ctx.strokeStyle = INK; ctx.stroke(r); ctx.lineWidth = wall * 2; ctx.strokeStyle = CUT; ctx.stroke(r); ctx.restore();
+    }
+    /* liquid line and its pump arrow */
+    const py = floor - 22 * u;
+    if (!m.failed) {
+      box(ctx, x0 - 14, py - 7 * u, 20, 14 * u, 1, PAINT, 1.2);
+      if (m.pumping) { const inward = m.pumping > 0, a = x0 + 12 * u, b = a + (30 + Math.abs(m.pumping) / 8) * u; arrow(ctx, inward ? a : b, py, inward ? b : a, py, 6 * u, '#fff'); }
+    }
+  }
+  /* sectioned metal: ink, yellow, hollow */
+  metal(ctx, dpr, build) { const s = new Section(this.L.w, this.L.h, dpr); build(s); s.paint(ctx); }
+  valve(ctx, m) {
+    const L = this.L, { cx, yv, sep, half, yTop, yLow, u } = L, a = cx - sep, b = cx + sep, base = this.roofY(cx), t = Math.max(3.5, 6 * u), duct = 12 * u;
+    this.metal(ctx, this.dpr, s => {
+      const chamber = (x, y0, y1, hw) => { const p = new Path2D(); p.roundRect(x - hw, y0, hw * 2, y1 - y0, 4 * u); s.body(p, t); };
+      s.pipe([[cx, base + 8 * u], [cx, yTop]], duct * 1.15, t);
+      s.pipe([[cx, yLow], [a, yLow], [a, yv]], duct, t);
+      s.pipe([[cx, yTop], [b, yTop], [b, yv - 40 * u]], duct, t);
+      chamber(a, yv - 56 * u, yv - 3 * u, half + 7 * u);       // outside air over the pressure pallet
+      chamber(b, yv - 56 * u, yv - 3 * u, half + 7 * u);       // tank gas over the vacuum pallet
+      s.pipe([[a - half, yv - 34 * u], [a - 66 * u, yv - 34 * u], [a - 66 * u, yv - 18 * u]], 11 * u, t * .8);   // hood
+      s.pipe([[b, yv + 3 * u], [b, yv + 40 * u]], half * .72, t);                                              // air intake
+      for (const x of [a, b]) { const p = new Path2D(); p.rect(x - half * .72, yv - 8 * u, half * 1.44, 16 * u); s.body(p, t * .4); }
+    });
+    /* seats */
+    for (const x of [a, b]) for (const sg of [-1, 1]) box(ctx, x + sg * half * .72 - (sg > 0 ? 0 : 9 * u), yv - 4 * u, 9 * u, 9 * u, 1, '#b9c8d0', 1.1);
+    /* insect screen on the intake */
+    const sy = yv + 43 * u; ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.beginPath();
+    for (let x = b - half * .72; x <= b + half * .72; x += 5 * u) { ctx.moveTo(x, sy - 3 * u); ctx.lineTo(x + 3 * u, sy + 4 * u); ctx.moveTo(x + 3 * u, sy - 3 * u); ctx.lineTo(x, sy + 4 * u); }
+    ctx.stroke();
+    flange(ctx, cx, base - 9 * u, duct * 1.15, t, true);
+  }
+  openVent(ctx, m) {
+    const L = this.L, { cx, yv, u } = L, t = Math.max(3.5, 6 * u), base = this.roofY(cx);
+    this.metal(ctx, this.dpr, s => { s.pipe([[cx, base + 8 * u], [cx, yv - 12 * u]], 14 * u, t); s.pipe([[cx, yv - 8 * u], [cx - 50 * u, yv - 8 * u], [cx - 62 * u, yv + 14 * u]], 14 * u, t); });
+    flange(ctx, cx, base - 9 * u, 14 * u, t, true);
+  }
+  pallets(ctx, m) {
+    const L = this.L, { cx, yv, sep, half, u } = L, s = m.set;
+    const one = (x, lam, set, dp, side) => {
+      const lift = lam * 17 * u, chatter = lam > 0 && lam < .14 ? Math.sin(this.clock * 40) * .8 * u : 0, y = yv - 5 * u - lift + chatter;
+      box(ctx, x - 2.5 * u, y - 44 * u, 5 * u, 44 * u, 1, steelH(ctx, x - 2.5 * u, x + 2.5 * u), 1);
+      box(ctx, x - half * .98, y - 8 * u, half * 1.96, 8 * u, 2 * u, steelV(ctx, y - 8 * u, y), 1.3);
+      const n = Math.max(1, Math.round(set / 2)), ph = Math.min(3.6 * u, 24 * u / n);
+      for (let i = 0; i < n; i++) box(ctx, x - half * .66, y - 8 * u - ph * (i + 1), half * 1.32, ph, .5, i % 2 ? '#56707f' : '#6d8797', .9);
+      /* the tug of war: pressure pushes up, weight pushes down */
+      const scale = 3 * u, up = Math.min(Math.max(dp, 0) * scale, 48 * u), dn = Math.min(set * scale, 48 * u), ax = x + side * (half + 19 * u), mid = yv + 2 * u;
+      const vert = (len, dir, colour) => { if (len < 4 * u) return; ctx.lineJoin = 'round'; ctx.strokeStyle = INK; const x1 = ax + dir * 6 * u * 0, y1 = mid - dir * len; arrow(ctx, x1, mid, x1, y1, 5.5 * u, colour); };
+      vert(up, 1, '#ff5a3c'); vert(dn, -1, '#ffffff');
+      return { y, F: Math.max(dp, 0) * 100 * seatArea(s.size), W: set * 100 * seatArea(s.size), ax, mid, up, dn };
+    };
+    this.force = { pv: one(cx - sep, m.pv.lam, s.setP, m.p, 1), vv: one(cx + sep, m.vv.lam, s.setV, -m.p, 1) };
+  }
+  streams(ctx) {
+    const L = this.L, u = L.u;
+    for (const f of this.flow) {
+      let d = f.s, i = 0, seg = 0; const P = f.path;
+      for (; i < P.length - 1; i++) { seg = Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]); if (d <= seg) break; d -= seg; }
+      if (i >= P.length - 1) { f.len = 0; continue; }
+      f.len = 1e9; const dx = (P[i + 1][0] - P[i][0]) / seg, dy = (P[i + 1][1] - P[i][1]) / seg, x = P[i][0] + dx * d - dy * f.o, y = P[i][1] + dy * d + dx * f.o, k = Math.min(12 * u, f.v * .05);
+      ctx.strokeStyle = INK; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(3.6, 4.6 * u); ctx.beginPath(); ctx.moveTo(x - dx * k, y - dy * k); ctx.lineTo(x, y); ctx.stroke();
+      ctx.strokeStyle = GASCOL[f.kind]; ctx.lineWidth = Math.max(2.2, 2.9 * u); ctx.stroke();
+    }
+    this.flow = this.flow.filter(f => f.len !== 0);
+  }
+  emergency(ctx, m) {
+    const L = this.L, { ex, u } = L, y = this.roofY(ex) - 16 * u, t = Math.max(3.5, 5 * u), hw = 24 * u;
+    if (m.failed) return;
+    this.metal(ctx, this.dpr, s => s.pipe([[ex, this.roofY(ex) + 8 * u], [ex, y]], hw, t));
+    ctx.save(); ctx.translate(ex - hw - t, y - 1); ctx.rotate(-m.ev.lam * .85);
+    box(ctx, -2, -9 * u, 2 * (hw + t) + 4, 9 * u, 2, m.ev.lam > .01 ? '#ff5a3c' : PAINT, 1.3);
+    box(ctx, hw * .5, -17 * u, hw * 1.1, 8 * u, 1, '#6d8797', 1.1); ctx.restore();
+    ctx.beginPath(); ctx.arc(ex - hw - t, y - 1, 3 * u, 0, TAU); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1.2; ctx.stroke();
+  }
+  n2line(ctx, m) {
+    const L = this.L, { nx, u } = L, y = this.roofY(nx) - 30 * u, t = Math.max(3, 4 * u);
+    this.metal(ctx, this.dpr, s => s.pipe([[-6, y], [nx, y], [nx, this.roofY(nx) + 9 * u]], 7 * u, t));
+    actuator(ctx, nx - 1, y - 9 * u - t, 21 * u, 'up', false);
+  }
+  plastic(ctx) {
+    const L = this.L, { cx, yv, sep, u } = L, x0 = cx - sep - 92 * u, x1 = cx + sep + 52 * u;
+    ctx.beginPath(); ctx.moveTo(x0, yv + 56 * u); ctx.quadraticCurveTo(x0 - 8 * u, yv - 60 * u, cx - sep, yv - 84 * u); ctx.quadraticCurveTo(cx, yv - 104 * u, cx + sep, yv - 86 * u); ctx.quadraticCurveTo(x1 + 10 * u, yv - 60 * u, x1, yv + 58 * u);
+    for (let i = 1; i <= 8; i++) ctx.lineTo(x1 + (x0 - x1) * i / 8, yv + (i % 2 ? 50 : 62) * u);
+    ctx.closePath(); ctx.fillStyle = 'rgba(245,250,252,.5)'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1.4; ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.beginPath(); ctx.moveTo(x0 + 16 * u, yv + 10 * u); ctx.lineTo(cx - sep, yv - 70 * u); ctx.moveTo(cx + sep + 20 * u, yv - 66 * u); ctx.lineTo(x1 - 8 * u, yv); ctx.stroke();
+  }
+  flames(ctx) {
+    const L = this.L, { x0, x1, floor, u } = L;
+    for (const [col, k] of [['#e3391c', 1], ['#ff8a1f', .7], ['#ffd21f', .42]]) {
+      ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x0 - 10, floor + 4);
+      let i = 0; for (let x = x0 - 10; x <= x1 + 10; x += 22 * u, i++) { const hh = (34 + 20 * Math.sin(this.clock * 9 + i * 1.9) + 10 * Math.sin(this.clock * 15 + i * 5)) * u * k; ctx.quadraticCurveTo(x + 4 * u, floor - hh * .4, x + 11 * u, floor - hh); ctx.quadraticCurveTo(x + 16 * u, floor - hh * .35, x + 22 * u, floor - 3); }
+      ctx.lineTo(x1 + 20, floor + 4); ctx.fill();
+    }
+  }
+  /* every set pressure on one ruler, with the tank pressure moving along it */
+  ladder(ctx, m) {
+    const L = this.L, { w, h, R } = L, s = m.set, x = w - R + 6, top = 14, bot = h - 12;
+    const Y = v => bot - (clamp(v, ...PSCALE) - PSCALE[0]) / (PSCALE[1] - PSCALE[0]) * (bot - top);
+    box(ctx, w - R, 2, R - 2, h - 4, 5, '#ffffff', 1.3);
+    ctx.fillStyle = '#ffd9d1'; ctx.fillRect(x, top, 9, Y(TANK.pDes) - top); ctx.fillRect(x, Y(-TANK.vDes), 9, bot - Y(-TANK.vDes));
+    ctx.fillStyle = '#e8f1f6'; ctx.fillRect(x, Y(TANK.pDes), 9, Y(-TANK.vDes) - Y(TANK.pDes));
+    ctx.strokeStyle = INK; ctx.lineWidth = 1.1; ctx.strokeRect(x, top, 9, bot - top);
+    const fs = L.small ? 11 : 12.5; ctx.font = `600 ${fs}px "Barlow Semi Condensed", "Arial Narrow", sans-serif`; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+    const marks = [[TANK.pDes, 'design', '#c62d18'], [s.erv ? ERV.set : null, 'emerg.', INK], [s.vent === 'pvrv' ? s.setP : null, 'vent', INK], [s.pad ? s.padSet : null, 'N₂', '#0c7a3d'], [0, '', '#5a7484'], [s.vent === 'pvrv' ? -s.setV : null, 'vac.', INK], [-TANK.vDes, 'design', '#c62d18']].filter(k => k[0] !== null).map(([v, n, c]) => ({ v, n, c, y: Y(v), ty: Y(v) }));
+    marks.sort((a, b) => a.y - b.y); for (let i = 1; i < marks.length; i++) marks[i].ty = Math.max(marks[i].ty, marks[i - 1].ty + fs + 1);
+    for (const k of marks) {
+      ctx.strokeStyle = k.c; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 2, k.y); ctx.lineTo(x + 11, k.y); ctx.stroke();
+      ctx.lineWidth = .8; ctx.beginPath(); ctx.moveTo(x + 11, k.y); ctx.lineTo(x + 15, k.ty); ctx.stroke();
+      ctx.fillStyle = k.c; ctx.fillText(`${k.v > 0 ? '+' : ''}${fmt(k.v, k.v % 1 ? 1 : 0)} ${k.n}`, x + 17, k.ty);
+    }
+    const y = Y(m.p); ctx.beginPath(); ctx.moveTo(x + 10, y); ctx.lineTo(x - 5, y - 8); ctx.lineTo(x - 5, y + 8); ctx.closePath(); ctx.fillStyle = CUT; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.fillStyle = INK; ctx.fillRect(x, y - 1, 9, 2);
+  }
+}
+/* where the labels sit */
+TankScene.prototype.tags = function (m) {
+  const L = this.L, { cx, yv, sep, half, u, ex, nx } = L, a = cx - sep, b = cx + sep, T = [], pvrv = m.set.vent === 'pvrv';
+  if (pvrv) {
+    T.push({ id: 'pv', text: 'Pressure pallet', x: a, y: yv + 58 * u, ax: .5 }, { id: 'vv', text: 'Vacuum pallet', x: b + half + 26 * u, y: yv - 40 * u, ay: .5, wrap: L.small ? 66 : 0 });
+    if (!L.small) T.push({ id: 'hood', text: 'Out to air', x: a - 66 * u, y: yv + 2 * u, ax: .5 }, { id: 'intake', text: 'Air in', x: b + half * .8 + 6 * u, y: yv + 40 * u, ay: .5 });
+  } else T.push({ id: 'open', text: 'Open vent', x: cx + 26 * u, y: yv, ay: .5 });
+  if (m.set.erv && !m.failed) T.push({ id: 'erv', text: 'Emergency vent', wrap: L.small ? 84 : 0, x: Math.min(ex + 30 * u, L.W - 2), y: this.roofY(ex) - 58 * u, ax: 1, ay: 1 });
+  if (m.set.pad) T.push({ id: 'pad', text: 'N₂ pad', x: 4, y: this.roofY(nx) - 70 * u, ay: 1 });
+  T.push({ id: 'tank', live: q => `${q.p > .05 ? '+' : ''}${fmt(q.p, 1)} mbar`, x: (L.x0 + L.x1) / 2 + 40 * u, y: L.roof + 8 * u, ax: .5 });
+  T.push({ id: 'liquid', live: q => `${q.set.liquid === 'petrol' ? 'Gasoline' : 'Diesel'} ${fmt(q.level / TANK.H * 100)}%`, x: (L.x0 + L.x1) / 2, y: L.floor - 6, ax: .5, ay: 1 });
+  return T;
+};
+
+/* ==========================================================================
+   CHARTS. Pressure against time, and the valve's flow curve, both drawn live
+   from the same model that drives the cutaway.
+   ========================================================================== */
+const FONT = '"Barlow Semi Condensed", "Barlow", "Arial Narrow", system-ui, sans-serif';
+const fmt = (x, d = 0) => (Math.abs(x) < 0.5 * 10 ** -d ? 0 : x).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+const steps = (a, b, n) => { const raw = (b - a) / n, p = 10 ** Math.floor(Math.log10(raw)), s = [1, 2, 2.5, 5, 10].map(q => q * p).find(q => q >= raw * .999), o = []; for (let v = Math.ceil(a / s) * s; v <= b + 1e-9; v += s) o.push(v); return o; };
+
+class TankChart {
+  constructor(canvas) { this.c = canvas; this.x = canvas.getContext('2d'); this.w = 0; this.mode = 'time'; this.hist = []; this.win = 60; }
+  resize(w, h, dpr) { this.w = w; this.h = h; this.c.width = w * dpr; this.c.height = h * dpr; this.dpr = dpr; }
+  clear() { this.hist = []; this.lastT = undefined; }
+  /* one sample each 1/10 of a screen second, stamped with screen time */
+  push(clock, p) { if (this.lastT !== undefined && clock - this.lastT < .1) return; this.lastT = clock; this.hist.push(clock, p); while (this.hist.length > 2 && clock - this.hist[0] > this.win + 1) this.hist.splice(0, 2); this.now = clock; }
+  X(v) { const [a, b] = this.dx; return this.m.l + (v - a) / (b - a) * (this.w - this.m.l - this.m.r); }
+  Y(v) { const [a, b] = this.dy; return this.h - this.m.b - (v - a) / (b - a) * (this.h - this.m.t - this.m.b); }
+  text(s, x, y, o = {}) {
+    const c = this.x; c.font = `${o.w ?? 500} ${o.s ?? 13}px ${FONT}`; c.textAlign = o.a ?? 'left'; c.textBaseline = 'middle';
+    if (o.halo) { c.lineJoin = 'round'; c.lineWidth = 4; c.strokeStyle = this.t.paper; c.strokeText(s, x, y); }
+    c.fillStyle = o.c ?? this.t.muted; c.fillText(s, x, y);
+  }
+  line(pts, colour, width, dash) { const c = this.x; c.strokeStyle = colour; c.lineWidth = width; c.lineJoin = c.lineCap = 'round'; c.setLineDash(dash ?? []); c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.stroke(); c.setLineDash([]); }
+  dot(x, y) { const c = this.x; c.beginPath(); c.arc(x, y, 9.5, 0, TAU); c.fillStyle = this.t.paper; c.fill(); c.beginPath(); c.arc(x, y, 6, 0, TAU); c.fillStyle = CUT; c.fill(); c.lineWidth = 2.2; c.strokeStyle = this.t.ink; c.stroke(); }
+  grid(xs, ys, xfmt, yfmt, xl, yl) {
+    const c = this.x, { m, w, h } = this;
+    for (const v of ys) { const y = Math.round(this.Y(v)) + .5; this.line([[m.l, y], [w - m.r, y]], this.t.grid, 1); this.text(yfmt(v), m.l - 6, y, { a: 'right' }); }
+    let edge = -99; for (const v of xs) { const s = xfmt(v); c.font = `500 13px ${FONT}`; const q = c.measureText(s).width / 2, px = clamp(this.X(v), m.l + q - 6, w - 2 - q); if (px - q < edge + 7) continue; edge = px + q; this.text(s, px, h - m.b + 12, { a: 'center' }); }
+    this.text(xl, w - m.r, h - 9, { a: 'right', c: this.t.ink2 }); this.text(yl, 2, 10, { c: this.t.ink2 });
+  }
+  draw(m, t, speed) {
+    this.t = t; const c = this.x; c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); c.clearRect(0, 0, this.w, this.h);
+    this.mode === 'time' ? this.drawTime(m, speed) : this.drawCurve(m);
+  }
+  drawTime(m, speed) {
+    const s = m.set, span = this.win * speed, unit = span > 180 ? 60 : 1, now = this.now ?? 0;
+    let lo = -8, hi = 22; for (let i = 1; i < this.hist.length; i += 2) { lo = Math.min(lo, this.hist[i] - 1); hi = Math.max(hi, this.hist[i] + 2); }
+    this.dx = [-span / unit, 0]; this.dy = [lo, hi]; this.m = { l: 30, r: 62, t: 24, b: 38 };
+    const L = this.m.l, R = this.w - this.m.r, c = this.x;
+    c.fillStyle = this.t.surgeWash; c.fillRect(L, this.m.t, R - L, this.Y(TANK.pDes) - this.m.t); c.fillRect(L, this.Y(-TANK.vDes), R - L, this.h - this.m.b - this.Y(-TANK.vDes));
+    this.grid(steps(-span / unit, 0, this.w < 340 ? 3 : 5), steps(lo, hi, this.h < 260 ? 5 : 7), v => v ? fmt(v) : 'now', v => fmt(v), unit === 60 ? 'Plant time, minutes ago' : 'Plant time, seconds ago', 'Tank pressure, mbar gauge');
+    this.line([[L, this.Y(0)], [R, this.Y(0)]], this.t.axis, 1.4);
+    const marks = [[TANK.pDes, 'design', this.t.surge], [-TANK.vDes, 'design', this.t.surge]];
+    if (s.vent === 'pvrv') marks.push([s.setP, 'vent set', this.t.ink2], [-s.setV, 'vac. set', this.t.ink2]);
+    if (s.erv) marks.push([ERV.set, 'emerg.', this.t.ink2]); if (s.pad) marks.push([s.padSet, 'N₂ pad', this.t.sys]);
+    marks.sort((a, b) => b[0] - a[0]); let prev = -99;
+    for (const [v, n, col] of marks) { const y = this.Y(v); this.line([[L, y], [R, y]], col, 1.4, [6, 4]); const ty = Math.max(y, prev + 13); prev = ty; this.text(n, R + 5, ty, { c: col, w: 600 }); }
+    const pts = []; for (let i = 0; i < this.hist.length; i += 2) { const x = (this.hist[i] - now) * speed / unit; if (x >= -span / unit) pts.push([this.X(x), this.Y(this.hist[i + 1])]); }
+    pts.push([this.X(0), this.Y(m.p)]); this.line(pts, this.t.ink, 2.6); this.dot(this.X(0), this.Y(m.p));
+  }
+  drawCurve(m) {
+    const s = m.set, cda = CD * seatArea(s.size), top = 2400; this.dx = [-10, 22]; this.dy = [-top, top]; this.m = { l: 46, r: 12, t: 24, b: 38 };
+    const L = this.m.l, R = this.w - this.m.r, c = this.x, yB = this.h - this.m.b;
+    c.fillStyle = this.t.surgeWash; c.fillRect(this.X(TANK.pDes), this.m.t, R - this.X(TANK.pDes), yB - this.m.t); c.fillRect(L, this.m.t, this.X(-TANK.vDes) - L, yB - this.m.t);
+    this.grid(this.w < 340 ? [-6, 0, 10, 20] : [-9, -6, -3, 0, 5, 10, 15, 20], [-2000, -1000, 0, 1000, 2000], v => fmt(v), v => fmt(Math.abs(v)), 'Tank pressure, mbar', 'Flow, m³/h: out above, in below');
+    this.line([[L, this.Y(0)], [R, this.Y(0)]], this.t.axis, 1.4); this.line([[this.X(0), this.m.t], [this.X(0), yB]], this.t.axis, 1);
+    c.save(); c.beginPath(); c.rect(L, this.m.t, R - L, yB - this.m.t); c.clip();
+    const curve = f => Array.from({ length: 161 }, (_, i) => { const p = -10 + i * .2; return [this.X(p), this.Y(f(p))]; });
+    const valve = p => s.vent !== 'pvrv' ? Math.sign(p) * seatFlow(cda, Math.abs(p)) : p >= s.setP ? liftAt(p, s.setP, OPEN_FRAC) * seatFlow(cda, p) : -p >= s.setV ? -liftAt(-p, s.setV, OPEN_FRAC) * seatFlow(cda, -p) : 0;
+    if (s.erv) this.line(curve(p => valve(p) + (p >= ERV.set ? liftAt(p, ERV.set, ERV.opf) * seatFlow(ERV.cda, p) : 0)), this.t.muted, 1.6, [3, 4]);
+    this.line(curve(valve), s.blocked ? this.t.faint : this.t.sys, 2.8);
+    const need = m.need + m.qPad;
+    if (Math.abs(need) > 5) { const y = this.Y(clamp(need, -top + 90, top - 90)); this.line([[L, y], [R, y]], this.t.surge, 1.6, [7, 4]); this.text(`${need > 0 ? 'must get out' : 'must get in'} ${fmt(Math.abs(need))}`, need > 0 ? L + 6 : R - 4, y + (need > 0 ? -9 : 9), { a: need > 0 ? 'left' : 'right', c: this.t.surge, w: 600, halo: true }); }
+    c.restore();
+    const q = m.out + m.erOut - m.inn; this.dot(this.X(clamp(m.p, -10, 22)), this.Y(clamp(q, -top, top)));
+  }
+  probe(px, py, m) {
+    if (this.mode !== 'curve' || !this.dx || px < this.m.l || px > this.w - this.m.r) return null;
+    const p = this.dx[0] + (px - this.m.l) / (this.w - this.m.l - this.m.r) * (this.dx[1] - this.dx[0]), s = m.set, cda = CD * seatArea(s.size);
+    const q = p >= s.setP ? liftAt(p, s.setP, OPEN_FRAC) * seatFlow(cda, p) : -p >= s.setV ? liftAt(-p, s.setV, OPEN_FRAC) * seatFlow(cda, -p) : 0;
+    return [`At ${p > 0 ? '+' : ''}${fmt(p, 1)} mbar`, s.vent !== 'pvrv' ? 'The curve shown is the open vent.' : q ? `This valve passes about ${fmt(q)} m³/h ${p > 0 ? 'out' : 'in'}.` : 'Both pallets are on their seats. Nothing flows.'];
+  }
+}
+</script>
+<script>
+/* ==========================================================================
+   WHAT IT TEACHES. done() watches the model, so every answer comes from the
+   simulation and not from a script.
+   ========================================================================== */
+const mbar = p => `${p > .05 ? '+' : ''}${fmt(p, 1)} mbar`, m3h = q => `${fmt(q)} m³/h`;
+const seatN = (p, size) => p * 100 * seatArea(size);
+const capAt = (size, dp) => seatFlow(CD * seatArea(size), dp);
+
+const EXPERIMENTS = [
+  { id: 'weight', title: 'What holds it shut', ask: 'No spring and no motor. You double the weight on the pressure pallet. What happens to the pressure at which it lifts?', opts: ['It stays the same', 'It doubles', 'It goes up four times'], right: 1,
+    task: 'Add weight: raise <b>Pressure pallet set</b> to 14 mbar. Then fill the tank at 200 m³/h.', use: ['setP', 'pump'], auto: [['setP', 14], ['pump', 200]], hold: 1,
+    done: m => m.set.setP >= 14 && m.set.vent === 'pvrv' && m.pv.open && m.p >= 13.9 && m.out > 50,
+    why: m => `It stayed shut until the gas pushed up harder than the plates pushed down. Set pressure is weight divided by seat area. ${m.set.setP} mbar on a ${m.set.size} mm seat is only ${fmt(palletMass(m.set.setP, m.set.size), 1)} kg of pallet and plates.`,
+    job: 'These are tiny pressures. 14 mbar is 140 mm of water. A layer of sticky polymer or a few extra washers on a pallet changes the set point, so plates are changed only under a written procedure.' },
+  { id: 'over', title: 'Set pressure is not full flow', ask: 'The pressure pallet is set at 10 mbar and you fill hard with gasoline. Where does the tank pressure settle?', opts: ['Exactly at 10 mbar', 'Above 10 mbar', 'Just below 10 mbar'], right: 1,
+    task: 'Choose <b>Gasoline</b>, then set the <b>Liquid pump</b> to filling at 300 m³/h.', use: ['liquid', 'pump'], auto: [['liquid', 'petrol'], ['pump', 300]], hold: 2,
+    done: m => m.set.liquid === 'petrol' && m.pumping >= 290 && m.set.vent === 'pvrv' && !m.set.blocked && m.pv.lam > .15 && Math.abs(m.out + m.erOut - m.need) < .03 * m.need,
+    why: m => `It settled at ${mbar(m.p)}, ${fmt((m.p / m.set.setP - 1) * 100)}% over the set point, with the pallet ${fmt(m.pv.lam * 100)}% lifted. At set pressure the pallet only just leaves its seat. It takes extra pressure to lift it far enough to pass ${m3h(m.out)}.`,
+    job: 'A weight-loaded valve can need 50 to 100% overpressure to reach full lift. Read the capacity off the maker’s curve at your real flowing pressure, and keep that pressure below the tank design.' },
+  { id: 'volatile', title: 'Why gasoline breathes double', ask: 'You fill at the same 200 m³/h, first diesel, then gasoline. How much gas must get out with gasoline?', opts: ['About the same', 'About twice as much', 'About half as much'], right: 1,
+    task: 'Set the <b>Liquid pump</b> to filling at 200 m³/h. Watch the reading, then choose <b>Gasoline</b>.', use: ['pump', 'liquid'], auto: [['pump', 200], ['wait', 2.5], ['liquid', 'petrol']], hold: 2,
+    done: m => m.set.liquid === 'petrol' && m.pumping >= 190 && m.out > 370,
+    why: m => `With diesel, 200 m³/h of liquid pushes out 200 m³/h of gas. With gasoline the figure is ${m3h(m.need)}, because part of the incoming liquid evaporates as it splashes in. API 2000 draws the line at a vapour pressure of 5 kPa: above it, double the filling rate.`,
+    job: 'If a tank might ever hold something lighter than its design liquid, the vent has to be sized for that. A change of service is a venting recalculation.' },
+  { id: 'vac', title: 'Pumping out pulls a vacuum', ask: 'You pump liquid out of a closed tank. What stops the pressure falling?', opts: ['The roof bends down to follow', 'The vacuum pallet lets air in', 'The liquid boils to fill the gap'], right: 1,
+    task: 'Set the <b>Liquid pump</b> to emptying at 200 m³/h.', use: ['pump'], auto: [['pump', -200]], hold: 1.5,
+    done: m => m.pumping <= -190 && m.vv.open && m.inn > 100,
+    why: m => `At ${mbar(m.p)} the outside air, pushing up under the vacuum pallet, beats its weight. Every cubic metre of liquid leaving is replaced by a cubic metre of air. The tank is only designed for ${TANK.vDes} mbar of vacuum, about the pressure under 60 mm of water.`,
+    job: 'When someone adds a bigger transfer pump, the tank vent has to be checked along with the pipes. This is a common miss in revamps.' },
+  { id: 'rain', title: 'Rain on a hot tank', ask: 'Which needs more air let in: pumping out at 200 m³/h, or a sudden rain shower on this tank?', opts: ['Pumping out', 'The rain shower', 'About the same'], right: 1,
+    task: 'Set <b>Weather</b> to Cold rain.', use: ['weather'], auto: [['weather', 'rain']], hold: 1.5,
+    done: m => m.set.weather === 'rain' && m.qT < -800 && m.vv.lam > .4,
+    why: m => `The rain wins by a long way: ${m3h(-m.qT)} against 200. Cold water on a sunlit roof chills the gas inside, it shrinks, and some vapour condenses. API 2000 estimates it as C × V⁰·⁷, using the whole tank volume.`,
+    job: 'On most tanks this thermal case is the big one for vacuum. Monsoon rain on a sun-heated tank is exactly the event it describes.' },
+  { id: 'small', title: 'Undersized by one size', ask: 'Fit a DN100 valve instead of DN150. Then it rains during a pump-out. What happens?', opts: ['It holds a little below design', 'The tank is crushed', 'The pallet lifts further and copes'], right: 1,
+    task: 'Choose <b>Valve size</b> DN100, pump out at 200 m³/h, then set <b>Weather</b> to Cold rain.', use: ['size', 'pump', 'weather'], auto: [['size', 100], ['pump', -200], ['wait', 1], ['weather', 'rain']], hold: .8,
+    done: m => m.failed === 'collapse' && m.set.size === 100,
+    why: () => `The pallet was already fully lifted, so it had nothing more to give. At the ${TANK.vDes} mbar design vacuum a DN100 seat passes about ${m3h(capAt(100, TANK.vDes))} here, and pump-out plus rain needed ${m3h(200 + thermalIn())}. The shell buckled. Press <b>Repair tank</b>, fit DN150 and try again.`,
+    job: 'Add the pump-out and thermal cases together, then pick a valve whose tested curve covers the sum at a pressure the tank can stand.' },
+  { id: 'plastic', title: 'Plastic over the vent', ask: 'During painting, someone wraps the breather valve in plastic. Later a pump-out starts. What gives first?', opts: ['The pump stops drawing liquid', 'The tank is sucked in', 'The plastic bursts and saves it'], right: 1,
+    task: 'Press <b>Wrap the vent in plastic</b>, then pump out at 150 m³/h or more.', use: ['block', 'pump'], auto: [['blocked', true], ['pump', -250]], hold: .5,
+    done: m => m.failed === 'collapse' && m.set.blocked,
+    why: () => `The pallet was trying to lift, but no air could reach it. The pump kept taking liquid and the vacuum grew until the shell gave way. It took only a few cubic metres of missing gas. The emergency vent is no help: it only opens outwards.`,
+    job: 'Vent covers go on the permit and are removed before anyone signs it off. Bird nests, ice, wax and polymer block vents in the same way.' },
+  { id: 'open', title: 'Why not just a hole?', ask: 'A gasoline tank stands idle with wind across the roof. Which loses less product: an open vent or a breather valve?', opts: ['An open vent', 'A breather valve', 'They lose the same'], right: 1,
+    task: 'Choose <b>Gasoline</b>. Then set <b>Vent type</b> to Open vent and watch <b>Vapour lost</b>.', use: ['liquid', 'vent'], auto: [['liquid', 'petrol'], ['time', 60], ['vent', 'open']],
+    done: (m, b) => m.set.liquid === 'petrol' && m.set.vent === 'open' && m.lost - b.lost > 3,
+    why: (m, b) => `${fmt(m.lost - b.lost, 1)} kg of gasoline has gone, and air has come in to take its place. The wind does that all day through an open hole. A shut breather valve loses nothing until the pressure reaches a set point.`,
+    job: 'That is why it is also called a conservation vent. It saves product, cuts emissions and keeps a flammable mixture from building up around the roof.' },
+  { id: 'pad', title: 'Nitrogen gets there first', ask: 'Nitrogen blanketing is on and you pump out. What fills the space?', opts: ['Air, through the vacuum pallet', 'Nitrogen, from the pad regulator', 'Half of each from the start'], right: 1,
+    task: 'Turn <b>Nitrogen pad</b> on, then pump out at 200 m³/h.', use: ['pad', 'pump'], auto: [['pad', true], ['wait', 1.5], ['pump', -200]], hold: 2,
+    done: m => m.set.pad && m.pumping <= -190 && m.qPad > 150 && !m.vv.open && m.p > -m.set.setV,
+    why: m => `The regulator is set at ${mbar(m.set.padSet)}, so it opens long before the pressure falls to the vacuum set of -${m.set.setV} mbar. No air gets in. Now add cold rain: the need passes what the regulator can give (${m3h(PAD_CAP)}) and the vacuum pallet lets air in as the back-up.`,
+    job: 'The pad keeps air out. The breather valve still protects the tank. Never size the valve as if the nitrogen will always be there.' },
+  { id: 'ladder', title: 'Set points out of order', ask: 'Someone sets the nitrogen pad at 12 mbar, above the 10 mbar pressure pallet. What happens?', opts: ['Nothing unusual', 'Nitrogen blows out of the vent non-stop', 'The pallet jams shut'], right: 1,
+    task: 'Turn <b>Nitrogen pad</b> on and raise <b>Pad set</b> to 12 mbar.', use: ['pad', 'padSet'], auto: [['pad', true], ['padSet', 12]], hold: 2.5,
+    done: m => m.set.pad && m.set.padSet > m.set.setP && m.set.vent === 'pvrv' && m.pv.open && m.qPad > 60 && m.out > 60,
+    why: m => `The regulator tries to hold ${mbar(m.set.padSet)}. The pallet opens at ${mbar(m.set.setP)}. They fight, and ${m3h(m.qPad)} of nitrogen goes in at one end and out to air at the other. Look at the ladder: the order is wrong.`,
+    job: 'From the bottom: vacuum set, then pad, then pressure set, then emergency vent, then design pressure, with a clear gap between each. Unexplained nitrogen use is often this.' },
+  { id: 'fire', title: 'Fire around the tank', ask: 'A pool fire starts under the tank. Can the breather valve handle it on its own?', opts: ['Yes, it just opens fully', 'No, it needs an emergency vent', 'Yes, the liquid soaks up the heat'], right: 1,
+    task: 'Keep the <b>Emergency vent</b> fitted and press <b>Start a fire</b>.', use: ['erv', 'fire'], auto: [['erv', true], ['fire', true]], hold: 2.5,
+    done: m => m.set.fire && m.set.erv && m.ev.lam > .2 && m.qFire > 15000,
+    why: m => `The boiling liquid makes about ${m3h(m.qFire)} (as air). The breather valve passes ${m3h(m.out)} of it and the emergency vent ${m3h(m.erOut)}. Now press <b>Repair tank</b> or Reset, take the emergency vent off, and light it again.`,
+    job: 'Some tanks have a frangible roof seam that is meant to tear first instead. Either way, the fire case is checked separately from normal breathing.' },
+];
+
+const PARTS = {
+  pv: ['Pressure pallet', 'A weighted disc on a seat. Tank gas pushes up from below. When that push beats the weight, it lifts and the tank breathes out.', m => [['Set', mbar(m.set.setP)], ['Pallet and plates', `${fmt(palletMass(m.set.setP, m.set.size), 2)} kg`], ['Push up', `${fmt(seatN(Math.max(m.p, 0), m.set.size), 1)} N`], ['Weight down', `${fmt(seatN(m.set.setP, m.set.size), 1)} N`], ['Lift', `${fmt(m.pv.lam * 100)}%`]]],
+  vv: ['Vacuum pallet', 'The same idea turned round. Outside air is under it and tank gas is above. When the tank is in vacuum, the air pushes it up and flows in.', m => [['Set', `-${fmt(m.set.setV, 1)} mbar`], ['Pallet and plates', `${fmt(palletMass(m.set.setV, m.set.size), 2)} kg`], ['Push up', `${fmt(seatN(Math.max(-m.p, 0), m.set.size), 1)} N`], ['Weight down', `${fmt(seatN(m.set.setV, m.set.size), 1)} N`], ['Lift', `${fmt(m.vv.lam * 100)}%`]]],
+  hood: ['Outlet to air', 'Vapour leaves here under a rain hood. Where the vapour is harmful it is piped to a recovery system, and the pipe’s back pressure then counts against you.', m => [['Flowing out', m3h(m.set.vent === 'pvrv' ? m.out : 0)]]],
+  intake: ['Air intake', 'Air comes in here through a mesh that keeps out birds and insects. A blocked mesh is a blocked vacuum vent.', m => [['Flowing in', m3h(m.inn)]]],
+  open: ['Open vent', 'A plain gooseneck. It cannot fail to open, and it never closes, so the tank loses vapour and takes in air all the time. Used for low-hazard, low-volatility liquids.', m => [['Flow', m3h(Math.max(m.out, m.inn))]]],
+  erv: ['Emergency vent', 'A large hinged cover held down by its own weight. It opens outwards for fire or other cases far beyond normal breathing. It gives no vacuum protection here.', m => [['Set', `+${ERV.set} mbar`], ['Lift', `${fmt(m.ev.lam * 100)}%`], ['Passing', m3h(m.erOut)]]],
+  pad: ['Nitrogen pad regulator', 'Feeds nitrogen when pressure falls below its set point, keeping air out of the vapour space.', m => [['Set', mbar(m.set.padSet)], ['Feeding', m3h(m.qPad)], ['Used so far', `${fmt(m.n2used, 1)} m³`]]],
+  tank: ['Vapour space', 'The gas above the liquid. It is what expands, shrinks and gets pushed out. The dots are coloured by what the gas is.', m => [['Volume', `${fmt(m.Vg)} m³`], ['Air', `${fmt(m.y.air * 100)}%`], ['Nitrogen', `${fmt(m.y.n2 * 100)}%`], ['Product vapour', `${fmt(m.y.vap * 100)}%`]]],
+  liquid: ['Stored liquid', 'Raising the level pushes gas out. Lowering it makes room that gas must fill. The sim stops the pump at 92% and at 5%.', m => [['Level', `${fmt(m.level, 1)} m of ${TANK.H} m`], ['Liquid volume', `${fmt(m.level * TANK.area)} m³`]]],
+};
+
+/* name, formula, numbers put in, result */
+const MATHS = [
+  ['Set pressure from weight', 'P = mass × 9.81 ÷ seat area', m => `${fmt(palletMass(m.set.setP, m.set.size), 2)} kg × 9.81 ÷ ${fmt(seatArea(m.set.size), 4)} m²`, m => `${fmt(palletMass(m.set.setP, m.set.size) * 9.81 / seatArea(m.set.size) / 100, 1)} mbar`],
+  ['Out-breathing, filling', 'V<sub>op</sub> = k × filling rate (k = 2 if vapour pressure > 5 kPa)', m => `${LIQUIDS[m.set.liquid].k} × ${fmt(Math.max(m.set.pump, 0))}`, m => m3h(LIQUIDS[m.set.liquid].k * Math.max(m.set.pump, 0))],
+  ['Out-breathing, heating', 'V<sub>OT</sub> = Y × V<sub>tank</sub><sup>0.9</sup>', () => `${API.Y} × ${TANK.V}<sup>0.9</sup>`, () => m3h(thermalOut())],
+  ['In-breathing, pump-out', 'V<sub>ip</sub> = emptying rate', m => `${fmt(Math.max(-m.set.pump, 0))}`, m => m3h(Math.max(-m.set.pump, 0))],
+  ['In-breathing, cooling', 'V<sub>IT</sub> = C × V<sub>tank</sub><sup>0.7</sup>', () => `${API.C} × ${TANK.V}<sup>0.7</sup>`, () => m3h(thermalIn())],
+  ['Valve flow right now', 'Q = lift × C<sub>d</sub> × A × √(2 ΔP ÷ ρ)', m => { const o = m.pv.lam >= m.vv.lam, l = o ? m.pv.lam : m.vv.lam; return `${fmt(l, 2)} × 0.6 × ${fmt(seatArea(m.set.size), 4)} × √(2 × ${fmt(l ? Math.abs(m.p) * 100 : 0)} ÷ 1.2)`; }, m => m.set.vent === 'pvrv' && !m.set.blocked ? m3h(Math.max(m.out, m.inn)) : 'n/a'],
+  ['How fast pressure moves', 'dP/dt = P<sub>abs</sub> × (gas in − gas out) ÷ vapour volume', m => { const net = m.need + m.qPad + m.inn - m.out - m.erOut; return `${fmt(TANK.P0 + m.p)} × ${fmt(net)} m³/h ÷ ${fmt(m.Vg)} m³`; }, m => `${fmt((TANK.P0 + m.p) * (m.need + m.qPad + m.inn - m.out - m.erOut) / 3600 / m.Vg, 2)} mbar/s`],
+  ['Fire venting, as air', 'q = 906.6 × Q × F ÷ L × √(T ÷ M)', m => `906.6 × ${fmt(fireHeat(wetted(m.level)))} W × 1 ÷ 334,000 × √(341.9 ÷ 86.17)`, m => m3h(fireVent(m.level))],
+];
+</script>
+<script>
+/* ==========================================================================
+   THE PAGE. Wires the model, drawing and lessons to the controls.
+   ========================================================================== */
+{
+  const $ = id => document.getElementById(id), root = document.documentElement;
+  const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, phone = matchMedia('(max-width:639px)'), night = matchMedia('(prefers-color-scheme:dark)'), hovers = matchMedia('(hover:hover)').matches;
+  const m = new Tank(), scene = new TankScene(), chart = new TankChart($('chart'));
+  const app = { paused: calm, time: 10, exp: 0, guess: {}, said: {}, done: {}, base: null, held: 0, demo: null, part: null, clock: 0 };
+  const EX = () => EXPERIMENTS[app.exp];
+  try { app.done = JSON.parse(localStorage.getItem('pvrv-sim') || '{}').done || {}; } catch { }
+  const remember = () => { try { localStorage.setItem('pvrv-sim', JSON.stringify({ done: app.done })); } catch { } };
+
+  /* ------------------------------ controls -------------------------------- */
+  const CONTROLS = [
+    { h: 'Operation' },
+    { id: 'pump', label: 'Liquid pump', min: -300, max: 300, step: 10, show: v => v ? `${v > 0 ? 'Filling' : 'Emptying'} ${Math.abs(v)} m³/h` : 'Stopped' },
+    { id: 'liquid', label: 'Liquid', seg: [['diesel', 'Diesel'], ['petrol', 'Gasoline']] },
+    { id: 'weather', label: 'Weather', seg: [['calm', 'Calm'], ['sun', 'Hot sun'], ['rain', 'Cold rain']] },
+    { h: 'Breather valve' },
+    { id: 'vent', label: 'Vent type', seg: [['pvrv', 'Breather valve'], ['open', 'Open vent']] },
+    { id: 'size', label: 'Valve size', seg: [[100, 'DN100'], [150, 'DN150'], [200, 'DN200']] },
+    { id: 'setP', label: 'Pressure pallet set', min: 4, max: 18, step: 1, show: v => `+${v} mbar`, sub: (v, s) => `${fmt(palletMass(v, s.size), 1)} kg`, off: s => s.vent !== 'pvrv' },
+    { id: 'setV', label: 'Vacuum pallet set', min: 1.5, max: 8, step: .5, show: v => `−${fmt(v, 1)} mbar`, sub: (v, s) => `${fmt(palletMass(v, s.size), 1)} kg`, off: s => s.vent !== 'pvrv' },
+    { h: 'Other protection' },
+    { id: 'erv', label: 'Emergency vent', seg: [[true, 'Fitted'], [false, 'None']] },
+    { id: 'pad', label: 'Nitrogen pad', seg: [[false, 'Off'], [true, 'On']] },
+    { id: 'padSet', label: 'Pad set', min: 1, max: 14, step: 1, show: v => `+${v} mbar`, off: s => !s.pad },
+  ];
+  const pos = (c, v) => (v - c.min) / (c.max - c.min);
+  function renderControls() {
+    $('controls').innerHTML = '<h2>Controls</h2>' + CONTROLS.map(c => c.h ? `<h3>${c.h}</h3>` : c.seg
+      ? `<div class="c" id="row-${c.id}"><div><span class="lb" id="l-${c.id}">${c.label}</span></div><div class="seg" role="radiogroup" aria-labelledby="l-${c.id}">${c.seg.map(([v, t]) => `<button role="radio" data-set="${c.id}" data-v="${v}">${t}</button>`).join('')}</div></div>`
+      : `<div class="c" id="row-${c.id}"><div><label for="c-${c.id}">${c.label}</label><span><output id="o-${c.id}" for="c-${c.id}"></output>${c.sub ? `<em id="s-${c.id}"></em>` : ''}</span></div><div class="sl" style="--d:${pos(c, DEFAULTS[c.id])}"><input type="range" id="c-${c.id}" min="${c.min}" max="${c.max}" step="${c.step}"></div></div>`).join('')
+      + '<h3>Things that go wrong</h3><button class="trip" id="row-block"></button><button class="trip" id="row-fire"></button><button class="go fix" id="repair" hidden>Repair tank</button>';
+    syncControls();
+  }
+  function syncControls() {
+    const s = m.set;
+    for (const c of CONTROLS) {
+      if (c.h) continue;
+      if (c.seg) { for (const b of document.querySelectorAll(`[data-set="${c.id}"]`)) { b.setAttribute('aria-checked', b.dataset.v === String(s[c.id])); b.disabled = c.id === 'size' && false; } continue; }
+      const v = s[c.id], el = $('c-' + c.id), txt = c.show(v);
+      el.disabled = !!c.off?.(s); if (+el.value !== v) el.value = v; el.style.setProperty('--v', pos(c, v)); el.setAttribute('aria-valuetext', txt);
+      const o = $('o-' + c.id); if (o.textContent !== txt) o.textContent = txt; if (c.sub) $('s-' + c.id).textContent = c.sub(v, s);
+    }
+    const set = (id, on, a, b) => { const el = $(id); el.textContent = on ? b : a; el.classList.toggle('on', on); el.setAttribute('aria-pressed', on); };
+    set('row-block', s.blocked, 'Wrap the vent in plastic', 'Unwrap the vent'); set('row-fire', s.fire, 'Start a fire', 'Put the fire out');
+    $('repair').hidden = !m.failed;
+    const e = EX(), use = app.said[e.id] ? [] : e.use;
+    for (const r of document.querySelectorAll('[id^="row-"]')) r.classList.toggle('use', use.includes(r.id.slice(4)));
+    for (const b of document.querySelectorAll('[data-time]')) b.setAttribute('aria-checked', +b.dataset.time === app.time);
+  }
+  function put(id, v) {
+    if (id === 'time') { app.time = v; syncControls(); return; }
+    if (id === 'wait') return;
+    m.set[id] = v; if (id === 'vent' || id === 'erv' || id === 'pad') setTimeout(placeTags, 0);
+  }
+
+  /* ------------------------------ readouts -------------------------------- */
+  const KPI = [
+    ['Tank pressure', () => [`${m.p > .05 ? '+' : ''}${fmt(m.p, 1)}`, 'mbar', m.p >= 0 ? m.p / TANK.pDes : -m.p / TANK.vDes, m.p > TANK.pDes || m.p < -TANK.vDes]],
+    ['Through the vent', () => { const q = m.out + m.erOut, i = m.inn; return [fmt(Math.max(q, i)), 'm³/h', undefined, false, q > 1 ? 'Breathing out' : i > 1 ? 'Breathing in' : 'Nothing flowing']; }],
+    ['Must get through', () => { const n = m.need; return [fmt(Math.abs(n)), 'm³/h', undefined, false, n > 1 ? 'Has to get out' : n < -1 ? 'Has to get in' : 'Tank not changing']; }],
+    ['Liquid level', () => [fmt(m.level / TANK.H * 100), '%', m.level / TANK.H]],
+    ['Vapour lost', () => [fmt(m.lost, m.lost < 10 ? 1 : 0), 'kg']],
+    ['Oxygen in tank', () => [fmt(m.y.air * 20.9, 1), '%', m.y.air]],
+  ];
+  function renderKpi() { $('kpi').innerHTML = KPI.map(([l, f]) => `<div class="k"><b></b><small></small><u class="${f()[2] !== undefined ? '' : 'no'}"><i></i></u><span>${l}</span></div>`).join(''); }
+  function updateKpi() {
+    KPI.forEach(([, f], i) => { const [v, u, bar, bad, name] = f(), el = $('kpi').children[i]; el.children[0].textContent = v; el.children[1].textContent = u; if (bar !== undefined) el.querySelector('i').style.width = clamp(bar, 0, 1) * 100 + '%'; if (name) el.children[3].textContent = name; el.classList.toggle('bad', !!bad); });
+  }
+  function condition() {
+    const s = m.set;
+    if (m.failed === 'collapse') return [2, 'The tank has buckled inwards. Press Repair tank'];
+    if (m.failed === 'burst') return [2, 'The roof seam has torn. Press Repair tank'];
+    if (m.p > TANK.pDes) return [2, 'Above the tank design pressure'];
+    if (m.p < -TANK.vDes) return [2, 'Vacuum is past the tank design'];
+    if (s.fire) return [2, m.ev.lam > 0 ? 'Fire. The emergency vent is lifting' : 'Fire. Pressure is climbing'];
+    if (s.blocked) return [2, 'Vent wrapped. The tank can’t breathe'];
+    if (m.ev.lam > 0) return [2, 'Emergency vent is lifting'];
+    if ((s.pump > 0 && m.level >= TANK.Lmax) || (s.pump < 0 && m.level <= TANK.Lmin)) return [1, 'Pump stopped on tank level'];
+    if (s.vent === 'open') return [0, 'Open vent. The tank breathes freely'];
+    if (m.qPad > 60 && m.out > 60) return [1, 'Nitrogen in one side and out the other'];
+    if (m.pv.lam > 0) return [1, 'Pressure pallet lifted. Breathing out'];
+    if (m.vv.lam > 0) return [1, 'Vacuum pallet lifted. Air coming in'];
+    if (m.qPad > 2) return [0, 'Nitrogen pad is topping up'];
+    return [0, 'Valve shut. The tank is holding'];
+  }
+
+  /* ----------------------------- experiments ------------------------------ */
+  const snap = () => ({ lost: m.lost, p: m.p });
+  function toDesign() {
+    m.set = { ...DEFAULTS }; m.reset(); chart.clear(); app.clock = 0; app.demo = null; app.held = 0; app.time = 10; app.base = snap(); scene.flow = []; if (scene.L) scene.settle(m); syncControls(); placeTags(); if (app.paused) paint();
+  }
+  function openExperiment(i) { app.exp = i; delete app.said[EX().id]; toDesign(); renderGuide(); syncControls(); }
+  function finish() { const e = EX(); app.said[e.id] = e.why(m, app.base); app.done[e.id] = 1; app.demo = null; remember(); renderGuide(); syncControls(); }
+  function watch(dt) {
+    const e = EX(); if (app.said[e.id]) return;
+    if (!e.done(m, app.base)) { app.held = 0; return; }
+    if ((app.held += dt) > (e.hold ?? .6)) finish();
+  }
+  function renderGuide() {
+    const i = app.exp, e = EX(), g = app.guess[e.id], why = app.said[e.id], more = i < EXPERIMENTS.length - 1;
+    $('guide').innerHTML = `<div class="gh"><h2>Experiment ${i + 1}. ${e.title}</h2><div class="dots" role="group" aria-label="Choose an experiment">${EXPERIMENTS.map((q, j) => { const ok = app.done[q.id]; return `<button data-exp="${j}" class="${ok ? 'ok' : ''}" aria-current="${j === i}" aria-label="Experiment ${j + 1}, ${q.title}${ok ? ', done' : ''}" title="${q.title}">${j + 1}</button>`; }).join('')}</div></div>
+      <div class="gb${why ? ' done' : ''}"><div><h3>Predict first</h3><p class="ask">${e.ask}</p><div class="opts">${e.opts.map((o, j) => `<button data-opt="${j}" ${why ? 'disabled' : `aria-pressed="${g === j}"`} class="${why ? (j === e.right ? 'hit' : j === g ? 'miss' : '') : ''}">${o}</button>`).join('')}</div></div>
+      <div role="status">${why ? `<h3>${g === undefined ? 'What happened' : g === e.right ? 'You called it' : 'Not what you predicted'}</h3><p>${why}</p><p class="job"><b>On the job.</b> ${e.job}</p><div class="act">${more ? `<button class="go" data-exp="${i + 1}">Next: ${EXPERIMENTS[i + 1].title}</button>` : '<button class="go" data-exp="0">Back to the first</button>'}<button data-exp="${i}">Run it again</button></div>`
+      : `<h3>Then try it</h3><p>${e.task}</p><div class="act"><button data-auto>Do it for me</button></div>`}</div></div>`;
+  }
+  /* plays the moves for people who want to watch, at a pace the eye can follow */
+  function startDemo() { if (app.paused) setPaused(false); toDesign(); app.demo = { q: EX().auto.map(a => [...a]), wait: .5 }; }
+  function runDemo(dt) {
+    const d = app.demo; if (!d) return; if ((d.wait -= dt) > 0) return; const step = d.q[0]; if (!step) { app.demo = null; return; }
+    const [id, v] = step, c = CONTROLS.find(c => c.id === id);
+    if (id === 'wait') { d.q.shift(); d.wait = v; return; }
+    if (c && !c.seg) {
+      const s = m.set, rate = (c.max - c.min) / 3.2 * dt; d.at ??= s[id]; d.at = Math.abs(v - d.at) <= rate ? v : d.at + Math.sign(v - d.at) * rate;
+      s[id] = Math.round(d.at / c.step) * c.step; if (d.at === v) { s[id] = v; d.at = undefined; d.q.shift(); d.wait = .6; }
+    } else { put(id, v); d.q.shift(); d.wait = .9; }
+    syncControls();
+  }
+
+  /* paused, or motion switched off: jump to where the tank would settle */
+  let jump; function settleSoon() { if (app.paused) { clearTimeout(jump); jump = setTimeout(settleNow, 160); } }
+  function settleNow() {
+    if (!app.paused) return;
+    for (let i = 0; i < 300; i++) { m.run(app.time / 10); app.clock += .1; chart.push(app.clock, m.p); watch(.1); }      // 30 screen seconds
+    scene.flow = []; scene.settle(m); syncControls(); paint(); refresh();
+  }
+
+  /* ----------------------------- part labels ------------------------------ */
+  let tags = [];
+  function placeTags() {
+    if (!scene.L) return; const box = $('tags'), W = scene.L.W, H = scene.L.h, keep = document.activeElement?.dataset?.part; box.innerHTML = '';
+    tags = scene.tags(m).map(t => {
+      const b = document.createElement('button'); b.className = 'tag' + (t.wrap ? ' wrap' : ''); b.dataset.part = t.id; b.setAttribute('aria-expanded', app.part === t.id); if (t.wrap) b.style.maxWidth = t.wrap + 'px';
+      b.textContent = t.text ?? t.live(m); if (t.live) b.setAttribute('aria-label', PARTS[t.id][0]); box.append(b);
+      const w = b.offsetWidth, h = b.offsetHeight, X = clamp(t.x - (t.ax ?? 0) * w, 2, W - w - 2), Y = clamp(t.y - (t.ay ?? 0) * h, 1, H - h - 1); b.style.transform = `translate(${Math.round(X)}px,${Math.round(Y)}px)`;
+      return { ...t, b, X, Y, w, h };
+    });
+    if (keep) box.querySelector(`[data-part="${keep}"]`)?.focus({ preventScroll: true });
+  }
+  function showPart(id) {
+    const p = $('pop'); app.part = id; for (const t of tags) t.b.setAttribute('aria-expanded', t.id === id); p.hidden = !id; if (!id) return;
+    const [name, text] = PARTS[id], t = tags.find(t => t.id === id); p.setAttribute('aria-label', name);
+    p.innerHTML = `<h3>${name}</h3><button aria-label="Close" data-close>×</button><p>${text}</p><dl></dl>`; fillPart();
+    const W = scene.L.W, H = $('stage').clientHeight, w = p.offsetWidth, h = p.offsetHeight;
+    const x = t && t.X + t.w / 2 > W / 2 ? 8 : Math.max(8, W - w - 8), y = t && t.Y > H / 2 ? 6 : Math.max(6, H - h - 6);
+    p.style.left = x + 'px'; p.style.top = y + 'px'; p.querySelector('button').focus({ preventScroll: true });
+  }
+  function fillPart() { const dl = $('pop').querySelector('dl'); if (app.part && dl) dl.innerHTML = PARTS[app.part][2](m).map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join(''); }
+
+  /* -------------------------------- chart --------------------------------- */
+  const CAPTION = { time: () => 'Dashed lines are the set points. The shaded bands are beyond what the tank is built for.', curve: () => 'The blue curve is what the breather valve can pass at each pressure. The tank settles where it meets the red dashed line.' };
+  let capLast = '';
+  function caption() { const h = chart.hover, p = h && chart.probe(h[0], h[1], m), s = p ? `<b>${p[0]}</b><br>${p[1]}` : phone.matches ? '' : CAPTION[chart.mode]() + (chart.mode === 'curve' ? hovers ? ' Point to read any pressure.' : ' Touch to read any pressure.' : ''); if (s !== capLast) { $('tip').innerHTML = capLast = s; $('tip').classList.toggle('on', !!p); } }
+  { const c = $('chart'); let t; const at = e => { clearTimeout(t); const r = c.getBoundingClientRect(); chart.hover = [e.clientX - r.left, e.clientY - r.top]; caption(); }, out = () => { chart.hover = null; caption(); };
+    c.addEventListener('pointerdown', at); c.addEventListener('pointermove', at); c.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') out(); else t = setTimeout(out, 2600); }); }
+
+  function renderMaths() { $('eq').innerHTML = `<div class="hd"><span></span><span class="f">Formula</span><span class="n">With the numbers in</span><span class="r">Result</span></div>` + MATHS.map(([n, f]) => `<div><span>${n}</span><span class="f">${f}</span><span class="n"></span><span class="r"></span></div>`).join(''); }
+  function updateMaths() { MATHS.forEach(([, , n, r], i) => { const c = $('eq').children[i + 1].children; const a = n(m), b = r(m); if (c[2].innerHTML !== a) c[2].innerHTML = a; if (c[3].textContent !== b) c[3].textContent = b; }); }
+  $('vs').innerHTML = [
+    ['Breather valve (PVRV)', 'Lets gas out and air in, and stays shut in between', 'At its two set pressures, many times a day', 'Cope with a fire. Work when blocked or undersized'],
+    ['Open vent', 'A permanent hole', 'Always', 'Hold in vapour or keep air out'],
+    ['Emergency vent', 'A very large one-way cover', 'Fire or another rare, big overpressure', 'Let air in. Handle everyday breathing (it should stay shut)'],
+    ['Nitrogen pad', 'Feeds inert gas instead of air', 'Before the vacuum set is reached', 'Protect the tank alone. Its supply can fail'],
+  ].map(([a, b, c, d]) => `<tr><th scope="row">${a}</th><td data-l="Does">${b}</td><td data-l="Acts">${c}</td><td data-l="Can’t">${d}</td></tr>`).join('');
+
+  /* ----------------------------- switches --------------------------------- */
+  function setPaused(v) { app.paused = v; $('play').querySelector('span').textContent = v ? 'Play' : 'Pause'; $('playi').setAttribute('d', v ? 'M4 1.500 16 9 4 16.500z' : 'M4 2h3.600v14H4zM10.400 2H14v14h-3.600z'); $('play').setAttribute('aria-pressed', v); }
+  function changed() { syncControls(); settleSoon(); if (app.paused) { paint(); refresh(); } }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) { if (!e.target.closest('.pop')) showPart(null); return; } const d = b.dataset;
+    if (b.id === 'play') setPaused(!app.paused); else if (b.id === 'reset') { toDesign(); refresh(); }
+    else if (b.id === 'row-block') { app.demo = null; m.set.blocked = !m.set.blocked; changed(); }
+    else if (b.id === 'row-fire') { app.demo = null; m.set.fire = !m.set.fire; changed(); }
+    else if (b.id === 'repair') { m.repair(); chart.clear(); changed(); placeTags(); refresh(); }
+    else if (d.time) { app.demo = null; put('time', +d.time); }
+    else if (d.set) { app.demo = null; put(d.set, d.v === 'true' ? true : d.v === 'false' ? false : d.set === 'size' ? +d.v : d.v); changed(); }
+    else if (d.opt) { app.guess[EX().id] = +d.opt; renderGuide(); $('guide').querySelector(`[data-opt="${d.opt}"]`)?.focus({ preventScroll: true }); }
+    else if (d.exp) { openExperiment(+d.exp); refresh(); $('guide').querySelector(`.dots [data-exp="${d.exp}"]`)?.focus({ preventScroll: true }); }
+    else if (d.auto !== undefined) startDemo(); else if (d.mode) { chart.mode = d.mode; for (const q of document.querySelectorAll('[data-mode]')) q.setAttribute('aria-checked', q === b); capLast = ''; caption(); paint(); }
+    else if (d.view) { document.querySelector('.view').dataset.v = d.view; for (const q of document.querySelectorAll('[data-view]')) q.setAttribute('aria-checked', q === b); showPart(null); fit(true); }
+    else if (d.part) showPart(app.part === d.part ? null : d.part); else if (d.close !== undefined) { const id = app.part; showPart(null); tags.find(t => t.id === id)?.b.focus({ preventScroll: true }); }
+  });
+  $('controls').addEventListener('input', e => { if (e.target.type !== 'range') return; app.demo = null; m.set[e.target.id.slice(2)] = +e.target.value; changed(); });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && app.part) showPart(null); const t = e.target, step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (step && t.matches?.('[role=radio]')) { const all = [...t.parentElement.children], n = all[(all.indexOf(t) + step + all.length) % all.length]; e.preventDefault(); n.click(); n.focus(); }
+  });
+
+  /* ------------------------------ painting -------------------------------- */
+  let theme = {};
+  function readTheme() { const s = getComputedStyle(root), v = n => s.getPropertyValue('--' + n).trim(); theme = { paper: v('paper'), ink: v('ink'), ink2: v('ink2'), muted: v('muted'), grid: v('grid'), axis: v('axis'), faint: v('faint'), sys: v('sys'), surge: v('surge'), surgeWash: v('surgewash') }; }
+  function fit(force) {
+    const d = Math.min(window.devicePixelRatio || 1, 2.5), st = $('stage'), pl = $('plot'), w = st.clientWidth, h = st.clientHeight;
+    if (w && h && (force || !scene.L || scene.L.w !== w || scene.L.h !== h)) { const c = $('rigc'); c.width = w * d; c.height = h * d; scene.resize(w, h, d); scene.settle(m); placeTags(); if (app.part) showPart(null); }
+    if (pl.clientWidth && pl.clientHeight) chart.resize(pl.clientWidth, pl.clientHeight, d); paint();
+  }
+  function paint() { if (scene.L && $('stage').clientWidth) scene.draw($('rigc').getContext('2d'), m, app.paused); if (chart.w && $('plot').clientWidth) chart.draw(m, theme, app.time); }
+  let lastShape = '';
+  function refresh() {
+    const [l, t] = condition(), st = $('state'); if (st.textContent !== t) st.textContent = t; st.dataset.l = l;
+    updateKpi(); caption(); updateMaths(); fillPart(); for (const g of tags) if (g.live) { const s = g.live(m); if (g.b.textContent !== s) g.b.textContent = s; }
+    const shape = `${m.failed}`; if (shape !== lastShape) { lastShape = shape; syncControls(); placeTags(); }
+  }
+  let last = 0, slowTick = 0;
+  function frame(now) {
+    requestAnimationFrame(frame); const real = Math.min(.05, (now - last) / 1000 || 0); last = now; if (app.paused) return;
+    runDemo(real); m.run(real * app.time, Math.min(.02, real * app.time / Math.max(1, Math.round(real * app.time / .02)) || .02)); app.clock += real; chart.push(app.clock, m.p); scene.advance(real, m);
+    watch(real); paint(); if ((slowTick += real) > .14) { slowTick = 0; refresh(); }
+  }
+
+  /* ------------------------------ start up -------------------------------- */
+  const home = () => { if (phone.matches) $('hslot').append($('clock')); else $('state').after($('clock')); (phone.matches ? document.querySelector('.view') : $('rig')).append($('chartcard')); };
+  function start(saved) {
+    if (saved?.set) { Object.assign(app, { exp: saved.exp, guess: saved.guess, said: saved.said, time: saved.time }); m.set = { ...DEFAULTS, ...saved.set }; m.reset(saved.level); }
+    readTheme(); home(); renderControls(); renderKpi(); renderMaths(); renderGuide(); app.base = snap(); setPaused(calm); fit(true); refresh();
+    const sized = new ResizeObserver(() => fit()); sized.observe($('stage')); sized.observe($('plot'));
+    const retint = () => { readTheme(); paint(); }, themed = new MutationObserver(retint); themed.observe(root, { attributes: true, attributeFilter: ['data-theme', 'class', 'style'] }); night.addEventListener('change', retint);
+    phone.addEventListener('change', () => { home(); capLast = ''; fit(true); }); document.fonts?.ready.then(() => { placeTags(); paint(); }); requestAnimationFrame(frame);
+  }
+  window.claude?.hot?.snapshot?.(() => ({ exp: app.exp, guess: app.guess, said: app.said, time: app.time, set: m.set, level: m.level }));
+  if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data);
+}
+</script>
+</body>
+</html>
