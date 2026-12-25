@@ -6,7 +6,10 @@ if (PLANT.theme) document.documentElement.dataset.theme = PLANT.theme;
 // Stands in for the host that the simulators ask for a saved state: it hands them the plant's numbers instead
 window.plantHost = { hot: { data: null, snapshot(f) { this.now = f; }, now: null } };
 // While its screen is hidden the frame has no size, and a drawing with no size fails. So nothing is drawn or measured until it is back
-{ const raf = requestAnimationFrame.bind(window), seen = () => innerWidth > 0 && innerHeight > 0; window.requestAnimationFrame = f => raf(t => (seen() ? f(t) : window.requestAnimationFrame(f))); const RO = window.ResizeObserver; window.ResizeObserver = class extends RO { constructor(f) { super((...a) => { if (seen()) f(...a); }); } }; }
+{ const raf = requestAnimationFrame.bind(window), seen = () => innerWidth > 0 && innerHeight > 0; let steady = 0; const count = () => { steady = seen() ? steady + 1 : 0; raf(count); }; raf(count);
+  // the first frame after a size appears only lets the simulator measure itself; drawing starts with the next one
+  window.requestAnimationFrame = f => raf(t => (steady > 1 ? f(t) : window.requestAnimationFrame(f)));
+  const RO = window.ResizeObserver; window.ResizeObserver = class extends RO { constructor(f) { super((...a) => { if (seen()) f(...a); }); } }; }
 const Bridge = {
   live: LIVE, rows: () => [], size: () => SIZE, note: () => '',
   tell() { let size, rows = [], note = ''; try { size = this.size(); rows = this.rows(this.live).map(([name, unit, digits, plant, sim]) => ({ name, unit, digits, plant, sim })); note = this.note(this.live); } catch { return; } parent.postMessage({ from: 'machine', tag: PLANT.tag, size, rows, note }, '*'); },

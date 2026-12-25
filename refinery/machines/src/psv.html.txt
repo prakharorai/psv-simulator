@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PSV sizing simulator</title>
+<meta name="claude:search" content="Interactive pressure safety valve (PSV) sizing calculator with a live animation for twelve overpressure cases: external fire, blocked outlet, control valve failure, gas blowby, tube rupture, thermal expansion, cooling failure, abnormal heat, check valve failure and runaway reaction. Change inputs, valve type, pipe sizes or the orifice letter D to T and watch the valve pop, hold, chatter or fall behind. Shows API 520 and 521 working, inlet and outlet pipe checks, a relief load summary and published check examples. Teal plant illustration.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#071c21);--ink:light-dark(#0a2328,#e6f1f0);--mute:light-dark(#4b6266,#9db7b9);--zone:light-dark(#e8f1ef,#0e2b32);--rule:light-dark(#c3d3d1,#24474e);--teal:#0b5563;--link:light-dark(#0b5563,#7fd0d6);--red:light-dark(#cf3510,#ff7a55);--field:light-dark(#fff,#0a2329);--on:light-dark(#0b5563,#7fd0d6);--onink:light-dark(#fff,#06232a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,"Segoe UI",Roboto,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+h1,h2,h3{font-family:"Barlow Condensed","Arial Narrow",sans-serif;line-height:1.08;margin:0;font-weight:600}
+h2{font-size:28px}h3{font-size:21px}p{margin:0}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #ffb52e;outline-offset:2px}
+.wrap{max-width:1240px;margin:auto;padding-inline:max(3vw,16px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--teal);color:#fff}
+.top .wrap{padding-block:18px 14px}
+.top h1{font-size:clamp(32px,5vw,44px)}
+.top p{color:#cfe6e6;max-width:60ch}
+.cases{background:#083f4a}
+.cases .wrap{display:flex;gap:4px;overflow-x:auto;padding-block:8px;scrollbar-width:thin;scrollbar-color:#4b8b95 transparent}
+.cases button{flex:none;min-height:52px;padding:6px 12px;border:0;border-radius:4px;background:transparent;color:#d6eaea;text-align:left;line-height:1.2;font-weight:500;font-size:15px}
+.cases button small{display:block;font-size:13px;color:#93bfc3;font-weight:400}
+.cases button small em{font-style:normal;color:#ffc83a}
+.cases button:hover{background:#0f5563}
+.cases button[aria-pressed=true]{background:#fff;color:#082c34}
+.cases button[aria-pressed=true] small{color:#4b6266}
+.cases button[aria-pressed=true] small em{color:#b32b08;font-weight:600}
+@media(min-width:1000px){.cases .wrap{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}}
+</style>
+<header class="top"><div class="wrap">
+  <h1>PSV sizing simulator</h1><p>Pick an overpressure case, size the valve and its pipes, and watch it hold the vessel or fail to.</p>
+</div></header>
+<nav class="cases" aria-label="Overpressure cases"><div class="wrap" id="cases"></div></nav>
+
+<style>
+.work{padding-block:0 28px}
+.left{display:contents}
+.stick{position:sticky;top:0;z-index:5;margin-inline:calc(-1*max(3vw,16px));background:#083f4a}
+.stick.free{position:relative}
+.cvw{position:relative}
+.stick canvas{display:block;width:100%;aspect-ratio:600/470;touch-action:pan-y}
+#st2{position:absolute;inset:auto 0 0;display:flex;align-items:center;padding:4px 16px;background:#06323c;color:#fff;font-size:clamp(14px,1.9vw,17px);line-height:1.2;font-weight:500}
+.stick:fullscreen{display:flex;flex-direction:column;width:100%;height:100%;margin:0;border-radius:0}
+.stick:fullscreen .cvw{flex:1;min-height:0}.stick:fullscreen canvas{position:absolute;inset:0;height:100%;aspect-ratio:auto}
+.stick:fullscreen #st2{font-size:clamp(16px,2.2vw,30px)}
+.stat{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:4px 16px;color:#fff}
+.stat b{flex:none;font:600 20px/1 "Barlow Condensed","Arial Narrow",sans-serif;padding:8px 11px;border-radius:4px;background:#0f6b78}
+.stat[data-s=hold] b{background:#ffc83a;color:#2a1c00}
+.stat[data-s=over] b,.stat[data-s=burst] b{background:#ff4d22;color:#2b0800}
+.stat[data-s=chat] b{background:#fff;color:#8f2407}
+.step{display:flex;align-items:center;gap:4px}
+.step button{width:44px;height:44px;border:1px solid #4b8b95;border-radius:4px;background:#0b5563;color:#fff;font:600 26px/1 "Barlow Condensed",sans-serif}
+.step button:disabled{opacity:.4;cursor:default}
+.step span{min-width:92px;text-align:center;font-size:14px;line-height:1.1;color:#cfe6e6}
+.step strong{display:block;font:600 24px/1 "Barlow Condensed","Arial Narrow",sans-serif;color:#fff}
+.ctl{padding-top:16px;display:grid;gap:20px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btn{min-height:44px;padding:0 16px;border-radius:4px;border:1px solid var(--on);background:transparent;color:var(--on);font-weight:600}
+.btn.main{background:var(--on);color:var(--onink)}
+.btn[aria-pressed=true]{background:var(--zone)}
+.btn:disabled{opacity:.5;cursor:default}
+@media(max-width:480px){#bUp,#bRe,#bPa,#bSl,#bFu{padding:0 6px;flex:auto;font-size:15px}}
+.verdict{display:grid;gap:10px}
+.big{display:grid;gap:14px 20px;grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(min-width:560px){.big{grid-template-columns:repeat(4,minmax(0,auto));justify-content:space-between}}
+.big div{display:grid;align-content:start}
+.big span{font-size:14px;color:var(--mute)}
+.big strong{font:600 32px/1 "Barlow Condensed","Arial Narrow",sans-serif;white-space:nowrap}
+.big small{font-size:17px;font-weight:500}
+.meter{height:22px;background:var(--zone);position:relative;border-radius:3px;overflow:hidden}
+.meter i{position:absolute;inset:0 auto 0 0;background:var(--on);transition:width .25s}
+.meter.bad i{background:var(--red)}
+.meter::after{content:"";position:absolute;left:66.67%;top:0;bottom:0;width:3px;background:var(--ink)}
+.mk{position:relative;height:20px;font-size:13px;color:var(--mute)}
+.mk span{position:absolute;left:66.67%;transform:translateX(-50%);white-space:nowrap}
+.orf{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+@media(min-width:560px){.orf{grid-template-columns:repeat(14,minmax(0,1fr))}}
+.orf button{min-height:48px;padding:2px 0;border:1px solid var(--rule);border-radius:4px;background:var(--field);line-height:1.05;font:600 21px/1 "Barlow Condensed","Arial Narrow",sans-serif}
+.orf button small{display:block;font:400 13px/1.2 Barlow,sans-serif;color:var(--mute)}
+.orf button.sm{background:transparent;color:var(--red);border-style:dashed}
+.orf button.na{background:var(--zone);color:var(--mute);text-decoration:line-through}
+.orf button.best{border:2px solid var(--on)}
+.orf button[aria-pressed=true]{background:var(--on);color:var(--onink);border-color:var(--on);border-style:solid}
+.orf button[aria-pressed=true] small{color:inherit}
+.orf button.sm[aria-pressed=true]{background:var(--red);border-color:var(--red)}
+.row{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+.trend{display:block;width:100%;height:160px}
+.inp{padding-top:26px;display:grid;gap:34px;align-content:start}
+.why{color:var(--mute);margin-top:6px;max-width:64ch}
+.fs{display:grid;gap:14px 20px;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));margin-top:14px}
+.fs.pr{grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:12px;background:var(--zone);padding:14px;border-radius:4px}
+.un{display:flex;align-items:center;gap:8px;font-size:15px}.un select{height:44px;font-size:16px;border:1px solid var(--rule);border-radius:4px;background:var(--field);padding:0 8px}
+.f{display:grid;gap:4px;align-content:start}
+.f label{font-size:15px;font-weight:500;line-height:1.25}
+.n{display:flex;align-items:center;gap:8px}
+.n input,.f select{height:44px;font-size:16px;border:1px solid var(--rule);border-radius:4px;background:var(--field);padding:0 10px;width:100%}
+.n input{width:112px;flex:0 1 112px}
+.pr .n input{width:100%;flex:1 1 70px;padding:0 8px}
+.n span{color:var(--mute);font-size:14px;white-space:nowrap}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:32px;margin:0;background:transparent;touch-action:pan-y}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--rule)}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--rule)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-10px;border-radius:50%;background:var(--on);border:3px solid var(--bg);box-shadow:0 0 0 1px var(--on)}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--on);border:3px solid var(--bg)}
+.swp svg{display:block;width:100%;height:240px;touch-action:pan-y;cursor:ew-resize;margin-top:8px;overflow:visible}
+.swp text{font:500 13px Barlow,"Segoe UI",sans-serif;fill:var(--mute)}
+.swp .un{flex:1 1 220px}.swp .un select{flex:1;width:100%}
+.res{list-style:none;margin:16px 0 0;padding:0}
+.res li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 14px;border-top:1px solid var(--rule);padding:10px 0;align-items:baseline}
+.res b{font-weight:500}.res strong{font:600 23px/1.1 "Barlow Condensed","Arial Narrow",sans-serif}
+.res span{grid-column:1/-1;color:var(--mute);font-size:15px;line-height:1.35}
+.res .bad strong,.res .bad span{color:var(--red)}
+.res .btn{justify-self:start;grid-column:1/-1;margin-top:8px}
+@media(min-width:960px){
+ .work{display:grid;grid-template-columns:minmax(0,1.18fr) minmax(0,1fr);gap:0 36px}
+ .left{display:block}.stick{margin-inline:0;margin-top:20px;border-radius:0 0 6px 6px;overflow:hidden}
+ .stick,.stick.free{position:relative}
+ .left>.pin{position:sticky;top:0}
+}
+@media(max-width:959px){.pin{display:contents}}
+</style>
+<main class="wrap work" id="work">
+  <div class="left"><div class="pin">
+    <div class="stick" id="stick">
+      <div class="cvw"><canvas id="cv" role="img" aria-label="Animated plant scene with a cutaway PSV"></canvas><p id="st2" aria-live="polite">PSV closed.</p></div>
+      <div class="stat" id="stat" data-s="norm"><b id="st1">Normal</b>
+        <div class="step" role="group" aria-label="Change the orifice"><button id="oM" aria-label="Smaller orifice">−</button><span id="oN"></span><button id="oP" aria-label="Larger orifice">+</button></div></div>
+    </div>
+    <section class="ctl">
+      <div class="btns">
+        <button class="btn main" id="bUp">Clear upset</button>
+        <button class="btn" id="bRe">Replay</button>
+        <button class="btn" id="bPa" aria-pressed="false">Pause</button>
+        <button class="btn" id="bSl" aria-pressed="false">Slow</button>
+        <button class="btn" id="bFu" hidden>Full screen</button>
+      </div>
+      <div>
+        <div class="row"><h3 id="orfT">Orifice, API 526</h3><button class="btn" id="bAu">Auto size</button></div>
+        <div class="orf" id="orf" style="margin-top:10px" role="group" aria-labelledby="orfT"></div>
+      </div>
+      <div class="verdict">
+        <div class="big" id="big"></div>
+        <div><div class="meter" id="meter"><i></i></div><div class="mk"><span>Installed area, 100 %</span></div></div>
+        <p id="verd"></p>
+      </div>
+      <div><h3>Pressure over the last 30 seconds</h3><canvas class="trend" id="tr" role="img" aria-label="Pressure trend with set, reseat, maximum allowable and hydrotest lines"></canvas></div>
+    </section>
+  </div></div>
+  <section class="inp">
+    <div><div class="row"><h2 id="cT"></h2><button class="btn" id="bRs">Reset case</button></div><p class="why" id="cW"></p><div class="fs" id="fC"></div>
+      <div id="prop" style="margin-top:18px"><div class="fs pr" id="fP"></div></div></div>
+    <div class="swp"><h2>What drives the size</h2><p class="why" id="swT"></p>
+      <label class="un" for="swV" style="margin-top:12px">Change <select id="swV"></select></label>
+      <svg id="sw" role="img" aria-label="Required area against the chosen input"></svg><p class="why">Drag along the line to change the input. Each level is one orifice letter.</p></div>
+    <div><div class="row"><h2>Valve basis</h2><label class="un" for="unit">Pressure in <select id="unit"><option value="barg">barg</option><option value="kg">kg/cm²g</option><option value="psig">psig</option></select></label></div><p class="why">Shared by every case.</p><div class="fs" id="fB"></div></div>
+    <div><h2>Inlet and outlet pipes</h2><p class="why">A right-sized valve still fails on the wrong pipe. Pick a smaller inlet pipe and watch it chatter.</p><div class="fs" id="fL"></div><ul class="res" id="res"></ul></div>
+  </section>
+</main>
+
+<style>
+.calc{background:var(--zone);padding-block:32px}
+.calc ol{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:0 36px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
+.calc ol li{border-top:1px solid var(--rule);padding:12px 0;display:grid;gap:3px;align-content:start}
+.calc ol li b{font-weight:600}
+.calc ol li span{color:var(--mute);overflow-wrap:anywhere}
+.calc ol li em{font-style:normal;font:600 22px/1.15 "Barlow Condensed","Arial Narrow",sans-serif}
+.notes{margin:18px 0 0;padding:0;list-style:none;display:grid;gap:8px}
+.notes li{padding-left:30px;position:relative;max-width:92ch}
+.notes li::before{content:"i";position:absolute;left:0;top:2px;width:20px;height:20px;border-radius:50%;border:1.5px solid var(--on);color:var(--on);font-weight:700;font-size:13px;line-height:17px;text-align:center}
+.notes li.w{font-weight:500}
+.notes li.w::before{content:"!";background:var(--red);border-color:var(--red);color:var(--bg)}
+.sum{padding-block:36px}
+.sum .lead{font-size:18px;margin-top:8px;max-width:70ch}
+.rows{margin-top:18px}
+.r{display:grid;grid-template-columns:44px minmax(150px,1.2fr) 120px minmax(120px,2fr) 88px;gap:4px 14px;align-items:center;border-top:1px solid var(--rule);padding:4px 0}
+.r.h{font-size:14px;color:var(--mute);border:0}
+.r input{width:22px;height:22px;accent-color:var(--teal);margin:11px}
+.r button{border:0;background:none;text-align:left;padding:10px 0;font-weight:500;color:var(--link);min-height:44px;text-decoration:underline;text-decoration-color:var(--rule);text-underline-offset:4px}
+.r .b{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:10px;align-items:center}
+.r .b i{display:block;height:16px;background:var(--on);border-radius:2px;min-width:2px}
+.r.gov .b i{background:var(--red)}.r.gov{font-weight:600}
+.r.off{opacity:.5}
+.r .o{font:600 21px/1 "Barlow Condensed","Arial Narrow",sans-serif}
+@media(max-width:640px){.r{grid-template-columns:44px minmax(0,1fr) auto}.r.h{display:none}.r .b{grid-column:2/-1;grid-row:2}.r .o{grid-column:3;grid-row:1;text-align:right}.r .l{grid-column:2/-1;grid-row:3;font-size:14px;color:var(--mute);padding-bottom:8px;font-weight:400}}
+.chk{border-top:1px solid var(--rule);padding-block:36px}
+.chk table{width:100%;border-collapse:collapse;margin-top:16px}
+.chk th{font-size:14px;font-weight:500;color:var(--mute);text-align:right;padding:6px 0 6px 12px;vertical-align:bottom}
+.chk td{border-top:1px solid var(--rule);padding:9px 0 9px 12px;text-align:right;vertical-align:top;white-space:nowrap}
+.chk th:first-child,.chk td:first-child{text-align:left;padding-left:0;white-space:normal}
+.chk td small{display:block;color:var(--mute);font-size:14px}
+.chk td:last-child{font-weight:600}
+@media(max-width:600px){.chk table{font-size:14px}.chk td small,.chk th{font-size:13px}.chk th,.chk td{padding-left:8px}}
+.foot{background:var(--teal);color:#e3f1f1;padding-block:32px 44px}
+.foot .wrap{display:grid;gap:20px 40px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.foot h2{color:#fff;margin-bottom:8px}.foot p{max-width:62ch}
+</style>
+<section class="calc"><div class="wrap">
+  <div class="row"><h2 id="wkT">Working</h2><button class="btn" id="bCp">Copy working</button></div>
+  <ul class="notes" id="notes"></ul><ol id="steps"></ol>
+</div></section>
+<section class="sum"><div class="wrap">
+  <h2>Relief load summary</h2><p class="lead" id="gov"></p>
+  <div class="btns" style="margin-top:14px"><button class="btn main" id="bGv">Install governing valve in every case</button><button class="btn" id="bAa">Auto size each case</button><button class="btn" id="bCt">Copy table</button><button class="btn" id="bRa">Reset everything</button></div>
+  <div class="rows" id="rows"></div>
+</div></section>
+<section class="chk"><div class="wrap">
+  <h2>Checked against published examples</h2><p class="why" id="exT"></p>
+  <table><thead><tr><th scope="col">Example and source</th><th scope="col">Published</th><th scope="col">This page</th><th scope="col">Off by</th></tr></thead><tbody id="ex"></tbody></table>
+</div></section>
+<footer class="foot"><div class="wrap">
+  <div><h2>What it calculates</h2><p>Relief loads follow the usual API 521 methods. Areas use the API 520 Part I equations with effective K<sub>d</sub> of 0.975 for vapour and 0.65 for liquid, Napier for steam, and API 526 effective areas. When Z drops below 0.8 for a built-in fluid, the area comes from real-gas nozzle flow instead. Runaway reaction uses Leung's two-phase method with a 0.85 discharge coefficient.</p></div>
+  <div><h2>What it leaves out</h2><p>Flashing liquid, two-phase pipe loss, liquid slugs, dynamic credit, noise and flare system hydraulics. Pipe checks use rough-pipe friction and treat the outlet as isothermal. Valve body limits are for carbon steel at up to 38 °C, so check the rating at your temperature. Bellows and superheat factors are read from the API 520 curves and tables.</p></div>
+  <div><h2>Before you use a number</h2><p>All starting inputs are sample values. The animation compresses time, and it bursts the vessel at 2 × MAWP to make the point. Sound vessels usually hold longer. Use this for learning and first-pass checks, then confirm against the current API editions, your simulator and the vendor's certified area and coefficient. Never mix those with the API effective values.</p></div>
+</div></footer>
+
+<script id="engine">
+"use strict";
+/* ---------- calculation engine. Units inside: barg, kg/h, m3/h, mm2, deg C ---------- */
+const ATM=1.01325,RG=8.314462,PSI=14.503774;
+/* API 526 letter, effective area mm2, then [body, inlet class, highest set in psig, carbon steel at 38 C] */
+const ORF=[
+['D',71,[['1D2',150,285],['1D2',300,740],['1D2',600,1480],['1½D2',900,2220],['1½D2',1500,3705],['1½D3',2500,6000]]],
+['E',126,[['1E2',150,285],['1E2',300,740],['1E2',600,1480],['1½E2',900,2220],['1½E2',1500,3705],['1½E3',2500,6000]]],
+['F',198,[['1½F2',150,285],['1½F2',300,740],['1½F2',600,1480],['1½F3',900,2220],['1½F3',1500,3705],['1½F3',2500,5000]]],
+['G',325,[['1½G3',150,285],['1½G3',300,740],['1½G3',600,1480],['1½G3',900,2220],['2G3',1500,3705]]],
+['H',506,[['1½H3',150,285],['2H3',300,740],['2H3',600,1480],['2H3',900,2220],['2H3',1500,2750]]],
+['J',830,[['2J3',150,285],['3J4',300,740],['3J4',600,1480],['3J4',900,2220],['3J4',1500,2700]]],
+['K',1186,[['3K4',150,285],['3K4',300,740],['3K4',600,1480],['3K6',900,2220]]],
+['L',1841,[['3L4',150,285],['4L6',300,740],['4L6',600,1000],['4L6',900,1500]]],
+['M',2323,[['4M6',150,285],['4M6',300,740],['4M6',600,1100]]],
+['N',2800,[['4N6',150,285],['4N6',300,740],['4N6',600,1000]]],
+['P',4116,[['4P6',150,285],['4P6',300,525],['4P6',600,1000]]],
+['Q',7129,[['6Q8',150,165],['6Q8',300,300],['6Q8',600,600]]],
+['R',10323,[['6R8',150,100],['6R10',300,230],['6R10',600,300]]],
+['T',16774,[['8T10',150,65],['8T10',300,300]]]];
+/* spring valves stop at the listed set pressure; pilot valves go higher, so they are not limited here */
+const bodyOf=(o,b)=>o[2].find(x=>x[2]>=b.set*PSI-.5)||(b.type==='pilot'?o[2][o[2].length-1]:null);
+/* pipe sizes: NPS, bore mm (Sch 40 to 12 in, STD above) */
+const NPS=[[1,26.6],[1.5,40.9],[2,52.5],[3,77.9],[4,102.3],[6,154.1],[8,202.7],[10,254.5],[12,303.2],[14,336.6],[16,387.4],[18,438.2],[20,489],[24,590.6],[30,743]];
+/* saturated vapour by fluid: M, then rows of [bara, T, latent kJ/kg, Z, ideal-gas k, real nozzle flux kg/s m2]. From CoolProp. */
+const SAT={
+"Propane":[44.1,[[1.2,-38.2,421.4,.9579,1.156,368],[1.6,-31.2,413.8,.9484,1.152,485],[2.1,-24.2,405.7,.9376,1.149,631],[2.8,-16.2,396.1,.9237,1.145,831],[3.7,-7.9,385.6,.9074,1.142,1087],[5,1.7,372.4,.8859,1.137,1454],[6.5,10.7,359.1,.8632,1.134,1874],[8.5,20.6,343.3,.835,1.13,2432],[11,30.8,325.2,.8023,1.126,3129],[14,41,305.1,.7652,1.122,3970],[17.5,51,282.5,.7236,1.119,4961],[21.5,60.8,257.1,.677,1.115,6116],[25.5,69.3,231.1,.6299,1.113,7306],[29.5,76.8,203.4,.5808,1.11,8549],[33.5,83.6,172.3,.5274,1.108,9876],[38,90.5,128.7,.4554,1.106,11558]]],
+"Propylene":[42.08,[[1.2,-43.8,434.6,.9594,1.181,365],[1.6,-37,426.8,.9502,1.178,482],[2.1,-30.2,418.6,.9398,1.174,626],[2.8,-22.5,408.9,.9265,1.17,825],[3.7,-14.4,398.3,.9109,1.166,1080],[5,-5.1,385.2,.8903,1.161,1445],[6.5,3.6,372,.8685,1.157,1863],[8.5,13.2,356.3,.8416,1.153,2418],[11,23.1,338.6,.8103,1.149,3113],[14,32.9,318.9,.775,1.145,3950],[17.5,42.7,297.1,.7358,1.141,4936],[21.5,52.2,272.8,.6922,1.138,6083],[25.5,60.4,248.3,.6488,1.135,7261],[29.5,67.8,222.9,.6044,1.132,8483],[33.5,74.4,195.3,.5576,1.13,9768],[38,81.1,159.5,.4986,1.128,11337]]],
+"i-Butane":[58.12,[[1.2,-7.3,361.1,.9533,1.104,393],[1.6,.5,353.8,.9428,1.102,518],[2.1,8.5,346.1,.9308,1.099,673],[2.8,17.5,337,.9153,1.096,886],[3.7,26.9,326.9,.8972,1.094,1158],[5,37.7,314.3,.8732,1.091,1547],[6.5,47.9,301.5,.8477,1.088,1993],[8.5,59,286.3,.8162,1.085,2585],[11,70.5,268.8,.7792,1.082,3325],[14,82,248.9,.7368,1.08,4217],[17.5,93.3,226.4,.6888,1.078,5270],[21.5,104.3,200.2,.6338,1.076,6501],[25.5,113.8,172.4,.5766,1.074,7780],[29.5,122.3,140.6,.5135,1.072,9156]]],
+"n-Butane":[58.12,[[1.2,4,381.6,.9536,1.098,384],[1.6,12.2,374.1,.9433,1.096,506],[2.1,20.3,366.2,.9315,1.093,657],[2.8,29.6,356.7,.9164,1.091,866],[3.7,39.2,346.3,.8987,1.089,1132],[5,50.3,333.4,.8754,1.086,1513],[6.5,60.7,320.3,.8506,1.084,1949],[8.5,72.2,304.6,.82,1.081,2528],[11,83.9,286.7,.7842,1.079,3252],[14,95.6,266.5,.7432,1.077,4123],[17.5,107.2,243.7,.6968,1.075,5150],[21.5,118.4,217.6,.6438,1.073,6347],[25.5,128.1,190.1,.5891,1.071,7584],[29.5,136.7,159.6,.53,1.07,8894],[33.5,144.4,121.8,.4603,1.069,10366]]],
+"n-Pentane":[72.15,[[1.2,41.1,353.6,.9504,1.071,398],[1.6,50.1,346,.9392,1.069,525],[2.1,59.2,338,.9264,1.068,682],[2.8,69.5,328.5,.91,1.066,899],[3.7,80.2,318,.8907,1.064,1175],[5,92.6,304.9,.8653,1.062,1572],[6.5,104.1,291.6,.8382,1.061,2026],[8.5,116.8,275.7,.8046,1.059,2629],[11,129.8,257.4,.7651,1.057,3383],[14,142.8,236.6,.7198,1.056,4291],[17.5,155.5,212.8,.6679,1.054,5363],[21.5,167.8,184.8,.6075,1.053,6613],[25.5,178.5,153.8,.5423,1.052,7913],[29.5,187.9,115.3,.4642,1.051,9316]]],
+"n-Hexane":[86.18,[[1.2,74.2,330.9,.9451,1.054,412],[1.6,84,323.2,.9329,1.053,543],[2.1,93.9,315,.9191,1.051,705],[2.8,105.1,305.4,.9014,1.05,931],[3.7,116.6,294.7,.8806,1.049,1218],[5,130.1,281.5,.8532,1.047,1629],[6.5,142.6,268.1,.8239,1.046,2100],[8.5,156.3,251.9,.7875,1.045,2727],[11,170.3,233.2,.7443,1.044,3511],[14,184.3,211.7,.6942,1.042,4457],[17.5,198,186.6,.636,1.041,5574],[21.5,211.3,156,.5665,1.041,6881],[25.5,222.7,119.9,.487,1.04,8252]]],
+"n-Heptane":[100.2,[[1.2,104.2,312.6,.9403,1.043,425],[1.6,114.7,304.7,.9272,1.042,560],[2.1,125.3,296.3,.9121,1.041,728],[2.8,137.2,286.4,.8928,1.04,961],[3.7,149.6,275.5,.87,1.039,1258],[5,163.9,261.8,.8397,1.038,1684],[6.5,177.2,247.7,.807,1.037,2174],[8.5,191.8,230.7,.7659,1.036,2825],[11,206.8,210.7,.7164,1.035,3641],[14,221.6,187.3,.6577,1.034,4628],[17.5,236.1,159,.5874,1.034,5800],[21.5,250,122.2,.4999,1.033,7191]]],
+"Benzene":[78.11,[[1.2,85.7,389.5,.9616,1.09,390],[1.6,95.7,381.8,.9529,1.087,513],[2.1,105.8,374,.943,1.084,666],[2.8,117.1,364.8,.9302,1.081,877],[3.7,129,355,.9153,1.079,1146],[5,142.7,343,.8957,1.076,1530],[6.5,155.5,331.2,.8749,1.074,1969],[8.5,169.5,317.4,.8494,1.071,2551],[11,183.9,302.1,.8197,1.069,3274],[14,198.3,285.3,.7863,1.067,4140],[17.5,212.5,267,.7491,1.065,5151],[21.5,226.4,246.9,.7077,1.063,6315],[25.5,238.4,226.9,.6665,1.062,7492],[29.5,249.1,206.3,.6246,1.061,8689],[33.5,258.7,184.6,.5808,1.06,9918],[38,268.5,157.4,.5272,1.059,11361],[43,278.3,120.4,.4573,1.058,13136]]],
+"Toluene":[92.14,[[1.2,116.7,356.7,.9544,1.065,403],[1.6,127.5,349.3,.9442,1.063,531],[2.1,138.4,341.6,.9326,1.061,689],[2.8,150.7,332.5,.9177,1.06,909],[3.7,163.5,322.6,.9002,1.058,1188],[5,178.3,310.4,.877,1.056,1588],[6.5,192.1,298.2,.8523,1.055,2046],[8.5,207.2,283.7,.8216,1.053,2654],[11,222.6,267.3,.7857,1.052,3412],[14,238.1,249.1,.7448,1.05,4322],[17.5,253.2,228.7,.6988,1.049,5391],[21.5,267.9,205.8,.6469,1.048,6629],[25.5,280.5,182.2,.5945,1.047,7893],[29.5,291.8,157.1,.5402,1.046,9199],[33.5,301.8,128.7,.4814,1.046,10576]]],
+"o-Xylene":[106.16,[[1.2,150.9,338.6,.9466,1.048,413],[1.6,162.5,331.1,.9355,1.047,544],[2.1,174.2,323.3,.9228,1.046,707],[2.8,187.4,314.1,.9067,1.045,933],[3.7,201,304.1,.8879,1.044,1220],[5,216.8,291.7,.8632,1.042,1632],[6.5,231.6,279.4,.8369,1.041,2104],[8.5,247.7,264.7,.8043,1.04,2729],[11,264.2,248,.7658,1.039,3510],[14,280.6,229.2,.7216,1.039,4448],[17.5,296.6,207.9,.6708,1.038,5550],[21.5,312.1,183,.6121,1.037,6827],[25.5,325.5,156.1,.5506,1.036,8134],[29.5,337.3,125.2,.4837,1.036,9496],[33.5,347.8,86.7,.4078,1.036,10970]]],
+"Methanol":[32.04,[[1.2,68.8,1092.5,.9431,1.215,262],[1.6,76.6,1076.6,.9349,1.211,347],[2.1,84.2,1059.9,.9259,1.208,452],[2.8,92.7,1040.1,.9146,1.205,599],[3.7,101.4,1018.4,.9016,1.202,788],[5,111.4,991.5,.8847,1.198,1059],[6.5,120.5,964.6,.867,1.194,1371],[8.5,130.4,932.9,.8455,1.191,1789],[11,140.4,897.6,.8206,1.187,2313],[14,150.2,859.3,.793,1.184,2948],[17.5,159.8,818.8,.7634,1.181,3696],[21.5,169,776.7,.7329,1.178,4562],[25.5,177,738.5,.7061,1.176,5440],[29.5,184,703.9,.6828,1.174,6328],[33.5,190.4,672,.6622,1.172,7224],[38,196.9,638.1,.6404,1.17,8244],[43,203.5,600.5,.6151,1.168,9395],[49,210.7,551.4,.5783,1.166,10823],[56,218.1,485.9,.5263,1.164,12586],[65,226.6,394.1,.4599,1.162,15024]]],
+"Ethanol":[46.07,[[1.2,82.8,842.4,.9637,1.126,302],[1.6,90.5,828.9,.9561,1.124,400],[2.1,98.1,814.6,.9476,1.122,521],[2.8,106.6,797.6,.9368,1.119,690],[3.7,115.3,778.8,.9244,1.117,906],[5,125.3,755.5,.9084,1.114,1217],[6.5,134.4,732.3,.8917,1.112,1574],[8.5,144.4,705.1,.8715,1.11,2050],[11,154.5,675,.8486,1.108,2646],[14,164.5,642.9,.8233,1.106,3365],[17.5,174.3,609,.7958,1.104,4208],[21.5,183.9,573.5,.7661,1.102,5181],[25.5,192.1,540.2,.7375,1.101,6168],[29.5,199.5,508.1,.7092,1.099,7170],[33.5,206.1,476.6,.6808,1.098,8191],[38,212.9,440.9,.6479,1.097,9368],[43,219.7,399.3,.6091,1.096,10722],[49,227.2,343.3,.5561,1.095,12445],[56,235,254.1,.4727,1.094,14738]]],
+"Acetone":[58.08,[[1.2,61.1,495.8,.9424,1.115,354],[1.6,70.1,485.6,.9316,1.112,467],[2.1,79.1,474.9,.9194,1.11,608],[2.8,89.3,462.5,.9041,1.108,803],[3.7,99.8,449,.8864,1.105,1052],[5,111.9,432.6,.8634,1.102,1409],[6.5,123.2,416.3,.8393,1.1,1821],[8.5,135.5,397.2,.81,1.098,2368],[11,148.1,376,.7762,1.095,3054],[14,160.6,352.8,.7385,1.093,3884],[17.5,172.9,327.5,.6969,1.091,4865],[21.5,184.8,299.7,.6513,1.089,6012],[25.5,195.1,272.3,.6066,1.087,7195],[29.5,204.3,244.3,.5618,1.086,8427],[33.5,212.4,214.9,.5158,1.085,9727],[38,220.7,178.3,.4603,1.084,11311]]],
+"Ammonia":[17.03,[[1.2,-29.9,1359.4,.9692,1.321,225],[1.6,-23.8,1340.8,.9631,1.319,298],[2.1,-17.7,1321.5,.9562,1.318,388],[2.8,-10.9,1299.3,.9475,1.316,513],[3.7,-3.9,1275.5,.9375,1.314,672],[5,4.1,1246.9,.9245,1.312,901],[6.5,11.6,1219.1,.911,1.309,1163],[8.5,19.7,1187.3,.8946,1.307,1512],[11,28,1153,.876,1.304,1947],[14,36.3,1116.8,.8556,1.302,2469],[17.5,44.3,1079.1,.8336,1.299,3079],[21.5,52.2,1039.8,.8102,1.297,3780],[25.5,59,1003.5,.7882,1.295,4485],[29.5,65,969.1,.7672,1.293,5197],[33.5,70.5,936.3,.747,1.291,5915],[38,76.1,900.6,.725,1.289,6732],[43,81.7,862.1,.7012,1.288,7652],[49,87.9,816.8,.6734,1.286,8777],[56,94.4,764.6,.6415,1.284,10121],[65,102,697.2,.6008,1.281,11909],[76,110.2,611.7,.5502,1.279,14215],[90,119.3,490.6,.481,1.276,17436]]],
+"Water":[18.02,[[1.2,104.8,2243.7,.9827,1.323,184],[1.6,113.3,2220.7,.9791,1.322,243],[2.1,121.8,2197.2,.9749,1.321,317],[2.8,131.2,2170.3,.9697,1.32,419],[3.7,140.8,2141.8,.9635,1.319,549],[5,151.8,2108,.9555,1.318,736],[6.5,162,2075.5,.947,1.317,949],[8.5,172.9,2038.8,.9368,1.315,1232],[11,184.1,1999.6,.925,1.314,1585],[14,195,1958.9,.9121,1.313,2006],[17.5,205.7,1917,.8982,1.311,2496],[21.5,216.1,1874.3,.8834,1.31,3056],[25.5,225,1835.3,.8695,1.309,3616],[29.5,232.9,1799.2,.8563,1.308,4177],[33.5,240.1,1765.1,.8437,1.307,4739],[38,247.3,1728.9,.83,1.306,5373],[43,254.7,1690.6,.8154,1.306,6081],[49,262.7,1646.7,.7984,1.305,6936],[56,271.1,1597.8,.7794,1.304,7940],[65,280.9,1537.5,.7557,1.302,9245],[76,291.4,1466.6,.7277,1.301,10864],[90,303.3,1379.1,.6931,1.3,12969],[105,314.6,1286.7,.6567,1.298,15290],[125,327.8,1162.7,.6082,1.297,18514],[145,339.4,1034,.5588,1.295,21931],[165,349.9,894.9,.5067,1.294,25621],[185,359.3,734.7,.4491,1.293,29739]]]};
+/* gases: M, Tc K, Pc bar, omega, ideal-gas k at KT */
+const KT=[-50,0,50,100,150,200,300,400,500,600];
+const GAS={
+"Natural gas":[18.5,203,46.3,.02,[1.314,1.297,1.276,1.252,1.231,1.212,1.182,1.161,1.145,1.133]],
+"Methane":[16.04,190.6,46,.011,[1.327,1.313,1.293,1.27,1.247,1.227,1.195,1.172,1.155,1.141]],
+"Ethane":[30.07,305.3,48.7,.0995,[1.231,1.202,1.176,1.155,1.138,1.125,1.107,1.094,1.085,1.079]],
+"Ethylene":[28.05,282.3,50.4,.087,[1.293,1.258,1.225,1.198,1.177,1.161,1.138,1.123,1.113,1.105]],
+"Propane vapour":[44.1,369.8,42.5,.152,[1.162,1.138,1.119,1.104,1.093,1.084,1.072,1.064,1.058,1.054]],
+"Hydrogen":[2.016,33.2,13,-.22,[1.426,1.41,1.402,1.399,1.398,1.397,1.396,1.394,1.391,1.386]],
+"Nitrogen":[28.01,126.2,34,.038,[1.4,1.4,1.399,1.398,1.396,1.393,1.384,1.374,1.362,1.352]],
+"Air":[28.96,132.5,37.7,.035,[1.401,1.401,1.399,1.397,1.394,1.389,1.379,1.368,1.357,1.347]],
+"Carbon dioxide":[44.01,304.2,73.8,.224,[1.33,1.301,1.278,1.26,1.246,1.234,1.217,1.204,1.195,1.188]],
+"Hydrogen sulphide":[34.08,373.1,90,.1,[1.33,1.326,1.319,1.31,1.301,1.292,1.275,1.26,1.246,1.234]],
+"Steam":[18.02,647.1,220.6,.344,[1.33,1.33,1.327,1.323,1.318,1.312,1.3,1.288,1.276,1.265]]};
+/* liquids: expansion 1/C (API 521), cp kJ/kgK, density */
+const LIQ={"Crude or gas oil, 35 to 51 °API":[.0009,2.1,820],"Naphtha, 64 to 79 °API":[.00126,2.2,710],"LPG, 94 to 100 °API":[.00162,2.6,520],"Heavy oil, 3 to 35 °API":[.00072,1.9,930],"Water":[.00018,4.19,995]};
+const cl=(x,a,b)=>Math.min(b,Math.max(a,x));
+const lerpT=(t,x)=>{if(x<=t[0][0])return t[0][1];for(let i=1;i<t.length;i++)if(x<=t[i][0]){const a=t[i-1],b=t[i];return a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0])}return t[t.length-1][1]};
+const nf=(x,d)=>{if(!isFinite(x))return'–';if(d===undefined){const a=Math.abs(x);d=a>=100?0:a>=10?1:a>=1?2:3}const s=Math.abs(x).toFixed(d),i=s.indexOf('.'),w=i<0?s:s.slice(0,i);return(x<0&&+s?'−':'')+(w.length>3?w.replace(/\B(?=(\d{3})+$)/g,','):w)+(i<0?'':s.slice(i))};
+
+/* ---------- properties ---------- */
+function satAt(n,p){const [M,r]=SAT[n],L=Math.log,mx=r[r.length-1][0],q=cl(p,r[0][0],mx);let i=1;while(i<r.length-1&&r[i][0]<q)i++;const a=r[i-1],b=r[i],f=(L(q)-L(a[0]))/(L(b[0])-L(a[0])),g=j=>a[j]+(b[j]-a[j])*f;return{M,T:g(1),lam:g(2),Z:g(3),k:g(4),G:Math.exp(L(a[5])+(L(b[5])-L(a[5]))*f),off:p>mx*1.02||p<r[0][0]*.98}}
+/* compressibility from a cubic equation of state: SRK for light gases, Peng-Robinson for the rest */
+function zGas(g,TK,p){const [,Tc,Pc,w]=g,Tr=TK/Tc,Pr=p/Pc,pr=Tc>250;let A,B,a2,a1,a0;
+  if(pr){const m=.37464+1.54226*w-.26992*w*w,al=(1+m*(1-Math.sqrt(Tr)))**2;A=.45724*al*Pr/Tr**2;B=.0778*Pr/Tr;a2=B-1;a1=A-3*B*B-2*B;a0=-(A*B-B*B-B**3)}
+  else{const m=.48+1.574*w-.176*w*w,al=(1+m*(1-Math.sqrt(Tr)))**2;A=.42748*al*Pr/Tr**2;B=.08664*Pr/Tr;a2=-1;a1=A-B-B*B;a0=-A*B}
+  const q=(3*a1-a2*a2)/9,r=(9*a2*a1-27*a0-2*a2**3)/54,d=q**3+r*r;
+  if(d>=0){const s=Math.sqrt(d);return Math.cbrt(r+s)+Math.cbrt(r-s)-a2/3}
+  return 2*Math.sqrt(-q)*Math.cos(Math.acos(cl(r/Math.sqrt(-(q**3)),-1,1))/3)-a2/3}
+const kAt=(g,T)=>lerpT(KT.map((t,i)=>[t,g[4][i]]),T);
+/* vapour pressure, Lee and Kesler, bara */
+const pSat=(g,TK)=>{const t=TK/g[1],l=Math.log(t);return g[2]*Math.exp(5.92714-6.09648/t-1.28862*l+.169347*t**6+g[3]*(15.2518-15.6875/t-13.4721*l+.43577*t**6))};
+const phase=(g,TK,p)=>TK<g[1]?(p>pSat(g,TK)*1.03?'liquid':''):TK<1.15*g[1]&&p>g[2]?'dense phase':'';
+const KSH_T=[205,250,300,350,400,450,500,550,600,625],KSH=[[5,.991,.942,.896,.857,.823,.792,.765,.74,.717,.706],[10,.985,.95,.902,.861,.825,.794,.766,.741,.718,.707],[15,1,.957,.907,.865,.828,.796,.768,.742,.718,.708],[20,1,.96,.913,.868,.831,.798,.769,.744,.72,.708],[30,1,1,.925,.876,.837,.802,.772,.746,.722,.71],[40,1,1,.94,.885,.842,.807,.776,.748,.723,.712],[60,1,1,.957,.904,.855,.816,.783,.753,.727,.716],[80,1,1,1,.928,.869,.825,.789,.758,.732,.719],[100,1,1,1,.957,.885,.836,.797,.764,.735,.722],[120,1,1,1,.966,.894,.839,.797,.762,.733,.719],[145,1,1,1,1,.898,.833,.787,.751,.72,.706],[175,1,1,1,1,.9,.82,.769,.73,.698,.684],[205,1,1,1,1,.899,.795,.738,.697,.665,.651]];
+function kshAt(p,T){const Ts=satAt('Water',p).T;if(T<=Ts+1)return 1;let i=1;while(i<KSH.length-1&&KSH[i][0]<p)i++;const at=r=>lerpT([[Ts,1]].concat(KSH_T.map((t,j)=>[t,r[j+1]]).filter(q=>q[0]>Ts+8)),T);const a=KSH[i-1],b=KSH[i];return at(a)+(at(b)-at(a))*cl((p-a[0])/(b[0]-a[0]),0,1)}
+/* bellows factors read from the API 520 curves */
+const KB10=[[30,1],[33,.972],[36,.931],[39,.885],[42,.835],[45,.781],[50,.69]],KB16=[[38,1],[41,.9735],[44,.951],[47,.928],[50,.906]],KWB=[[15,1],[17.5,.9917],[20,.9725],[25,.919],[30,.868],[35,.818],[40,.768],[45,.718],[50,.666]];
+
+/* ---------- API 520 areas ---------- */
+function relief(b,fire,n){const ac=fire?.21:n>1?.16:.1,over=fire?ac*b.mawp:Math.max(ac*b.mawp,(n>1?4:3)/PSI),pg=b.mawp+over;return{ac,over,pg,P1:(pg+ATM)*100,P2:(b.bp+ATM)*100,Kc:+b.rd?.9:1}}
+const cOf=k=>.03948*Math.sqrt(k*Math.pow(2/(k+1),(k+1)/(k-1)));
+function vapArea(W,T,Z,M,k,B,b,o={}){k=Math.max(1.001,k);const Kd=.975,TK=T+273.15,C=cOf(k),rc=Math.pow(2/(k+1),k/(k-1)),r=B.P2/B.P1,crit=r<=rc,bal=b.type==='bal';let Kb=1,F2=0,A,kind='ideal',KN=1,KSHf=1,Ar=0;
+  if(bal)Kb=B.ac>.2?1:lerpT(B.ac>.15?KB16:KB10,b.bp/b.set*100);
+  if(r>=.999)return{A:Infinity,C,rc,r,crit:false,Kb,F2,Kd,kind,KN,KSHf,Ar};
+  if(crit||bal){A=W/(C*Kd*B.P1*Kb*B.Kc)*Math.sqrt(TK*Z/M);
+    if(o.steam&&crit&&B.P1<=22057){KN=B.P1<=10339?1:(.02764*B.P1-1000)/(.03324*B.P1-1061);KSHf=kshAt(B.P1/100,T);A=190.5*W/(B.P1*Kd*Kb*B.Kc*KN*KSHf);kind='steam'}
+    else if(o.G&&crit){Ar=W/(3.6*o.G*Kd*Kb*B.Kc)*1000;if(Z<.8){kind='real';[A,Ar]=[Ar,A]}}}
+  else{F2=Math.sqrt(k/(k-1)*Math.pow(r,2/k)*(1-Math.pow(r,(k-1)/k))/(1-r));A=17.9*W/(F2*Kd*B.Kc)*Math.sqrt(TK*Z/(M*B.P1*(B.P1-B.P2)))}
+  return{A,C,rc,r,crit,Kb,F2,Kd,kind,KN,KSHf,Ar}}
+/* viscosity factor from the 10th edition: only from 100 cP up */
+const kvAt=Re=>1/Math.sqrt(1+170/Re);
+function liqArea(Q,rho,mu,B,b,n=1){const Kd=.65,G=rho/999,q=Q*1000/60,dp=(B.pg-b.bp)*100,Kw=b.type==='bal'?lerpT(KWB,b.bp/b.set*100):1;
+  if(dp<=0)return{A:Infinity,Kd,G,q,dp,Kw,Kv:1,Re:0};
+  const A0=11.78*q/(Kd*Kw*B.Kc)*Math.sqrt(G/dp);let Kv=1,Re=0,A=A0,i=Math.max(0,ORF.findIndex(o=>o[1]*n>=A0));
+  if(mu>=100&&q>0)for(;i<ORF.length;i++){Re=18800*(q/n)*G/(mu*Math.sqrt(ORF[i][1]));Kv=kvAt(Re);A=A0/Kv;if(A<=ORF[i][1]*n)break}
+  return{A,A0,Kd,G,q,dp,Kw,Kv,Re}}
+
+/* ---------- flows into the system ---------- */
+function cvGas(Cv,p1g,p2g,T,Z,M,k,xT){const p1=p1g+ATM,p2=p2g+ATM;if(p2>=p1)return{W:0,x:0,xl:k/1.4*xT,Y:1,ch:false};const xl=k/1.4*xT,x0=(p1-p2)/p1,ch=x0>=xl,x=Math.min(x0,xl),Y=1-x/(3*xl);return{W:94.8*Cv*p1*Y*Math.sqrt(x*M/((T+273.15)*Z)),x,xl,Y,ch}}
+function holeGas(area,Cd,p1g,p2g,T,Z,M,k){const p1=(p1g+ATM)*1e5,p2=(p2g+ATM)*1e5;if(p2>=p1)return{W:0,ch:false};const rc=Math.pow(2/(k+1),k/(k-1)),r=p2/p1,ch=r<=rc,rho=p1*M/(Z*RG*1000*(T+273.15));
+  const g=ch?Math.sqrt(k*p1*rho*Math.pow(2/(k+1),(k+1)/(k-1))):Math.sqrt(2*p1*rho*k/(k-1)*(Math.pow(r,2/k)-Math.pow(r,(k+1)/k)));return{W:Cd*area*g*3600,ch,g}}
+const holeLiq=(area,Cd,dp,rho)=>Cd*area*Math.sqrt(2*Math.max(0,dp)*1e5/rho)*3600;
+/* one 2:1 elliptical head wetted to height h, integrated over its surface */
+function headH(D,h){const R=D/2,z=h-R,n=90;if(h<=0)return 0;let A=0;for(let i=0;i<n;i++){const f=(i+.5)/n*Math.PI/2,s=Math.sin(f),q=R*s,w=q<=Math.abs(z)?(z>0?2*Math.PI:0):2*Math.PI-2*Math.acos(z/q);A+=Math.sqrt(1-.75*s*s)*s*w}return A*R*R*Math.PI/2/n}
+function headV(D,h){const R=D/2,t1=Math.acos(cl(1-2*h/R,0,1)),n=60;let A=0;for(let i=0;i<n;i++){const s=Math.sin((i+.5)/n*t1);A+=Math.sqrt(1-.75*s*s)*s}return h<=0?0:A*2*Math.PI*R*R*t1/n}
+/* shell and head area up to height h above the lowest point of the vessel */
+function vesselArea(or,D,L,h){if(h<=0)return{sh:0,hd:0,A:0,top:or==='v'?L+D/2:D};if(or==='v'){const q=D/4,full=headV(D,q),sh=Math.PI*D*cl(h-q,0,L),hd=headV(D,Math.min(h,q))+(h>q+L?full-headV(D,cl(2*q+L-h,0,q)):0);return{sh,hd,A:sh+hd,top:L+D/2}}
+  const x=Math.min(h,D),sh=D*Math.acos(cl(1-2*x/D,-1,1))*L,hd=2*headH(D,x);return{sh,hd,A:sh+hd,top:D}}
+const fireQ=(A,F,c)=>c*F*Math.pow(A,.82); /* W */
+const fireDry=(M,P1,A,Tw,T1)=>.2772*Math.sqrt(M*P1)*A*Math.pow(Tw-T1,1.25)/Math.pow(T1,1.1506);
+const thermQ=(al,q,rho,cp)=>al*q/(rho*cp*1000)*3600; /* m3/h */
+/* Leung two-phase method for tempered runaways */
+function leung(m,V,q,hv,cdT){const W=m*q/(Math.sqrt(V/m*hv)+Math.sqrt(cdT))**2;return W} /* kg/s; hv = latent / vfg */
+
+/* ---------- overpressure cases ---------- */
+const zUp=(v,p)=>GAS[v.fl]?zGas(GAS[v.fl],v.T+273.15,p+ATM):v.Z;
+const upNote=(v,p,N)=>{const g=GAS[v.fl];if(!g)return;const f=phase(g,v.T+273.15,p+ATM);if(f)N.push([1,`${v.fl} would be ${f} at ${nf(p+ATM,0)} bara and ${nf(v.T,0)} °C, so a gas equation does not fit. Enter a hotter temperature or use a two-phase method.`])};
+const CASES=[
+{id:'fireL',n:'Fire, liquid vessel',fire:1,up:'Pool fire under the vessel',why:'Fire boils the liquid. The PSV must pass every kilogram of vapour the heat makes, so the load is heat input divided by latent heat.',fl:'sat',
+ f:[['or','Vessel position',[['h','Horizontal'],['v','Vertical']],'h'],['D','Vessel diameter','m',.5,6,.1,2.4],['L','Length, tan to tan','m',1,25,.5,8],['lv','Liquid level','%',5,100,1,60],['el','Vessel bottom above grade','m',0,9,.1,1],['xp','Extra area for piping','%',0,30,1,10],['F','Insulation credit, F',[[1,'Bare vessel, 1.0'],[.3,'Fireproofed, 22.7 W/m²K, 0.30'],[.15,'Fireproofed, 11.4 W/m²K, 0.15'],[.075,'Fireproofed, 5.7 W/m²K, 0.075'],['calc','From thickness and conductivity']],1],['ki','Fireproofing conductivity','W/mK',.03,1.5,.01,.3],['ti','Fireproofing thickness','mm',10,150,1,50],['dr','Drainage and firefighting',[[43200,'Adequate, 43,200'],[70900,'Not adequate, 70,900']],43200]],p:{fl:'Propane'},
+ hide:v=>v.F==='calc'?[]:['ki','ti'],
+ calc(v,b,B,S,N){const hl=v.or==='v'?v.D/4+v.L*v.lv/100:v.D*v.lv/100,h=cl(hl,0,Math.max(0,7.6-v.el)),a=vesselArea(v.or,v.D,v.L,h),Aw=a.A*(1+v.xp/100);
+  S.push(['Wetted area','A<sub>ws</sub> = (shell + 2:1 heads) × piping allowance, up to 7.6 m above grade',`(${nf(a.sh,1)} + ${nf(a.hd,1)}) × ${nf(1+v.xp/100,2)}`,`${nf(Aw,1)} m²`]);if(h<hl-1e-6)N.push([0,'API 521 counts wetted wall only up to 7.6 m above grade, so the liquid above that is left out.']);
+  if(v.or==='v')N.push([0,'The bottom head is counted. Leave it out only if a closed skirt keeps the flames away.']);
+  if(Aw<=0)return{W:0,none:'The whole vessel sits above 7.6 m, so a pool fire is not counted for it.'};
+  let F=+v.F;if(v.F==='calc'){F=cl(v.ki*(904-v.T)/(66570*v.ti/1000),.01,1);S.push(['Insulation credit','F = k (904 − T) / (66,570 δ)',`${v.ki} × (904 − ${nf(v.T,0)}) / (66,570 × ${v.ti/1000})`,nf(F,3)])}
+  const Q=fireQ(Aw,F,+v.dr);S.push(['Heat absorbed',`Q = ${nf(+v.dr,0)} · F · A<sub>ws</sub><sup>0.82</sup>`,`${nf(+v.dr,0)} × ${nf(F,F<1?3:0)} × ${nf(Aw,1)}^0.82`,`${nf(Q/1000,0)} kW`]);
+  const W=3.6*Q/v.lam;S.push(['Relief load','W = 3.6 Q / λ',`3.6 × ${nf(Q,0)} / ${nf(v.lam,0)}`,`${nf(W,0)} kg/h`]);if(F<1)N.push([0,'Take insulation credit only if it survives two hours of fire and a hose stream.']);return{W}}},
+{id:'fireG',n:'Fire, gas vessel',fire:1,up:'Pool fire around a dry vessel',why:'No liquid to boil, so the gas expands and the bare wall heats fast. The wall can fail before the PSV helps.',fl:'gas',noT:1,
+ f:[['or','Vessel position',[['v','Vertical'],['h','Horizontal']],'v'],['D','Vessel diameter','m',.5,5,.1,2],['L','Length, tan to tan','m',1,20,.5,4.5],['el','Vessel bottom above grade','m',0,9,.1,1],['To','Operating temperature','°C',-20,250,1,40],['Tw','Wall temperature limit','°C',400,760,1,593]],p:{fl:'Natural gas'},
+ calc(v,b,B,S,N){const T1=(v.To+273.15)*(B.P1/100)/(b.op+ATM),Tw=v.Tw+273.15,top=v.or==='v'?v.L+v.D/2:v.D,h=cl(top,0,Math.max(0,7.6-v.el)),a=vesselArea(v.or,v.D,v.L,h),Ae=a.A;v.T=T1-273.15;if(GAS[v.fl])v.k=kAt(GAS[v.fl],v.T);
+  S.push(['Gas temperature at relief','T₁ = T<sub>n</sub> · P₁ / P<sub>n</sub>',`${nf(v.To+273.15,0)} K × ${nf(B.P1/100,2)} / ${nf(b.op+ATM,2)} bara`,`${nf(v.T,0)} °C`]);S.push(['Exposed area','A′ = shell + 2:1 heads, up to 7.6 m above grade',`${nf(a.sh,1)} + ${nf(a.hd,1)}`,`${nf(Ae,1)} m²`]);if(h<top-1e-6)N.push([0,'Wall more than 7.6 m above grade is left out, as API 521 allows.']);
+  if(Ae<=0)return{W:0,none:'The whole vessel sits above 7.6 m, so a pool fire is not counted for it.'};
+  if(T1>=Tw-5){N.push([1,'The gas would pass the wall limit before the PSV opens, so a PSV cannot protect this vessel in a fire. Look at depressuring, water spray or fireproofing.']);return{W:0,none:'The wall reaches its limit before set pressure. A PSV is not the answer here.'}}
+  let W=fireDry(v.M,B.P1,Ae,Tw,T1);const Fp=.2772/(cOf(v.k)*.975)*Math.pow(Tw-T1,1.25)/Math.pow(T1,.6506);S.push(['Relief load','W = 0.2772 √(M P₁) · A′ (T<sub>w</sub> − T₁)<sup>1.25</sup> / T₁<sup>1.1506</sup>',`0.2772 × √(${nf(v.M,1)} × ${nf(B.P1,0)}) × ${nf(Ae,1)} × ${nf(Tw-T1,0)}^1.25 / ${nf(T1,0)}^1.1506`,`${nf(W,0)} kg/h`]);
+  S.push(['API 521 factor F′','F′ = 0.2772 (T<sub>w</sub> − T₁)<sup>1.25</sup> / (C K<sub>d</sub> T₁<sup>0.6506</sup>), at least 182','A = F′ A′ / √P₁ gives the same area',nf(Fp,0)]);if(Fp<182){W*=182/Fp;N.push([0,'F′ came out below 182, so the load is raised to the API 521 minimum.'])}
+  N.push([1,'Bare steel can rupture from overheating below set pressure. Check depressuring as well as the PSV.']);return{W}}},
+{id:'blockG',n:'Blocked gas outlet',up:'Outlet valve closed, compressor still running',why:'The way out shuts while gas keeps arriving. The PSV must take the full inflow at relieving pressure.',fl:'gas',
+ f:[['Wc','Compressor flow at relief','kg/h',500,150000,100,14000],['cr','Flow still leaving','kg/h',0,60000,100,0]],p:{fl:'Natural gas',T:120},
+ calc(v,b,B,S,N){const W=Math.max(0,v.Wc-v.cr);S.push(['Relief load','W = inflow − guaranteed outflow',`${nf(v.Wc,0)} − ${nf(v.cr,0)}`,`${nf(W,0)} kg/h`]);N.push([0,'Read the flow from the compressor curve at relieving pressure, not at the normal point.']);return{W,none:'Everything can still leave, so there is nothing to relieve.'}}},
+{id:'blockL',n:'Blocked liquid outlet',up:'Outlet valve closed, pump still running',why:'The pump fills the vessel, then pushes it to the pump curve. If shutoff pressure is under MAWP, this case disappears.',liq:1,
+ f:[['Qr','Pump rated flow','m³/h',2,600,1,75],['pr','Rated discharge pressure','P',1,80,.1,8],['ps','Shutoff pressure','P',1,100,.1,15],['rho','Density','kg/m³',400,1300,5,750],['mu','Viscosity','cP',.1,1000,.1,.6]],p:{},
+ calc(v,b,B,S,N){const at=p=>v.ps<=p?0:Math.min(1.25,Math.sqrt((v.ps-p)/Math.max(.05,v.ps-v.pr)))*v.Qr,Q=at(B.pg);if(v.ps<=v.pr)N.push([1,'Shutoff pressure should be higher than the rated discharge pressure. Check the pump curve.']);S.push(['Pump flow at relief','Q = Q<sub>r</sub> √((P<sub>so</sub> − P₁) / (P<sub>so</sub> − P<sub>r</sub>)), at most 1.25 Q<sub>r</sub>',`${nf(v.Qr,0)} × √((${nf(v.ps,1)} − ${nf(B.pg,1)}) / (${nf(v.ps,1)} − ${nf(v.pr,1)}))`,`${nf(Q,1)} m³/h`]);
+  if(Q<=0){N.push([0,v.ps<=b.mawp?'Shutoff is at or below MAWP, so the pump cannot overpressure the vessel.':'Shutoff is under relieving pressure but above MAWP. Many companies still size for this, so check your design basis.']);return{Q:0,at,none:'The pump cannot reach relieving pressure, so this case needs no area.'}}
+  N.push([0,'The curve is a parabola through shutoff and rated flow. Use the vendor curve for the final number.']);return{Q,at}}},
+{id:'cvf',n:'Control valve fails open',up:'Instrument air lost, inlet valve wide open',why:'The inlet valve jumps to full Cv against the upstream header. Installed Cv matters, so a bigger trim means a bigger PSV.',fl:'gas',
+ f:[['pu','Upstream pressure','P',2,200,.5,40],['Cv','Valve Cv, wide open','',1,800,1,36],['by','Bypass open too, share of Cv','%',0,100,5,0],['xT','Pressure drop ratio, xT','',.2,.85,.01,.7],['cr','Flow still leaving','kg/h',0,60000,100,0]],p:{fl:'Natural gas',T:40},
+ calc(v,b,B,S,N){const Cv=v.Cv*(1+(v.by||0)/100),Zu=zUp(v,v.pu),q=cvGas(Cv,v.pu,B.pg,v.T,Zu,v.M,v.k,v.xT);upNote(v,v.pu,N);S.push(['Flow regime','x = ΔP / P<sub>up</sub>, limited to F<sub>k</sub> x<sub>T</sub>',`${nf(Math.max(0,v.pu-B.pg)/(v.pu+ATM),3)} against ${nf(q.xl,3)}`,q.ch?'Choked':'Not choked']);S.push(['Flow through failed valve','W = 94.8 C<sub>v</sub> P<sub>up</sub> Y √(x M / T Z)',`94.8 × ${nf(Cv,Cv<100?1:0)} × ${nf(v.pu+ATM,1)} × ${nf(q.Y,3)} × √(${nf(q.x,3)} × ${nf(v.M,1)} / (${nf(v.T+273.15,0)} × ${nf(Zu,3)}))`,`${nf(q.W,0)} kg/h`]);const W=Math.max(0,q.W-v.cr);if(v.cr>0)S.push(['Relief load','W = valve flow − guaranteed outflow',`${nf(q.W,0)} − ${nf(v.cr,0)}`,`${nf(W,0)} kg/h`]);N.push([0,'Relief temperature is taken as the upstream temperature. Real gas cools as it expands, so this is slightly on the safe side.']);return{W,src:v.pu,none:q.W?'The outflow still open takes all of it, so there is nothing to relieve.':'Upstream pressure is below relieving pressure, so nothing flows in at relief.'}}},
+{id:'blow',n:'Gas blowby',up:'Level valve stuck open, separator loses its level',why:'Once the liquid seal is gone, high-pressure gas runs straight into the low-pressure vessel through the level valve.',fl:'gas',
+ f:[['pu','HP separator pressure','P',2,200,.5,60],['Cv','Level valve Cv, wide open','',1,400,1,20],['by','Bypass open too, share of Cv','%',0,100,5,0],['xT','Pressure drop ratio, xT','',.2,.85,.01,.7]],p:{fl:'Natural gas',T:45},
+ calc(v,b,B,S,N){const Cv=v.Cv*(1+(v.by||0)/100),Zu=zUp(v,v.pu),q=cvGas(Cv,v.pu,B.pg,v.T,Zu,v.M,v.k,v.xT);upNote(v,v.pu,N);S.push(['Flow regime','x = ΔP / P<sub>up</sub>, limited to F<sub>k</sub> x<sub>T</sub>',`${nf(Math.max(0,v.pu-B.pg)/(v.pu+ATM),3)} against ${nf(q.xl,3)}`,q.ch?'Choked':'Not choked']);S.push(['Gas blowby load','W = 94.8 C<sub>v</sub> P<sub>up</sub> Y √(x M / T Z)',`94.8 × ${nf(Cv,Cv<100?1:0)} × ${nf(v.pu+ATM,1)} × ${nf(q.Y,3)} × √(${nf(q.x,3)} × ${nf(v.M,1)} / (${nf(v.T+273.15,0)} × ${nf(Zu,3)}))`,`${nf(q.W,0)} kg/h`]);N.push([1,'Check the liquid slug too. If the LP vessel can fill before the gas arrives, the PSV sees liquid or two-phase flow and needs far more area.']);return{W:q.W,src:v.pu,none:'HP pressure is below relieving pressure, so nothing flows in at relief.'}}},
+{id:'tube',n:'Tube rupture',up:'One exchanger tube breaks cleanly',why:'A full-bore break feeds the low-pressure side from both ends of the tube.',fl:'gas',
+ f:[['pu','High-pressure side','P',5,300,1,90],['di','Tube inside diameter','mm',8,40,.1,14.8],['Cd','Discharge coefficient','',.5,1,.01,.7]],p:{fl:'Natural gas',T:60},
+ calc(v,b,B,S,N){const a=2*Math.PI/4*(v.di/1000)**2,Zu=zUp(v,v.pu),q=holeGas(a,v.Cd,v.pu,B.pg,v.T,Zu,v.M,v.k),ok=1.3*b.mawp>=v.pu;upNote(v,v.pu,N);S.push(['Is relief needed?','LP hydrotest, 1.3 × MAWP, against HP pressure',`${nf(1.3*b.mawp,1)} against ${nf(v.pu,1)} barg`,ok?'LP side can take it':'Yes, size for it']);S.push(['Open area','a = 2 × π d² / 4',`2 × π × ${v.di}² / 4`,`${nf(a*1e6,0)} mm²`]);S.push(['Flow from both ends',q.ch?'W = C<sub>d</sub> a √(k P ρ (2/(k+1))<sup>(k+1)/(k−1)</sup>)':'W = C<sub>d</sub> a × subcritical nozzle flux',q.ch?'Choked at the break':'Subcritical at the break',`${nf(q.W,0)} kg/h`]);
+  if(ok)N.push([0,'The LP hydrotest pressure covers the HP pressure, so API 521 generally needs no tube rupture relief. The area is shown for reference.']);if(v.pu-b.mawp>70)N.push([1,'The pressure difference is over about 70 bar. API 521 points to a dynamic study here, because a PSV may open too slowly. Rupture discs are often used.']);N.push([0,'If the LP side is full of liquid, the PSV first has to pass that liquid at the gas volume rate.']);return{W:q.W,src:v.pu,none:'The HP side is below relieving pressure, so nothing flows in at relief.'}}},
+{id:'therm',n:'Thermal expansion',up:'Line blocked in and heated',why:'Trapped liquid has nowhere to grow. The volume is tiny, but the pressure rise is steep.',liq:1,
+ f:[['src','Heat source',[['sun','Sun on a pipe'],['hx','Exchanger blocked in']],'sun'],['Lp','Exposed pipe length','m',5,3000,5,300],['Dp','Pipe outside diameter','mm',60,1220,1,273],['sf','Solar heat on the pipe','W/m²',200,1200,10,1000],['q','Exchanger duty','kW',10,20000,10,800],['lq','Liquid',Object.keys(LIQ).map(x=>[x,x]),Object.keys(LIQ)[0]]],p:{},
+ hide:v=>v.src==='sun'?['q']:['Lp','Dp','sf'],
+ calc(v,b,B,S,N){const [a,cp,rho]=LIQ[v.lq];v.rho=rho;v.mu=1;const q=v.src==='sun'?v.sf*v.Dp/1000*v.Lp:v.q*1000;S.push(['Heat input',v.src==='sun'?'φ = flux × projected area D·L':'φ = maximum exchanger duty',v.src==='sun'?`${v.sf} × ${nf(v.Dp/1000,3)} × ${v.Lp}`:'As entered',`${nf(q/1000,1)} kW`]);const Q=thermQ(a,q,rho,cp);S.push(['Expansion rate','q = α<sub>v</sub> φ / (ρ c<sub>p</sub>)',`${a} × ${nf(q,0)} / (${rho} × ${nf(cp*1000,0)})`,`${nf(Q,3)} m³/h`]);N.push([0,'A ¾ × 1 thermal relief valve is the usual choice when the area is far below D. It pops briefly and reseats, which is normal here.']);return{Q}}},
+{id:'cool',n:'Cooling or reflux failure',up:'Condensing stops, reboiler keeps boiling',why:'Vapour that used to condense has to leave somewhere. The load is the condensing duty lost divided by latent heat.',fl:'sat',
+ f:[['Qc','Normal condenser duty','kW',100,40000,50,3000],['ca','What failed',[['cw','Cooling water lost, 100 % of duty'],['fan','Air cooler fans lost, 75 % of duty'],['ref','Reflux pump lost, condenser floods, 100 %']],'cw']],p:{fl:'n-Butane'},
+ calc(v,b,B,S,N){const f=v.ca==='fan'?.75:1,W=3.6*v.Qc*1000*f/v.lam;S.push(['Duty lost','Q<sub>lost</sub> = Q<sub>c</sub> × fraction',`${nf(v.Qc,0)} × ${f}`,`${nf(v.Qc*f,0)} kW`]);S.push(['Relief load','W = 3.6 Q<sub>lost</sub> / λ',`3.6 × ${nf(v.Qc*f*1000,0)} / ${nf(v.lam,0)}`,`${nf(W,0)} kg/h`]);if(v.ca==='fan')N.push([0,'Still air usually keeps 20 to 30 % of an air cooler working. This uses 25 %.']);N.push([0,'A column balance at relieving pressure often gives a lower load than this simple method.']);return{W}}},
+{id:'heat',n:'Too much reboiler heat',up:'Reboiler steam valve stuck wide open',why:'The clean reboiler runs at full steam. Vapour beyond what the condenser can take goes to the PSV.',fl:'sat',
+ f:[['U','Clean U value','W/m²K',200,2500,10,900],['Ar','Reboiler area','m²',5,600,1,60],['Ts','Steam temperature','°C',110,260,1,180],['Qc','Condenser duty still working','kW',0,30000,50,3000]],p:{fl:'n-Butane'},
+ calc(v,b,B,S,N){const dT=v.Ts-v.T,Q=Math.max(0,v.U*v.Ar*dT/1000);S.push(['Reboiler duty at relief','Q = U A (T<sub>steam</sub> − T<sub>boil</sub>)',`${v.U} × ${v.Ar} × (${v.Ts} − ${nf(v.T,0)})`,`${nf(Q,0)} kW`]);const E=Math.max(0,Q-v.Qc),W=3.6*E*1000/v.lam;S.push(['Relief load','W = 3.6 (Q − Q<sub>cond</sub>) / λ',`3.6 × ${nf(E*1000,0)} / ${nf(v.lam,0)}`,`${nf(W,0)} kg/h`]);if(dT<=0)N.push([0,'At relieving pressure the liquid boils above the steam temperature, so the reboiler pinches out.']);N.push([0,'The boiling temperature is that of the pure fluid. Column bottoms usually boil hotter, which cuts the duty.']);return{W,none:'The condenser can still take all the vapour, so there is nothing to relieve.'}}},
+{id:'chk',n:'Check valve failure',up:'Pump trips and the check valve leaks back',why:'High-pressure liquid runs backwards into the low-pressure suction vessel.',liq:1,
+ f:[['pu','Discharge header pressure','P',5,300,1,70],['dn','Check valve size','mm',50,600,1,150],['rt','Leak opening, share of diameter','',.05,1,.01,.1],['rho','Density','kg/m³',400,1300,5,650],['mu','Viscosity','cP',.1,1000,.1,.4]],p:{},
+ calc(v,b,B,S,N){const d=v.dn/1000*v.rt,a=Math.PI/4*d*d,dp=Math.max(0,v.pu-B.pg);S.push(['Leak opening','d = share × check valve size',`${v.rt} × ${v.dn}`,`${nf(d*1000,1)} mm`]);const Q=holeLiq(a,.6,dp,v.rho);S.push(['Reverse flow','Q = 0.6 a √(2 ΔP / ρ)',`0.6 × ${nf(a*1e6,0)} mm² × √(2 × ${nf(dp,1)} bar / ${v.rho})`,`${nf(Q,1)} m³/h`]);N.push([0,'One tenth of the diameter is the API 521 allowance for check valves in series. Take a single check valve as stuck fully open, so raise the share to 1.']);N.push([0,'When the liquid runs out, gas may follow. Check that flow as well.']);return{Q,src:v.pu,none:'Header pressure is below relieving pressure, so nothing flows back.'}}},
+{id:'run',n:'Runaway reaction',two:1,up:'Cooling lost, reaction accelerates',why:'Heat rises faster than it can leave and the batch froths into the PSV. Two-phase flow needs several times the vapour-only area.',
+ f:[['m','Batch mass','kg',200,30000,50,2000],['V','Reactor volume','m³',.3,45,.1,3.2],['r1','Heat-up rate at set','°C/min',.5,60,.1,4],['r2','Heat-up rate at peak','°C/min',.5,90,.1,6],['T','Temperature at set','°C',40,320,1,200],['lam','Latent heat','kJ/kg',100,2300,5,310],['cp','Liquid heat capacity','kJ/kgK',1,4.5,.05,2.5],['rl','Liquid density','kg/m³',500,1300,5,740],['M','Vapour molecular weight','',18,200,1,104]],p:{},
+ calc(v,b,B,S,N){const ps=(b.set+ATM)*1e5,T=v.T+273.15,rg=ps*v.M/(RG*1000*T),vf=1/rg-1/v.rl,h=v.lam*1000,dT=T*vf*Math.max(0,B.pg-b.set)*1e5/h,c=v.cp*1000;
+  if(v.m/v.rl>=v.V)N.push([1,'The batch does not fit in the reactor. Raise the volume or lower the mass.']);
+  const q=.5*c*(v.r1+v.r2)/60;S.push(['Reaction heat','q = ½ c<sub>p</sub> (rate at set + rate at peak)',`½ × ${nf(c,0)} × (${v.r1} + ${v.r2}) / 60`,`${nf(q,0)} W/kg`]);S.push(['Overtemperature','ΔT = T v<sub>fg</sub> ΔP / h<sub>fg</sub>',`${nf(T,0)} × ${nf(vf,4)} × ${nf((B.pg-b.set)*1e5,0)} / ${nf(h,0)}`,`${nf(dT,1)} °C`]);
+  const W=leung(v.m,v.V,q,h/vf,c*dT);S.push(['Two-phase load','W = m q / (√(V h<sub>fg</sub> / m v<sub>fg</sub>) + √(c<sub>p</sub> ΔT))²','Leung method, vapour density from the ideal gas law',`${nf(W*3600,0)} kg/h`]);const G=.9*h/vf/Math.sqrt(c*T);S.push(['Mass flux','G = 0.9 (h<sub>fg</sub> / v<sub>fg</sub>) / √(c<sub>p</sub> T)','Flashing flow through a nozzle',`${nf(G,0)} kg/m²s`]);
+  const Av=v.m*q/h/(ps*.6065*Math.sqrt(v.M/(RG*1000*T))*.975*B.Kc)*1e6;if(B.P2/B.P1>.8)N.push([1,'Back pressure is over 80 % of relieving pressure, where this two-phase flux no longer holds.']);N.push([1,'Runaway sizing needs calorimeter data (ARC, VSP or similar) and a DIERS review. Treat this as a feel for the size only.']);return{W:W*3600,G,Av,dT}}}
+];
+const BF=[['set','Set pressure','P',1.1,100,.1,10],['mawp','MAWP','P',1.1,100,.1,10],['op','Operating pressure','P',.1,95,.1,7],['bp','Total back pressure at relief','P',0,40,.1,1],['type','Valve type',[['conv','Conventional spring'],['bal','Balanced bellows'],['pilot','Pilot operated']],'conv'],['rd','Rupture disc upstream',[[0,'No, Kc = 1.0'],[1,'Yes, Kc = 0.9']],0]];
+const sizes=[['auto','Auto']].concat(NPS.map(p=>[p[0],(p[0]===1.5?'1½':p[0])+' in']));
+const LF=[['ni','Inlet pipe size',sizes,'auto'],['li','Inlet pipe length','m',.2,20,.1,2],['ki','Inlet entry and fittings, K','',.1,8,.1,1],['no','Outlet pipe size',sizes,'auto'],['lo','Outlet pipe length','m',1,300,1,20],['ko','Outlet fittings, K','',0,20,.5,3],['hd','Flare header pressure','P',0,15,.05,.3]];
+const newState=()=>{const s={b:{},l:{},c:{},sel:{},nv:{},ap:{},sw:{},cur:'fireL',unit:'barg'};BF.forEach(f=>s.b[f[0]]=f[f.length-1]);LF.forEach(f=>s.l[f[0]]=f[f.length-1]);CASES.forEach(k=>{const v=s.c[k.id]={...k.p};k.f.forEach(f=>v[f[0]]=f[f.length-1]);s.sel[k.id]='auto';s.nv[k.id]=1;s.ap[k.id]=true});return s};
+
+/* ---------- inlet and outlet pipes at rated flow ---------- */
+const fric=D=>.25/Math.log10(.0457/(3.7*D))**2; /* fully turbulent Darcy factor, bore in mm */
+function inLoss(w,rho,D,L,K){const G=w/3600/(Math.PI/4*(D/1000)**2);return(fric(D)*L/(D/1000)+K)*G*G/(2*rho)/1e5} /* bar */
+function outGas(w,T,M,k,D,L,K,hd){const RT=RG*1000*(T+273.15)/M,G=w/3600/(Math.PI/4*(D/1000)**2),pe=Math.max((hd+ATM)*1e5,G*Math.sqrt(RT)),kt=fric(D)*L/(D/1000)+K;let p=pe;for(let i=0;i<60;i++)p=Math.sqrt(pe*pe+G*G*RT*(kt+2*Math.log(p/pe)));return{pb:p/1e5-ATM,ma:G*RT/pe/Math.sqrt(k*RT),ch:pe>(hd+ATM)*1e5*1.0001}}
+/* thrust of an open discharge at the outlet flange, kN */
+function thrust(w,T,M,k,D){const Ws=w/3600,A=Math.PI/4*D*D,TK=T+273.15,p2=Math.max(0,Ws/(A/1e6)*Math.sqrt(2*RG*1000*TK/(k*(k+1)*M))/1e5-ATM);return(129*Ws*Math.sqrt(k*TK/((k+1)*M))+.1*A*p2)/1000}
+function pipes(k,s,r){const l=s.l,b=s.b,v=s.c[k.id];if(!r.A||r.A>1e8||!r.body)return null;const w=r.W*r.sel[1]/r.A;if(k.two)return{two:1,w};
+  const m=/^(\d+)(½)?[A-Z](\d+)/.exec(r.body[0]),fi=+m[1]+(m[2]?.5:0),fo=+m[3],rho=r.ph==='liq'?v.rho:r.B.P1*1000*v.M/(v.Z*RG*1000*(v.T+273.15)),bal=b.type==='bal',lim=r.B.ac;
+  const bore=n=>NPS.find(p=>p[0]===n)[1],from=n=>NPS.filter(p=>p[0]>=n),loss=D=>inLoss(w,rho,D,l.li,l.ki);
+  const out=D=>r.ph==='liq'?{pb:l.hd+(fric(D)*l.lo/(D/1000)+l.ko)*(w/3600/(Math.PI/4*(D/1000)**2))**2/(2*rho)/1e5,ma:0,vel:w/3600/rho/(Math.PI/4*(D/1000)**2)}:outGas(w,v.T,v.M,v.k,D,l.lo,l.ko,l.hd);
+  const okO=q=>(b.type==='conv'?q.pb-l.hd<=lim*b.set:bal?q.pb<=.3*b.set:true)&&q.pb<=Math.max(b.bp,l.hd+.02*b.set)&&q.ma<=.7;
+  const ai=(from(fi).find(p=>loss(p[1])<=.03*b.set)||NPS[NPS.length-1])[0],ao=(from(fo).find(p=>okO(out(p[1])))||NPS[NPS.length-1])[0],ni=l.ni==='auto'?ai:+l.ni,no=l.no==='auto'?ao:+l.no,dp=loss(bore(ni)),o=out(bore(no)),bu=o.pb-l.hd,pi=dp/b.set*100,po=bu/b.set*100;
+  return{w,fi,fo,ni,no,ai,ao,dp,pi,o,bu,po,lim:lim*100,rho,Di:bore(ni),Do:bore(no),F:r.ph==='liq'?0:thrust(w,v.T,v.M,v.k,bore(fo)),
+    flutter:pi>3,bad:pi>7?'in':b.type==='conv'&&po>lim*100+.05?'out':bal&&o.pb>.5*b.set?'out':''}}
+
+/* ---------- one case, start to finish ---------- */
+function size(k,s,quick){const b=s.b,v=s.c[k.id],n=s.nv[k.id]||1,B=relief(b,k.fire,n),S=[],N=[],g=k.fl==='gas'&&GAS[v.fl];
+  S.push(['Relieving pressure',k.fire?'P₁ = 1.21 × MAWP for fire':n>1?'P₁ = 1.16 × MAWP, several valves, at least 4 psi over':'P₁ = 1.10 × MAWP, one valve, at least 3 psi over',`${nf(b.mawp,2)} + ${nf(B.over,2)} barg`,`${nf(B.pg,2)} barg, ${nf(B.P1,0)} kPa(a)`]);
+  let real=0;if(k.fl==='sat'&&SAT[v.fl]){const p=satAt(v.fl,B.P1/100);Object.assign(v,{M:p.M,T:p.T,lam:p.lam,Z:p.Z,k:p.k});real=p.G;if(p.lam<115&&!p.off)N.push([0,'Latent heat is below 115 kJ/kg, close to the critical point. API 521 treats 115 as a practical floor when no better value is known.']);if(p.off)N.push([1,'Relieving pressure is outside the built-in property range for '+v.fl+'. Choose Custom and enter values from your simulator.'])}
+  if(g){v.M=g[0];v.k=kAt(g,v.T||0)}
+  const r=k.calc(v,b,B,S,N);if(g){v.Z=zGas(g,v.T+273.15,B.P1/100);v.k=kAt(g,v.T)}
+  let A=0,x=null;const ph=k.liq?'liq':k.two?'two':'vap',steam=v.fl==='Steam'||v.fl==='Water'&&k.fl==='sat';
+  if(ph==='vap'&&r.W>0){x=vapArea(r.W,v.T,v.Z,v.M,v.k,B,b,{steam,G:steam?0:real});A=x.A;
+    S.push(['Critical flow check','P₂ / P₁ against (2/(k+1))<sup>k/(k−1)</sup>',`${nf(x.r,3)} against ${nf(x.rc,3)}`,x.crit?'Critical, sonic at the nozzle':'Subcritical']);
+    const id=`${nf(r.W,0)} / (${nf(x.C,4)} × 0.975 × ${nf(B.P1,0)} × ${nf(x.Kb,3)} × ${B.Kc}) × √(${nf(v.T+273.15,0)} × ${nf(v.Z,3)} / ${nf(v.M,1)})`,fm='A = W / (C K<sub>d</sub> P₁ K<sub>b</sub> K<sub>c</sub>) · √(T Z / M)';
+    if(x.F2)S.push(['Required area','A = 17.9 W / (F₂ K<sub>d</sub> K<sub>c</sub>) · √(T Z / (M P₁ (P₁ − P₂)))',`F₂ = ${nf(x.F2,3)}, K<sub>d</sub> = 0.975, K<sub>c</sub> = ${B.Kc}`,`${nf(A,0)} mm²`]);
+    else if(x.kind==='steam')S.push(['Required area','A = 190.5 W / (P₁ K<sub>d</sub> K<sub>b</sub> K<sub>c</sub> K<sub>N</sub> K<sub>SH</sub>), Napier steam equation',`190.5 × ${nf(r.W,0)} / (${nf(B.P1,0)} × 0.975 × ${nf(x.Kb,3)} × ${B.Kc} × ${nf(x.KN,3)} × ${nf(x.KSHf,3)})`,`${nf(A,0)} mm²`]);
+    else if(x.kind==='real'){S.push(['Area by the ideal gas equation',fm,id,`${nf(x.Ar,0)} mm²`]);S.push(['Required area, real gas','A = W / (G K<sub>d</sub> K<sub>b</sub> K<sub>c</sub>), G from isentropic nozzle flow',`${nf(r.W/3600,2)} kg/s / (${nf(real,0)} kg/m²s × 0.975 × ${nf(x.Kb,3)} × ${B.Kc})`,`${nf(A,0)} mm²`]);N.push([0,`Z is ${nf(v.Z,2)}, below the 0.8 to 1.1 range where API 520 accepts the ideal gas equation. The area uses real-gas nozzle flow and comes out ${nf((A/x.Ar-1)*100,0)} % larger.`])}
+    else S.push(['Required area',fm,id,`${nf(A,0)} mm²`]);
+    if(!steam&&x.kind!=='real'&&(v.Z<.8||v.Z>1.1))N.push([1,`Z is ${nf(v.Z,2)}, outside the 0.8 to 1.1 range for the API 520 ideal gas equation. For heavy vapours it can undersize by 5 to 20 %. Check with real-gas nozzle flow.`]);
+    if(g&&v.fl!=='Steam'){const f=phase(g,v.T+273.15,B.P1/100);if(f)N.push([1,`${v.fl} would be ${f} at relieving conditions, so the vapour equation does not fit.`])}
+    if(v.fl==='Steam'){const Ts=satAt('Water',B.P1/100).T;if(v.T<Ts-1)N.push([1,`At relieving pressure steam condenses below ${nf(Ts,0)} °C. Raise the relief temperature.`])}}
+  if(ph==='liq'&&r.Q>0){x=liqArea(r.Q,v.rho,v.mu,B,b,n);A=x.A;if(x.Kv<1)S.push(['Viscosity factor','K<sub>v</sub> = 1 / √(1 + 170 / Re), used from 100 cP',`Re = ${nf(x.Re,0)}`,nf(x.Kv,3)]);if(x.Kv<1&&x.Re<80)N.push([1,'The liquid is too thick for the API viscosity factor (Re below 80). Ask the valve vendor.']);S.push(['Required area','A = 11.78 Q / (K<sub>d</sub> K<sub>w</sub> K<sub>c</sub> K<sub>v</sub>) · √(G / (P₁ − P₂))',`11.78 × ${nf(x.q)} L/min / (0.65 × ${nf(x.Kw,3)} × ${B.Kc} × ${nf(x.Kv,3)}) × √(${nf(x.G,3)} / ${nf(x.dp,0)})`,`${nf(A,A<10?1:0)} mm²`]);r.W=r.Q*v.rho}
+  if(ph==='two'){A=r.W/3600/(r.G*.85*B.Kc)*1e6;S.push(['Required area','A = W / (G K<sub>d</sub> K<sub>c</sub>)',`${nf(r.W/3600,1)} kg/s / (${nf(r.G,0)} × 0.85 × ${B.Kc})`,`${nf(A,0)} mm²`]);S.push(['If only vapour left','Same heat, all-vapour venting, for comparison',`Two-phase needs ${nf(A/r.Av,1)} times this`,`${nf(r.Av,0)} mm²`])}
+  if(!isFinite(A)){N.push([1,'Back pressure is as high as the relieving pressure, so nothing can flow. Lower the back pressure.']);A=1e9}
+  const made=ORF.filter(o=>bodyOf(o,b)),best=made.find(o=>o[1]*n>=A)||made[made.length-1]||ORF[0],sel=s.sel[k.id]==='auto'?best:ORF.find(o=>o[0]===s.sel[k.id])||best,fit=best[1]*n>=A,body=bodyOf(sel,b);
+  const out={A,W:r.W||0,Q:r.Q,at:r.at,src:r.src,dT:r.dT,none:A>0?'':r.none||'No relief load.',steps:S,notes:N,B,x,ph,n,best,sel,fit,body,inst:sel[1]*n,use:A/(sel[1]*n)};if(quick)return out;
+  if(!body)N.unshift([1,`API 526 has no ${sel[0]} spring valve for ${nf(b.set,1)} barg set. Choose a smaller letter and more valves, or a pilot valve.`]);
+  if(b.set>b.mawp)N.unshift([1,'Set pressure is above MAWP. A single valve must be set at or below MAWP.']);
+  if(b.type==='conv'&&b.bp>B.ac*b.set+1e-9)N.push([1,`If this back pressure builds up during relief, a conventional valve will not stay stable. The limit is ${nf(B.ac*100,0)} % of set. Use a balanced bellows or pilot valve.`]);
+  if(b.type==='bal'&&b.bp>.5*b.set)N.push([1,'Back pressure is over 50 % of set, beyond the usual limit for a bellows valve.']);
+  if(b.type==='bal'&&b.set*PSI<50)N.push([1,'Below 50 psig set, take the bellows factor from the valve maker.']);
+  if(b.op>(b.type==='pilot'?.95:.9)*b.set)N.push([1,`Operating pressure is ${nf(b.op/b.set*100,0)} % of set. ${b.type==='pilot'?'Pilot valves need about 5 % margin.':'Spring valves can simmer and leak above about 90 %.'}`]);
+  if(!fit)N.unshift([1,`One ${best[0]} is the largest API 526 size for this set pressure, and it is not enough. Add valves with the counter.`]);
+  const p=out.ln=pipes(k,s,out);
+  if(p&&!p.two){S.push(['Rated flow of the installed valve','W<sub>rated</sub> = W × installed area / required area',`${nf(out.W,0)} × ${nf(sel[1],0)} / ${nf(A,A<10?1:0)}`,`${nf(p.w,0)} kg/h`]);S.push(['Inlet pipe loss','ΔP = (f L / D + K) ρ v² / 2 at rated flow',`${p.ni===1.5?'1½':p.ni} in, ${nf(p.Di,1)} mm bore, ρ = ${nf(p.rho,1)} kg/m³`,`${nf(p.dp,3)} bar, ${nf(p.pi,1)} % of set`]);S.push(['Back pressure at the valve',ph==='liq'?'P<sub>b</sub> = header + (f L / D + K) ρ v² / 2':'P<sub>b</sub>² = P<sub>end</sub>² + G² (RT/M) (f L / D + K + 2 ln(P<sub>b</sub> / P<sub>end</sub>))',`${p.no===1.5?'1½':p.no} in outlet, header at ${nf(s.l.hd,2)} barg`,`${nf(p.o.pb,2)} barg, ${nf(p.po,1)} % of set built up`])}
+  return out}
+
+/* ---------- published worked examples, run through the same functions ---------- */
+const xb=(o)=>({set:10,mawp:10,bp:0,op:7,type:'conv',rd:0,...o}),atmB=p=>p-ATM;
+const EX=[
+['Vapour, critical flow','API 520 Part I example',3698,'mm²',()=>vapArea(24270,74.85,.9,51,1.11,{P1:670,P2:101.325,Kc:1,ac:.1},xb()).A],
+['Vapour, subcritical flow','API 520 Part I example',4248,'mm²',()=>vapArea(24270,74.85,.9,51,1.11,{P1:670,P2:532,Kc:1,ac:.1},xb()).A],
+['Dense ethylene, Z = 0.71','LESER handbook 7.4.10.1',.122*645.16,'mm²',()=>vapArea(4200,55,.712,28.03,1.19,{P1:892.2/PSI*100,P2:159.7/PSI*100,Kc:1,ac:.1},xb()).A],
+['High-pressure steam, Napier','LESER handbook 7.4.10.4',1.709*645.16,'mm²',()=>vapArea(154000/2.2046226,satAt('Water',1774.7/PSI).T,1,18.02,1.3,{P1:1774.7/PSI*100,P2:101.3,Kc:1,ac:.1},xb(),{steam:1}).A],
+['Superheated steam, 434 °C','API 520 example 4, fluids library',1285,'mm²',()=>vapArea(69615,433.89,1,18.02,1.3,{P1:12236,P2:101.3,Kc:1,ac:.1},xb(),{steam:1}).A],
+['Liquid through a bellows valve','API 520 Part I example',3066,'mm²',()=>liqArea(408.84,.9*999,1,{pg:18.96,Kc:1},xb({type:'bal',set:17.24,bp:3.45})).A],
+['Viscosity factor at Re 4,525','API 520 10th edition',.982,'',()=>kvAt(4525)],
+['Fire heat into 131.7 m² wetted','Chemical Engineering, Jan 2010',2363.1,'kW',()=>fireQ(131.68,1,43200)/1000],
+['Fire load, benzene vessel','Chemical Engineering, Jan 2010',24516,'kg/h',()=>3.6*fireQ(131.68,1,43200)/347],
+['Fire load, air-filled vessel','Chemical Engineering, Jan 2010',3733,'kg/h',()=>fireDry(28.84,1008.82,55.29,866.16,477.3)],
+['Control valve gas flow, Cv 768','Sarathy PSV worksheets',61012,'kg/h',()=>cvGas(768,6.49,4.63,35,.9791,19.37,1.25,.81).W],
+['Tube rupture, methane','checalc.com example 2',18362/2.2046226,'kg/h',()=>holeGas(.9606*645.16e-6,.6,550/PSI,165/PSI,65.56,1,16.04,1.31).W],
+['Liquid through a break','checalc.com example 1',429.6*.2271247,'m³/h',()=>holeLiq(.9606*645.16e-6,.6,385/PSI,999)],
+['Thermal expansion, 1,000 kW','Sarathy PSV worksheets',1.91,'m³/h',()=>thermQ(.0009,1e6,850,2)],
+['Runaway, two-phase vent','IChemE Hazards X, paper 10',.04,'m²',()=>leung(1500,2.1,1405,668950/.2404,1960*10.5)/1238],
+['Runaway, vapour-only vent','Fauske, DIERS review',.0264,'m²',()=>9500*2470*.493/3.1e5/(4.5e5*.6065*Math.sqrt(106/(RG*1000*482.5)))]];
+</script>
+
+<script id="app">
+{
+/* ---------- state and small helpers ---------- */
+const $=i=>document.getElementById(i),KEY='psv-cases-v1';
+let S=newState();
+const merge=d=>{if(!d||!d.c)return;for(const g of['b','l','sel','nv','ap','sw'])Object.assign(S[g],d[g]);if(d.b&&d.b.op===undefined)S.b.op=.7*S.b.set;for(const k in d.c)if(S.c[k])Object.assign(S.c[k],d.c[k]);if(CASES.some(k=>k.id===d.cur))S.cur=d.cur;if(['barg','kg','psig'].includes(d.unit))S.unit=d.unit};
+try{merge(JSON.parse(localStorage.getItem(KEY)))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const UF={barg:1,kg:1.019716,psig:PSI},UN={barg:'barg',kg:'kg/cm²g',psig:'psig'};
+const toU=p=>p*UF[S.unit],frU=p=>p/UF[S.unit],pd=()=>S.unit==='psig'?0:1,pS=(p,d)=>nf(toU(p),d??(S.unit==='psig'?0:2))+' '+UN[S.unit];
+const inch=n=>n===1.5?'1½':String(n);
+let K,R,undo=null;const kase=()=>CASES.find(k=>k.id===S.cur);
+
+/* ---------- inputs ---------- */
+function field(f,v,pre){const id=pre+f[0];
+  if(Array.isArray(f[2]))return`<div class="f"><label for="${id}">${f[1]}</label><select id="${id}" data-k="${f[0]}">${f[2].map(o=>`<option value="${o[0]}"${String(o[0])===String(v[f[0]])?' selected':''}>${o[1]}</option>`).join('')}</select></div>`;
+  const P=f[2]==='P',u=P?UN[S.unit]:f[2],c=P?toU:x=>x,st=P?(S.unit==='psig'?1:f[5]):f[5],val=+c(v[f[0]]).toFixed(P?(S.unit==='psig'?0:2):4),lo=+c(f[3]).toFixed(P?1:4),hi=+c(f[4]).toFixed(P?0:4);
+  return`<div class="f"><label for="${id}">${f[1]}</label><div class="n"><input type="number" inputmode="decimal" id="${id}" data-k="${f[0]}"${P?' data-p="1"':''} min="${lo}" max="${hi}" step="any" value="${val}"><span>${u}</span></div><input type="range" id="${id}-s" data-k="${f[0]}"${P?' data-p="1"':''} min="${lo}" max="${hi}" step="${st}" value="${val}" aria-label="${f[1]} slider"></div>`}
+const PF={sat:[['M','Mol. weight',''],['k','k, Cp/Cv',''],['Z','Z',''],['T','Relief temp.','°C'],['lam','Latent heat','kJ/kg']],gas:[['T','Relief temp.','°C'],['M','Mol. weight',''],['k','k, Cp/Cv',''],['Z','Z at relief','']]};
+const hidden=v=>K.hide?K.hide(v):[];
+function drawInputs(){const v=S.c[K.id],h=hidden(v);$('cT').textContent=K.n;$('cW').textContent=K.why;
+  $('fC').innerHTML=K.f.filter(f=>!h.includes(f[0])).map(f=>field(f,v,'c-')).join('');
+  $('prop').hidden=!K.fl;
+  if(K.fl){const L=Object.keys(K.fl==='sat'?SAT:GAS).concat('Custom');$('fP').innerHTML=field(['fl','Fluid',L.map(x=>[x,x])],v,'p-')+PF[K.fl].filter(f=>!(K.noT&&f[0]==='T')).map(f=>`<div class="f"><label for="p-${f[0]}">${f[1]}</label><div class="n"><input type="number" inputmode="decimal" step="any" id="p-${f[0]}" data-k="${f[0]}" value="${pv(f[0],v[f[0]])}">${f[2]?`<span>${f[2]}</span>`:''}</div></div>`).join('')}
+  $('fB').innerHTML=BF.map(f=>field(f,S.b,'b-')).join('')+`<div class="f"><label for="b-nv">Valves sharing the load, this case</label><select id="b-nv">${[1,2,3,4,5,6].map(n=>`<option${n==S.nv[K.id]?' selected':''}>${n}</option>`).join('')}</select></div>`;
+  $('fL').innerHTML=LF.map(f=>field(f,S.l,'l-')).join('');
+  $('swV').innerHTML=swOpts().map(o=>`<option value="${o.k}"${o.k===swKey()?' selected':''}>${o.n}</option>`).join('')}
+const pv=(k,x)=>x===undefined?'':+(+x).toFixed(k==='T'||k==='lam'?0:k==='M'?2:3);
+function syncProps(){if(!K.fl)return;const v=S.c[K.id];PF[K.fl].forEach(f=>{const e=$('p-'+f[0]);if(e&&e!==document.activeElement)e.value=pv(f[0],v[f[0]])});const e=$('p-fl');if(e)e.value=v.fl}
+const boxOf={c:()=>S.c[K.id],p:()=>S.c[K.id],b:()=>S.b,l:()=>S.l};
+const show=(id,x,p)=>{for(const i of[id,id+'-s']){const e=$(i);if(e&&e!==document.activeElement)e.value=p?+toU(x).toFixed(S.unit==='psig'?0:2):+(+x).toFixed(4)}};
+/* one place where a value changes, whether it came from a box, a slider or the chart */
+function setVal(g,k,x){const o=boxOf[g]();
+  if(g==='b'&&(k==='set'||k==='mawp')){const r=S.b.op/S.b.set;if(k==='set'){S.b.set=x;if(S.b.mawp<x)S.b.mawp=x}else{S.b.mawp=x;if(S.b.set>x)S.b.set=x}S.b.op=r*S.b.set;for(const q of['set','mawp','op'])show('b-'+q,S.b[q],1)}
+  else o[k]=x}
+function clearUndo(){undo=null;$('bRs').textContent='Reset case';$('bRa').textContent='Reset everything'}
+function reset(id,make){if(undo&&undo.id===id){const d=undo.d;clearUndo();return swap(d)}const d=JSON.stringify(S);clearUndo();swap(JSON.stringify(make()));undo={id,d};$(id).textContent='Undo reset'}
+function onField(e){const t=e.target,k=t.dataset.k;if(t.id==='b-nv'){clearUndo();S.nv[K.id]=+t.value;return refresh()}if(!k)return;const g=t.id[0],o=boxOf[g]();clearUndo();
+  if(t.tagName==='SELECT'){o[k]=isNaN(+t.value)||t.value===''?t.value:+t.value;refresh();if(g==='c'&&K.hide){drawInputs();const n=$(t.id);if(n)n.focus()}return}
+  let x=parseFloat(t.value);if(!isFinite(x))return;if(t.dataset.p)x=frU(x);const f=(g==='b'?BF:g==='l'?LF:K.f).find(f=>f[0]===k);
+  if(f&&g!=='p')x=Math.max(f[3]*(f[3]>0?.2:1),x);
+  if(g==='p'){if(['M','k','Z','lam'].includes(k)&&!(x>0))return;if(k==='k'&&x<=1)return;if(k!=='T'||K.fl==='sat')o.fl='Custom'}
+  setVal(g,k,x);const w=$(t.type==='range'?t.id.slice(0,-2):t.id+'-s');if(w)w.value=t.value;later()}
+const inp=document.querySelector('.inp');inp.addEventListener('input',e=>{if(e.target.id!=='unit'&&e.target.id!=='swV')onField(e)});
+inp.addEventListener('focusin',e=>$('stick').classList.toggle('free',e.target.type==='number'));
+inp.addEventListener('focusout',()=>$('stick').classList.remove('free'));
+
+/* ---------- results ---------- */
+const area=a=>a>=1e8?'No flow':nf(a,a<10?1:0),letter=r=>(r.n>1?r.n+' × ':'')+r.sel[0],need=r=>r.fit?(r.n>1?r.n+' × ':'')+r.best[0]:'more than '+(r.n>1?r.n+' × ':'')+r.best[0];
+function verdict(r){const u=r.use,n=letter(r),ln=r.ln;if(!r.A)return r.none;let t;
+  if(u>1)t=`${n} is too small. It passes only ${nf(100/u,0)} % of the load, so pressure climbs past the ${pS(r.B.pg)} limit.`;
+  else if(K.id==='therm')t=`${n} is far bigger than needed, which is normal for thermal relief. It pops, drops the pressure and reseats.`;
+  else if(u<.3)t=`${n} is oversized. The load is only ${nf(u*100,0)} % of its capacity, so it will chatter. Go down to ${r.best[0]}.`;
+  else t=`${n} is a good fit${u>.95?', with almost no margin':''}. It can hold the vessel below ${pS(r.B.pg)}.`;
+  if(ln&&ln.bad==='in')t+=` But the ${inch(ln.ni)} in inlet pipe loses ${nf(ln.pi,0)} % of set, so the valve will chatter.`;else if(ln&&ln.bad==='out')t+=` But back pressure builds to ${nf(ln.po,0)} % of set, too much for this valve type.`;return t}
+function drawRes(r){const p=r.ln,L=[],b=S.b;if(!p){$('res').innerHTML=`<li><span>${r.A?'Choose an orifice that is made for this set pressure to check the pipes.':'No relief load, so there is nothing to check.'}</span></li>`;return}
+  const li=(c,n,v,t,x='')=>L.push(`<li class="${c}"><b>${n}</b><strong>${v}</strong><span>${t}</span>${x}</li>`);
+  li('','Rated flow, each valve',nf(p.w,p.w<100?1:0)+' kg/h','Pipes are checked at what the open valve can pass, not at the relief load.');
+  if(p.two)li('','Pipe loss','Not covered','Two-phase pipe loss needs a separate method.');
+  else{li(p.pi>3||p.ni<p.fi?'bad':'','Inlet loss',nf(p.pi,1)+' % of set',`${inch(p.ni)} in pipe on a ${inch(p.fi)} in valve inlet. `+(p.ni<p.fi?'The pipe must not be smaller than the valve inlet. ':'')+(p.pi>7?'That is more than the 7 % blowdown, so the valve shuts itself and pops again.':p.pi>3?`Above the 3 % rule, so the disc can flutter. ${inch(p.ai)} in would do.`:'Keep it to 3 %.'));
+    const over=p.o.pb>b.bp+.004*b.set;li(p.bad==='out'?'bad':'','Back pressure at the valve',pS(p.o.pb),(b.type==='conv'?`${nf(p.po,1)} % of set builds up while it flows. A conventional valve takes ${nf(p.lim,0)} %.`:b.type==='bal'?`${nf(p.o.pb/b.set*100,0)} % of set in total. Bellows valves lose capacity above 30 % and stop being usable near 50 %.`:'Pilot valves stay stable, but capacity drops once flow is no longer sonic.')+(over?` You sized for ${pS(b.bp)}.`:''),over?`<button class="btn" data-bp="${p.o.pb}">Size with ${pS(p.o.pb)}</button>`:'');
+    if(r.ph==='liq')li('','Outlet speed',nf(p.o.vel,1)+' m/s',`${inch(p.no)} in pipe on a ${inch(p.fo)} in valve outlet.`);
+    else{li(p.o.ma>.7||p.no<p.fo?'bad':'','Outlet speed','Mach '+nf(p.o.ma,2),`${inch(p.no)} in pipe on a ${inch(p.fo)} in valve outlet. `+(p.no<p.fo?'The pipe must not be smaller than the valve outlet. ':'')+(p.o.ch?'Sonic at the pipe end, which adds back pressure.':'Aim for 0.7 or less.'));li('','Thrust if it vented to air',nf(p.F,1)+' kN','Force on the outlet elbow of an open discharge. A closed flare line balances most of it in steady flow.')}}
+  $('res').innerHTML=L.join('')}
+function refresh(){K=kase();const all=CASES.map(k=>[k,size(k,S)]);R=all.find(a=>a[0]===K)[1];const r=R;
+  const ap=all.filter(a=>S.ap[a[0].id]&&a[1].A),g=gov=ap.reduce((m,a)=>!m||a[1].A>m[1].A?a:m,null);
+  $('cases').innerHTML=all.map(([k,r])=>`<button data-c="${k.id}" aria-pressed="${k===K}">${k.n}<small>${r.A?`${need(r)}, ${area(r.A)} mm²`:'No load'}${g&&g[0]===k?' <em>governs</em>':''}</small></button>`).join('');
+  $('big').innerHTML=[['Relief load',nf(r.W,r.W<100?1:0),'kg/h'],['Required area',area(r.A),'mm²'],['Installed',letter(r),nf(r.inst,0)+' mm²',r.body?`${r.body[0]} body, class ${r.body[1]} inlet`:'Not made for this set pressure'],['Rated flow',r.ln?nf(r.ln.w*r.n,r.ln.w<100?1:0):'–','kg/h','What it passes wide open']].map(a=>`<div><span>${a[0]}</span><strong>${a[1]} <small>${a[2]}</small></strong>${a[3]?`<span>${a[3]}</span>`:''}</div>`).join('');
+  $('meter').className='meter'+(r.use>1?' bad':'');$('meter').firstElementChild.style.width=cl(r.use*66.67,0,100)+'%';
+  $('verd').textContent=verdict(r);
+  $('orf').innerHTML=ORF.map(o=>{const na=!bodyOf(o,S.b),sm=o[1]*r.n<r.A;return`<button data-o="${o[0]}" class="${na?'na':sm?'sm':o===r.best?'best':''}" aria-pressed="${o===r.sel}" aria-label="${o[0]} orifice, ${o[1]} square millimetres${na?', not made for this set pressure':sm?', too small':o===r.best?', smallest that fits':''}">${o[0]}<small>${o[1]>=10000?nf(o[1]/1000,1)+'k':o[1]}</small></button>`}).join('');
+  const i=ORF.indexOf(r.sel);$('oN').innerHTML=`<strong>${letter(r)}</strong>${r.A?nf(Math.min(999,r.use*100),0)+' % used':'no load'}`;$('oM').disabled=!i;$('oP').disabled=i===13;
+  $('bAu').setAttribute('aria-pressed',S.sel[K.id]==='auto');
+  $('wkT').textContent='Working: '+K.n.toLowerCase();
+  $('steps').innerHTML=r.steps.map(s=>`<li><b>${s[0]}</b><span>${s[1]}</span><span>${s[2]}</span><em>${s[3]}</em></li>`).join('');
+  $('notes').innerHTML=r.notes.slice().sort((a,b)=>b[0]-a[0]).map(n=>`<li${n[0]?' class="w"':''}>${n[1]}</li>`).join('');
+  drawRes(r);
+  const mx=Math.max(1,...all.map(a=>Math.min(a[1].A,1e6)));
+  $('rows').innerHTML=`<div class="r h"><span>Applies</span><span>Case</span><span>Load</span><span>Required area</span><span>Orifice</span></div>`+all.map(([k,q])=>`<div class="r${S.ap[k.id]?'':' off'}${g&&g[0]===k?' gov':''}"><input type="checkbox" id="ap-${k.id}" data-a="${k.id}"${S.ap[k.id]?' checked':''} aria-label="${k.n} applies"><button data-c="${k.id}">${k.n}</button><span class="l">${q.A?nf(q.W,q.W<100?1:0)+' kg/h':'No load'}</span><span class="b"><i style="width:${cl(q.A/mx*100,0,100)}%"></i><span>${q.A?area(q.A)+' mm²':'–'}</span></span><span class="o">${q.A?(q.fit?need(q):'> '+q.best[0]):'–'}</span></div>`).join('');
+  $('gov').textContent=g?`${g[0].n} governs at ${area(g[1].A)} mm², so the valve is ${need(g[1])}. Untick any case that cannot happen on your vessel.`:'No case applies. Tick at least one.';
+  $('bGv').disabled=!g;last=all;syncProps();sweep();save();if(sim.burst)restart();still()}
+let gov=null,last=[],due=0;const later=()=>{if(!due)due=requestAnimationFrame(()=>{due=0;refresh()})};
+function pick(id){if(!CASES.some(k=>k.id===id))return;clearUndo();S.cur=id;K=kase();swD=null;refresh();drawInputs();syncProps();restart();const b=$('cases').querySelector('[aria-pressed=true]'),w=$('cases');if(b)w.scrollLeft=b.offsetLeft-w.offsetLeft-24}
+function setOr(l){clearUndo();S.sel[K.id]=l;refresh()}
+document.addEventListener('click',e=>{const c=e.target.closest('[data-c]'),o=e.target.closest('[data-o]'),p=e.target.closest('[data-bp]');if(c){pick(c.dataset.c);if(c.closest('.rows'))$('work').scrollIntoView()}else if(o){setOr(o.dataset.o);$('orf').querySelector(`[data-o=${o.dataset.o}]`).focus()}else if(p){const x=Math.ceil(+p.dataset.bp*50)/50;S.b.bp=x;show('b-bp',x,1);refresh()}});
+$('oM').onclick=()=>setOr(ORF[Math.max(0,ORF.indexOf(R.sel)-1)][0]);$('oP').onclick=()=>setOr(ORF[Math.min(13,ORF.indexOf(R.sel)+1)][0]);
+$('rows').addEventListener('change',e=>{const a=e.target.dataset.a;if(a){S.ap[a]=e.target.checked;refresh();$('ap-'+a).focus()}});
+$('unit').addEventListener('change',e=>{S.unit=e.target.value;drawInputs();refresh()});
+$('bAu').onclick=()=>setOr('auto');
+$('bAa').onclick=()=>{CASES.forEach(k=>S.sel[k.id]='auto');refresh()};
+$('bGv').onclick=()=>{if(!gov)return;const l=gov[1].best[0],n=gov[1].n;CASES.forEach(k=>{S.sel[k.id]=l;S.nv[k.id]=n});drawInputs();refresh();$('verd').scrollIntoView({block:'center'})};
+const swap=d=>{S=newState();merge(JSON.parse(d));swD=null;K=kase();refresh();drawInputs();restart()};
+$('bRs').onclick=()=>reset('bRs',()=>{const f=newState(),n={...S,c:{...S.c,[K.id]:f.c[K.id]},sel:{...S.sel,[K.id]:'auto'},nv:{...S.nv,[K.id]:1}};return n});
+$('bRa').onclick=()=>reset('bRa',()=>({...newState(),cur:S.cur,unit:S.unit}));
+async function copy(b,s){const t=b.textContent;try{await navigator.clipboard.writeText(s);b.textContent='Copied'}catch(e){b.textContent='Copy was blocked'}setTimeout(()=>b.textContent=t,1800)}
+$('bCp').onclick=e=>{const t=x=>x.replace(/<sub>(.*?)<\/sub>/g,'_$1').replace(/<sup>(.*?)<\/sup>/g,'^($1)');copy(e.currentTarget,`PSV sizing, ${K.n}\nSet ${pS(S.b.set)}, MAWP ${pS(S.b.mawp)}, back pressure ${pS(S.b.bp)}\n\n`+R.steps.map(s=>`${s[0]}\n  ${t(s[1])}\n  ${t(s[2])}\n  = ${s[3]}`).join('\n\n')+`\n\nInstalled: ${R.n} × ${R.sel[0]} (${nf(R.inst,0)} mm²), ${nf(R.use*100,0)} % used\nFirst-pass estimate. Confirm before use.`)};
+$('bCt').onclick=e=>copy(e.currentTarget,['Case\tApplies\tRelief load, kg/h\tRelieving pressure, barg\tRequired area, mm²\tOrifice\tValves\tGoverns'].concat(last.map(([k,q])=>[k.n,S.ap[k.id]?'Yes':'No',q.W.toFixed(q.W<100?1:0),q.B.pg.toFixed(2),q.A<1e8?q.A.toFixed(q.A<10?1:0):'No flow',q.A?q.best[0]+(q.fit?'':' too small'):'None',q.n,gov&&gov[0]===k?'Yes':''].join('\t'))).join('\n'));
+{const x=EX.map(e=>[e,e[4]()]),w=Math.max(...x.map(([e,g])=>Math.abs(g/e[2]-1)*100));$('exT').textContent=`These ${x.length} worked examples run through the same code each time the page opens. The largest difference is ${nf(w,1)} %.`;
+$('ex').innerHTML=x.map(([e,g])=>{const d=e[2]<1?3:e[2]<10?2:e[2]<1000?1:0;return`<tr><td>${e[0]}<small>${e[1]}</small></td><td>${nf(e[2],d)} ${e[3]}</td><td>${nf(g,d)} ${e[3]}</td><td>${nf(Math.abs(g/e[2]-1)*100,1)} %</td></tr>`}).join('')}
+
+/* ---------- chart: required area against one input ---------- */
+const SW0={fireL:'c-lv',fireG:'c-D',blockG:'c-Wc',blockL:'c-Qr',cvf:'c-Cv',blow:'c-Cv',tube:'c-di',therm:'c-Lp',cool:'c-Qc',heat:'c-Ts',chk:'c-rt',run:'c-r1'};
+let swD=null,swG=null,swH=null;
+const swOpts=()=>K.f.filter(f=>!Array.isArray(f[2])&&!hidden(S.c[K.id]).includes(f[0])).map(f=>({k:'c-'+f[0],n:f[1],f})).concat([{k:'b-mawp',n:'Set pressure and MAWP together',f:BF[1]},{k:'b-bp',n:'Back pressure',f:BF[3]}]);
+const swKey=()=>{const o=swOpts(),k=S.sw[K.id]||SW0[K.id];return(o.find(x=>x.k===k)||o[0]).k};
+const nice=x=>{const e=10**Math.floor(Math.log10(x));return[1,1.5,2,2.5,3,4,5,6,8,10].find(m=>m*e>=x*.999)*e};
+function sweep(){const o=swOpts().find(x=>x.k===swKey()),[g,k]=[o.k[0],o.k.slice(2)],f=o.f,cur=boxOf[g]()[k],P=f[2]==='P',svg=$('sw'),w=svg.clientWidth,h=240;if(!w)return;
+  if(!swD||swD.k!==o.k||swD.id!==K.id||cur>swD.hi*1.001||cur<swD.lo*.999){let lo=Math.min(f[3],cur),hi=Math.max(f[4],cur);if(k==='bp')hi=Math.min(hi,S.b.mawp*1.05);else if(hi>4*Math.max(cur,lo*1.6))hi=nice(Math.max(3*cur,lo*4,f[5]*20));swD={k:o.k,id:K.id,lo,hi}}
+  const {lo,hi}=swD,run=x=>{const s={...S,b:{...S.b},c:{...S.c,[K.id]:{...S.c[K.id]}},sel:{...S.sel,[K.id]:'auto'}};if(k==='mawp'&&g==='b'){const r=s.b.op/s.b.set;s.b.set=s.b.mawp=x;s.b.op=r*x}else(g==='b'?s.b:s.c[K.id])[k]=x;return size(K,s,true)};
+  const N=w<500?34:52,pts=[];for(let i=0;i<=N;i++){const x=lo+(hi-lo)*i/N;pts.push([x,run(x).A])}
+  const n=R.n,fin=pts.map(p=>p[1]).filter(a=>a<1e8),ax=Math.max(1,...fin),ym=Math.min(Math.max(ax*1.1,R.inst<ax*3?R.inst*1.12:0,R.A<1e8?R.A*1.15:0),ORF[13][1]*n*1.3),pr=74,X=x=>6+(x-lo)/(hi-lo)*(w-pr-12),Y=a=>206-cl(a/ym,0,1.02)*196;
+  let s='',ly=-99;const inst=R.sel;
+  for(const q of ORF.filter(q=>q[1]*n<=ym).reverse()){const y=Y(q[1]*n),me=q===inst;s+=`<line x1="6" x2="${w-pr}" y1="${y}" y2="${y}" stroke="var(--${me?'ink':'rule'})" stroke-width="${me?2:1}"/>`;if(me||y-ly>15&&Math.abs(y-Y(inst[1]*n))>15){s+=`<text x="${w-pr+8}" y="${y+4.5}"${me?' style="fill:var(--ink);font-weight:600"':''}>${me?'Installed ':''}${n>1&&!me?n+' × ':''}${q[0]}</text>`;ly=y}}
+  s+=`<line x1="6" x2="${w-pr}" y1="206" y2="206" stroke="var(--mute)"/>`;
+  const fx=x=>{x=P?toU(x):x;const a=Math.abs(x);return nf(x,Math.abs(x-Math.round(x))<1e-6?0:a>=100?0:a>=10?1:2)},cv0=P?toU(1):1,sp=nice((hi-lo)*cv0/(w>420?5:4)),uu=P?' '+UN[S.unit]:f[2]?' '+f[2]:'';
+  for(let t=Math.ceil(lo*cv0/sp-1e-6)*sp,j=0;t<=hi*cv0*1.0001&&j<12;t+=sp,j++){const px=X(t/cv0),end=t+sp>hi*cv0*1.0001;s+=`<line x1="${px}" x2="${px}" y1="206" y2="211" stroke="var(--mute)"/><text x="${px}" y="226" text-anchor="${px<16?'start':'middle'}">${nf(t,sp<.1?2:sp<1?1:0)}${end?uu:''}</text>`}
+  let d='',on=false;for(const [x,a]of pts){if(a>=1e8||a>ym*1.02){on=false;continue}d+=(on?'L':'M')+X(x).toFixed(1)+' '+Y(a).toFixed(1);on=true}
+  s+=`<path d="${d}" fill="none" stroke="var(--on)" stroke-width="2.5" stroke-linejoin="round"/>`;
+  const cx=X(cur),cy=Y(Math.min(R.A,ym));s+=`<line x1="${cx}" x2="${cx}" y1="${cy}" y2="206" stroke="var(--on)" stroke-dasharray="3 4"/><circle cx="${cx}" cy="${cy}" r="8" fill="var(--${R.use>1?'red':'on'})" stroke="var(--bg)" stroke-width="3"/><g id="swH"></g>`;
+  svg.setAttribute('viewBox',`0 0 ${w} ${h}`);svg.innerHTML=s;swG={X,Y,lo,hi,f,g,k,P,w,pr,run,ym,fx};
+  $('swT').textContent=`${o.n} at ${fx(cur)}${P?' '+UN[S.unit]:f[2]?' '+f[2]:''} needs ${R.A?area(R.A)+' mm²':'no relief area'}${R.A&&R.A<1e8?', '+(R.fit?'a '+need(R):need(R))+' orifice':''}.`}
+{const sv=$('sw');let dn=false;const at=e=>{const b=sv.getBoundingClientRect(),q=swG,t=cl((e.clientX-b.left-6)/(q.w-q.pr-12),0,1),st=q.P&&S.unit==='psig'?1/PSI:q.f[5];return cl(Math.round((q.lo+(q.hi-q.lo)*t)/st)*st,q.lo,q.hi)};
+const put=e=>{const q=swG,x=at(e);clearUndo();setVal(q.g,q.k,+x.toFixed(5));show(q.g+'-'+q.k,x,q.P);later()};
+sv.addEventListener('pointerdown',e=>{if(!swG)return;dn=true;try{sv.setPointerCapture(e.pointerId)}catch(x){}put(e)});
+sv.addEventListener('pointermove',e=>{if(!swG)return;if(dn)return put(e);if(e.pointerType==='touch')return;const q=swG,x=at(e),r=q.run(x),H=$('swH');if(!H)return;const px=q.X(x),a=Math.min(r.A,q.ym),t=`${q.fx(x)} → ${r.A?area(r.A)+' mm², '+need(r):'no load'}`,wd=t.length*7+14,bx=cl(px-wd/2,0,q.w-wd);H.innerHTML=`<line x1="${px}" x2="${px}" y1="26" y2="206" stroke="var(--mute)" stroke-width="1"/><circle cx="${px}" cy="${q.Y(a)}" r="4.5" fill="var(--on)"/><rect x="${bx}" y="0" width="${wd}" height="24" rx="3" fill="var(--ink)"/><text x="${bx+wd/2}" y="16.5" text-anchor="middle" style="fill:var(--bg)">${t}</text>`});
+const off=()=>{dn=false};sv.addEventListener('pointerup',off);sv.addEventListener('pointercancel',off);sv.addEventListener('pointerleave',()=>{const H=$('swH');if(H&&!dn)H.innerHTML=''});
+$('swV').addEventListener('change',e=>{S.sw[K.id]=e.target.value;swD=null;sweep();save()})}
+
+/* ---------- dynamic model: compressed time, real capacity ratio ---------- */
+const sim={P:7,L:0,pop:false,up:false,u:0,t:0,lev:.5,hp:1,heat:0,burst:0,pops:[],hist:[],out:0,win:0,flare:0,wait:1,open:0,hold:0,torn:false,ko:.15};
+let paused=false,slow=false;const still0=matchMedia('(prefers-reduced-motion:reduce)');
+const P0=()=>Math.min(S.b.op,.92*S.b.set),HT=1.3,BR=2; /* hydrotest and rupture, as multiples of MAWP */
+function restart(){Object.assign(sim,{P:P0(),L:0,pop:false,up:false,u:0,t:0,lev:K.id==='blow'?.3:.5,hp:1,heat:0,burst:0,pops:[],hist:[],out:0,win:0,flare:0,wait:1.1,open:0,hold:0,torn:false});paused=false;$('bPa').setAttribute('aria-pressed',false);$('bPa').textContent='Pause';still()}
+function gate(){if(K.id==='blow')return sim.hp>0?.12:1;if(K.id==='blockL')return sim.lev<.97?0:1;if(K.id==='run'||K.fire)return cl(sim.heat*3,.25,1);return 1}
+function step(dt){const b=S.b,r=R,s=sim,set=b.set,lim=r.B.pg,re=.93*set,full=Math.max(1.1*set,set+.05),bad=r.ln&&r.ln.bad;
+  s.t+=dt;if(s.wait>0){s.wait-=dt;if(s.wait<=0)s.up=true}
+  s.u+=((s.up?1:0)-s.u)*Math.min(1,dt*4);s.heat=cl(s.heat+(s.up?.16:-.25)*dt,0,1);
+  if(K.id==='blockL')s.lev=cl(s.lev+(s.up?.2:-.12)*dt,.5,1);
+  if(K.id==='blow'){s.hp=cl(s.hp+(s.up?-.42:.2)*dt,0,1);s.lev=cl(s.lev+(s.up&&s.hp>0?.1:s.up?0:-.05)*dt,.3,.6)}
+  if(s.burst){s.burst+=dt;s.P=Math.max(0,s.P-dt*b.mawp*1.6);s.L+=(0-s.L)*Math.min(1,dt*8);s.pop=false;s.out=0;s.win=0}
+  else{let win=0;if(s.up){win=gate();if(!r.A){const top=r.at?S.c[K.id].ps:r.src??P0()*1.15;win*=cl((top-s.P)/(.3*set),0,1)}else if(r.at)win*=r.at(s.P)/Math.max(1e-6,r.at(lim));else if(r.src)win*=cl((r.src-s.P)/(.05*r.src),0,1)}
+    const c=r.ph==='liq'?Math.sqrt(Math.max(0,s.P-b.bp)/Math.max(.01,lim-b.bp)):(s.P+ATM)/(lim+ATM),RR=r.A?r.inst/r.A:20;s.out=s.L*c*RR;s.win=win;
+    const drain=s.up?0:cl((s.P-P0())/set*5,-1,1),haste=1+2*cl((s.P-lim)/(.2*b.mawp),0,1);
+    s.P=Math.max(.2,s.P+.1*set*haste*(win-Math.min(s.out,9)-drain)*dt);
+    s.hold-=dt;if(!s.pop&&s.hold<=0&&s.P>=set){s.pop=true;s.torn=true;s.open=0;s.pops.push(s.t)}
+    if(s.pop){s.open+=dt;if(s.P<=re)s.pop=false;else if(bad&&s.open>.13){s.pop=false;s.hold=.12}}
+    const Lt=s.pop?cl(.3+.7*(s.P-re)/(full-re),bad?.75:.3,1):0;s.L+=(Lt-s.L)*Math.min(1,dt*(bad?22:11));if(!s.pop&&s.L<.01)s.L=0;
+    if(s.P>=BR*b.mawp){s.burst=.001;s.P=BR*b.mawp}}
+  s.pops=s.pops.filter(t=>s.t-t<7);s.flare+=((s.L>.02?cl(s.L*(r.A?Math.min(1,.5+.5*r.inst/r.A):1),0,1):0)-s.flare)*Math.min(1,dt*3)}
+let stKey='';
+function status(){const s=sim,r=R,lim=r.B.pg,bad=r.ln&&r.ln.bad;let k,a,m;const P=x=>pS(x,pd());
+  if(s.burst){k='burst';a='Vessel failed';m=`Past ${BR} × MAWP. ${letter(r)} could not keep up.`}
+  else if(!s.up&&s.P>Math.max(P0()*1.05,S.b.set*.9)){k='hold';a='Clearing';m='Upset over. Pressure falls and the PSV reseats.'}
+  else if(!s.up){k='norm';a='Normal';m=`Running at ${P(P0())}. PSV closed.`}
+  else if(s.P>HT*S.b.mawp){k='over';a='Past hydrotest';m=`Above ${HT} × MAWP. Flanges can leak here.`}
+  else if(s.P>lim*1.004){k='over';a='Over limit';m=bad?`Chatter cuts the flow. Above the ${P(lim)} limit.`:`Above the ${P(lim)} limit with the valve open.`}
+  else if(bad&&s.pops.length>=2){k='chat';a='Chatter';m=bad==='in'?'The inlet pipe starves the valve, so it slams shut.':'Back pressure pushes the disc shut.'}
+  else if(s.pops.length>=3){k='chat';a=K.id==='therm'?'Popping':'Chatter';m=K.id==='therm'?'Short pops, normal for thermal relief.':'Too big for this load. It pops and slams shut.'}
+  else if(s.pop){k='hold';a='Relieving';m=r.use>1?'PSV open, but the load is more than it can pass.':`PSV open. Holding below the ${P(lim)} limit.`}
+  else if(!r.A&&s.t>7){k='norm';a='No relief';m=r.none}
+  else{k='rise';a='Rising';m=K.up+'.'}
+  if(k+a+m!==stKey){stKey=k+a+m;$('stat').dataset.s=k;$('st1').textContent=a;$('st2').textContent=m;$('bUp').textContent=s.up?'Clear upset':'Start upset'}}
+
+/* ---------- drawing kit ---------- */
+const cv=$('cv'),c=cv.getContext('2d'),tr=$('tr'),VW=600,VH=470,GY=425,TAU=Math.PI*2,NX=405,XL=-420,XR=1020; /* pipes run past the frame so wide screens show no cut ends */
+const Q={line:'#052a33',steel:'#e4ecec',shade:'#a9bdc0',glass:'#0d3d49',red:'#ff4d22',yel:'#ffc83a',water:'#54c4e6',oil:'#e8ab42',gas:'#ffe3a1',hot:'#ff7a35',steam:'#ffffff'};
+let sc=1,dt=0;const ph={},adv=(k,v)=>ph[k]=(ph[k]||0)+v*dt;
+const mix=(a,b,t)=>{t=cl(t,0,1);const h=x=>[1,3,5].map(i=>parseInt(x.slice(i,i+2),16)),p=h(a),q=h(b);return'#'+p.map((x,i)=>Math.round(x+(q[i]-x)*t).toString(16).padStart(2,'0')).join('')};
+const hs=(i,k)=>{const q=Math.sin((i+1)*k)*43758.5453;return q-Math.floor(q)};
+const G=Array.from({length:110},(_,i)=>({x:hs(i,12.9898),y:hs(i,78.233),a:i*2.4}));
+const B=Array.from({length:46},(_,i)=>({x:(i*.618+.1)%1,p:(i*.271)%1,r:1.6+(i%4)}));
+const line=(p,w,col)=>{c.beginPath();p.forEach((a,i)=>i?c.lineTo(a[0],a[1]):c.moveTo(a[0],a[1]));c.lineWidth=w;c.strokeStyle=col;c.lineJoin='round';c.lineCap='butt';c.stroke()};
+const box=(x,y,w,h,f)=>{c.beginPath();c.rect(x,y,w,h);if(f){c.fillStyle=f;c.fill()}c.stroke()};
+const pipe=(p,w=16)=>{line(p,w+3,Q.line);line(p,w,Q.steel);line(p,Math.max(4,w-7),Q.glass)};
+function flow(key,p,v,col,o={}){const gap=o.gap||17,r=o.r||3.2;let L=0;const s=[];for(let i=1;i<p.length;i++){const d=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);s.push([L,d,p[i-1],p[i]]);L+=d}
+  const off=adv(key,v);if(Math.abs(v)<.5&&!o.keep)return;c.fillStyle=col;c.beginPath();let i=0;for(let d=((off%gap)+gap)%gap;d<L;d+=gap){while(i<s.length-1&&d>s[i][0]+s[i][1])i++;const f=(d-s[i][0])/s[i][1],a=s[i][2],b=s[i][3],x=a[0]+(b[0]-a[0])*f,y=a[1]+(b[1]-a[1])*f;c.moveTo(x+r,y);c.arc(x,y,r,0,TAU)}c.fill()}
+function shell(x,y,w,h,v){c.beginPath();if(!v){const e=h*.25;c.moveTo(x+e,y);c.lineTo(x+w-e,y);c.ellipse(x+w-e,y+h/2,e,h/2,0,-Math.PI/2,Math.PI/2);c.lineTo(x+e,y+h);c.ellipse(x+e,y+h/2,e,h/2,0,Math.PI/2,Math.PI*1.5)}else{const e=w*.25;c.moveTo(x,y+e);c.ellipse(x+w/2,y+e,w/2,e,0,Math.PI,TAU);c.lineTo(x+w,y+h-e);c.ellipse(x+w/2,y+h-e,w/2,e,0,0,Math.PI)}c.closePath()}
+const stress=()=>sim.burst?1:cl((sim.P/R.B.pg-1)/(BR*S.b.mawp/R.B.pg-1),0,1);
+function gasDots(x,y,w,h,n,v,col,r=2.3){c.fillStyle=col;c.beginPath();for(let i=0;i<Math.min(n,G.length);i++){const g=G[i],X=x+g.x*w,Y=y+g.y*h;c.moveTo(X+r,Y);c.arc(X,Y,r,0,TAU);g.x=(g.x+Math.cos(g.a)*v*dt/w+1)%1;g.y=(g.y+Math.sin(g.a)*v*dt/h+1)%1}c.fill()}
+/* o: v vertical, lv level 0..1, liq colour, gas colour, sp gas speed, boil 0..1, tint, ins, main */
+function vessel(x,y,w,h,o={}){const m=o.main!==false,st=m?stress():0;if(st>.25){x+=Math.sin(sim.t*70)*st*2.2;y+=Math.cos(sim.t*83)*st*1.4}
+  if(o.ins){shell(x-7,y-7,w+14,h+14,o.v);c.fillStyle='#e6c766';c.fill();c.lineWidth=2;c.strokeStyle=Q.line;c.stroke()}
+  shell(x,y,w,h,o.v);const g=o.v?c.createLinearGradient(x,0,x+w,0):c.createLinearGradient(0,y,0,y+h),base=mix(o.tint||Q.steel,Q.red,st);g.addColorStop(0,base);g.addColorStop(1,mix(base,'#6f8a8e',.55));c.fillStyle=g;c.fill();c.lineWidth=2.5;c.strokeStyle=Q.line;c.stroke();
+  c.save();shell(x+7,y+7,w-14,h-14,o.v);c.fillStyle=Q.glass;c.fill();c.clip();
+  const pr=m?cl(sim.P/S.b.set,.1,1.8):.9;gasDots(x,y,w,h,Math.round(pr*w*h/520),(o.sp||26)*(m?.6+pr*.6:1),o.gas||Q.gas);
+  if(o.lv>0){const ly=y+h-7-(h-14)*cl(o.lv,0,1.03),t=sim.t;c.beginPath();c.moveTo(x,y+h);c.lineTo(x,ly);for(let i=0;i<=12;i++)c.lineTo(x+w*i/12,ly+Math.sin(t*3+i*1.1)*(1.4+(o.boil||0)*4));c.lineTo(x+w,y+h);c.closePath();const lg=c.createLinearGradient(0,ly,0,y+h);lg.addColorStop(0,o.liq||Q.oil);lg.addColorStop(1,mix(o.liq||Q.oil,'#3a2200',.35));c.fillStyle=lg;c.fill();
+    if(o.boil>.03){c.fillStyle='rgba(255,255,255,.8)';c.beginPath();const H=y+h-ly;for(let i=0;i<B.length*Math.min(1,o.boil*1.2);i++){const b=B[i];b.p=(b.p+dt*(.35+b.r*.08)*(.5+o.boil))%1;const X=x+8+b.x*(w-16)+Math.sin(b.p*9+i)*3,Y=y+h-b.p*H,rr=b.r*(.6+b.p*.9);c.moveTo(X+rr,Y);c.arc(X,Y,rr,0,TAU)}c.fill()}}
+  c.restore();shell(x+7,y+7,w-14,h-14,o.v);c.lineWidth=1.5;c.strokeStyle=Q.line;c.stroke()}
+function fire(x0,x1,h){const n=Math.max(4,Math.round((x1-x0)/26)),t=sim.t*7;if(h<4)return;[[1,'#e8330f'],[.72,'#ff7a1a'],[.42,'#ffd23f']].forEach(([k,col])=>{c.fillStyle=col;c.beginPath();for(let i=0;i<n;i++){const x=x0+(x1-x0)*(i+.5)/n,H=h*k*(.72+.28*Math.sin(t+i*2.1)+.12*Math.sin(t*1.9+i*4)),w=17*k+3,s=Math.sin(t*.8+i)*6;c.moveTo(x-w,GY+2);c.bezierCurveTo(x-w*1.1,GY-H*.45,x-3+s,GY-H*.55,x+s,GY-H);c.bezierCurveTo(x+4+s*.5,GY-H*.6,x+w*1.2,GY-H*.4,x+w,GY+2)}c.fill()})}
+function valve(x,y,open,o={}){const s=o.s||13;c.save();c.translate(x,y);c.beginPath();c.moveTo(-s,-s*.8);c.lineTo(s,s*.8);c.lineTo(s,-s*.8);c.lineTo(-s,s*.8);c.closePath();c.fillStyle=mix(Q.red,'#f3f8f8',open);c.fill();c.lineWidth=2.5;c.strokeStyle=Q.line;c.stroke();
+  if(o.act){const l=-s*2.1-open*5;line([[0,0],[0,l]],4,Q.line);c.beginPath();c.moveTo(-17,l);c.arc(0,l,17,Math.PI,TAU);c.closePath();c.fillStyle=Q.yel;c.fill();c.stroke()}else{const l=-s*1.6-open*6;line([[0,0],[0,l]],4,Q.line);line([[-11,l],[11,l]],5,Q.line)}c.restore()}
+function mark(x,y){const p=(sim.t*1.1)%1;if(sim.u<.05)return;c.globalAlpha=sim.u;c.strokeStyle=Q.red;c.lineWidth=3;c.beginPath();c.arc(x,y,20+p*14,0,TAU);c.globalAlpha=sim.u*(1-p);c.stroke();c.globalAlpha=1}
+const fz=n=>Math.max(n,12.5/sc);
+function txt(s,x,y,o={}){c.font=`${o.w||600} ${fz(o.z||15)}px "Barlow Condensed","Arial Narrow",sans-serif`;c.textAlign=o.a||'left';c.textBaseline='middle';if(o.bg){const w=c.measureText(s).width+12,h=fz(o.z||15)*1.35,X=o.a==='center'?x-w/2:o.a==='right'?x-w+6:x-6;c.fillStyle=o.bg;c.beginPath();c.rect(X,y-h/2,w,h);c.fill()}c.fillStyle=o.c||'#fff';c.fillText(s,x,y)}
+function sky(w,h,ox,oy){const g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,'#0b4c5a');g.addColorStop(1,'#4aa0a2');c.fillStyle=g;c.fillRect(0,0,w,h);c.setTransform(sc*dpr,0,0,sc*dpr,ox*dpr,oy*dpr);
+  c.fillStyle='#1d6a75';for(const [x,y,W]of[[-60,250,30],[-14,310,70],[70,205,18],[96,290,60],[170,330,90],[268,240,22],[300,300,80],[390,270,26],[470,225,20],[498,315,90],[600,250,34],[640,300,60]])c.fillRect(x,y,W,GY-y);c.fillStyle='#185e69';for(const y of[345,372])c.fillRect(-300,y,1200,6);for(let x=-290;x<900;x+=58)c.fillRect(x,345,5,80);
+  c.fillStyle='#06323c';c.fillRect(-400,GY,1500,300)}
+function gauge(){const x=72,y=70,r=50,mx=2.15*S.b.mawp,a=p=>Math.PI*.75+cl(p/mx,0,1.03)*Math.PI*1.5,lim=R.B.pg;c.beginPath();c.arc(x,y,r+5,0,TAU);c.fillStyle=Q.line;c.fill();c.beginPath();c.arc(x,y,r,0,TAU);c.fillStyle='#fff';c.fill();
+  for(const [p,q,col]of[[0,S.b.set,'#0f8a97'],[S.b.set,lim,Q.yel],[lim,mx,Q.red]]){c.beginPath();c.arc(x,y,r-9,a(p),a(q));c.lineWidth=9;c.strokeStyle=col;c.stroke()}
+  const h=a(HT*S.b.mawp);line([[x+Math.cos(h)*(r-15),y+Math.sin(h)*(r-15)],[x+Math.cos(h)*(r-3),y+Math.sin(h)*(r-3)]],2.5,Q.line);
+  const t=a(sim.P);line([[x-Math.cos(t)*10,y-Math.sin(t)*10],[x+Math.cos(t)*(r-13),y+Math.sin(t)*(r-13)]],3.5,Q.line);c.beginPath();c.arc(x,y,5,0,TAU);c.fillStyle=Q.line;c.fill();
+  txt(pS(sim.P,pd()),x,y+r+20,{a:'center',z:20,w:700})}
+/* two tanks on one scale: what comes in, and how much the open valve lets out */
+function bars(){const rr=R.A?R.inst/R.A:0,mx=Math.max(1,Math.min(rr,3.5)),H=90,y1=112;[['In',1,sim.win,Q.hot],['Out',Math.min(rr,mx),Math.min(sim.out,mx),Q.yel]].forEach(([t,cap,v,col],i)=>{const x=150+i*38,h=Math.max(10,H*cap/mx),f=cl(v/mx*H,0,h);c.lineWidth=2;c.strokeStyle=Q.line;c.fillStyle='rgba(5,42,51,.55)';c.beginPath();c.rect(x-10,y1-h,20,h);c.fill();c.fillStyle=col;c.fillRect(x-10,y1-f,20,f);c.strokeStyle='#cfe6e6';c.beginPath();c.moveTo(x-10,y1-h);c.lineTo(x-10,y1);c.lineTo(x+10,y1);c.lineTo(x+10,y1-h);c.stroke();txt(t,x,y1+16,{a:'center',z:15})})}
+function psv(x,y){const T=S.b.type,ln=R.ln,L=cl(sim.L+(ln&&ln.flutter&&!ln.bad&&sim.L>.1?.07*Math.sin(sim.t*62):0),0,1.05),i=ORF.indexOf(R.sel),bo=5+i*.92,yd=y-2-L*14,col=flowCol(),tx=T==='pilot'?x-86:x-34;
+  c.lineWidth=2.5;c.strokeStyle=Q.line;
+  if(T==='pilot'){ /* pilot, sense line and dome */
+    line([[x-22,y+42],[x-64,y+42],[x-64,y-60]],7,Q.line);line([[x-22,y+42],[x-64,y+42],[x-64,y-60]],3.5,Q.yel);line([[x-54,y-84],[x,y-84],[x,y-66]],7,Q.line);line([[x-54,y-84],[x,y-84],[x,y-66]],3.5,mix('#2b6a77',Q.yel,1-L));
+    c.lineWidth=2.5;c.strokeStyle=Q.line;box(x-77,y-104,26,46,Q.steel);box(x-70,y-114,12,10,Q.shade);const o=sim.pop?5:0;c.beginPath();for(let k=0;k<=8;k++)c[k?'lineTo':'moveTo'](x-64+(k%2?6:-6),y-98+k*(22-o)/8);c.lineWidth=2.4;c.strokeStyle='#8a6300';c.stroke();
+    c.lineWidth=2.5;c.strokeStyle=Q.line;const dome=(d)=>{c.beginPath();c.moveTo(x-36+d,y-34);c.lineTo(x-36+d,y-56);c.quadraticCurveTo(x-36+d,y-72+d,x-18,y-72+d);c.lineTo(x+18,y-72+d);c.quadraticCurveTo(x+36-d,y-72+d,x+36-d,y-56);c.lineTo(x+36-d,y-34);c.closePath()};dome(0);c.fillStyle=Q.steel;c.fill();c.stroke();dome(6);c.fillStyle=mix(Q.glass,'#c08a1c',1-L);c.fill()}
+  else{ /* bonnet and cap */box(x-22,y-106,44,72,Q.steel);c.fillStyle=Q.glass;c.fillRect(x-15,y-100,30,66);box(x-10,y-122,20,17,Q.shade);if(T==='bal'){line([[x+22,y-46],[x+36,y-46]],8,Q.line);line([[x+22,y-46],[x+36,y-46]],4,Q.steel)}}
+  c.lineWidth=2.5;c.strokeStyle=Q.line;
+  /* body */const bd=(d)=>{c.beginPath();c.moveTo(x-24+d,y+54);c.lineTo(x-24+d,y+18);c.quadraticCurveTo(x-42+d,y+8,x-42+d,y-12);c.quadraticCurveTo(x-42+d,y-36+d,x-20,y-36+d);c.lineTo(x+78,y-36+d);c.lineTo(x+78,y+10-d);c.lineTo(x+44,y+10-d);c.quadraticCurveTo(x+24-d,y+10,x+24-d,y+22);c.lineTo(x+24-d,y+54);c.closePath()};
+  bd(0);const g=c.createLinearGradient(0,y-36,0,y+54);g.addColorStop(0,'#ff6a42');g.addColorStop(1,'#c4300d');c.fillStyle=g;c.fill();c.stroke();bd(7);c.fillStyle=Q.glass;c.fill();
+  c.strokeStyle=Q.line;box(x-34,y+54,68,9,'#c4300d');box(x+78,y-42,9,58,'#c4300d');
+  if(T==='pilot'){c.fillStyle=mix(Q.glass,'#c08a1c',1-L);c.fillRect(x-bo-9,y-37,2*bo+18,10)}
+  /* nozzle */c.lineWidth=1.5;box(x-bo-5,y,5,56,Q.steel);box(x+bo,y,5,56,Q.steel);
+  /* flow */const v=L>.02?90+230*L:0;if(L>.02){const dots=Math.max(1,Math.round(bo/5));for(let j=0;j<dots;j++){const ox=dots>1?(j/(dots-1)-.5)*bo*1.3:0;flow('n'+j,[[x+ox,y+58],[x+ox,y+4]],v,col,{gap:13+j*3,r:2.9})}
+    flow('r1',[[x+bo+3,y-4],[x+30,y-14],[x+86,y-13]],v,col,{gap:11,r:3});flow('r2',[[x+bo+3,y-2],[x+34,y-4],[x+86,y-4]],v*1.1,col,{gap:14,r:2.6});flow('r3',[[x-bo-3,y-4],[x-29,y-12],[x-22,y-25],[x+20,y-25],[x+86,y-22]],v,col,{gap:13,r:2.8})}
+  c.strokeStyle=Q.line;c.lineWidth=2;
+  if(T==='pilot'){box(x-bo-8,yd-26,2*bo+16,26,'#fff');line([[x-bo-8,yd-19],[x+bo+8,yd-19]],2,Q.line)}
+  else{ /* disc, stem, spring */box(x-bo-7,yd-7,2*bo+14,7,'#fff');c.beginPath();c.moveTo(x-bo*.7-3,yd-7);c.lineTo(x-6,yd-17);c.lineTo(x+6,yd-17);c.lineTo(x+bo*.7+3,yd-7);c.closePath();c.fillStyle=Q.shade;c.fill();c.stroke();
+    line([[x,yd-14],[x,y-104-L*10]],4,'#fff');
+    if(T==='bal'){const a=y-37,e=yd-17;c.beginPath();for(const s of[-1,1])for(let j=0;j<=8;j++)c[j?'lineTo':'moveTo'](x+s*(j%2?15:8),a+(e-a)*j/8);c.lineWidth=2.6;c.strokeStyle='#bfe3e8';c.lineJoin='round';c.stroke()}
+    const s0=y-42-L*14,s1=y-97,n=6;c.beginPath();for(let k=0;k<=n*2;k++)c[k?'lineTo':'moveTo'](x+(k%2?11:-11),s0+(s1-s0)*k/(n*2));c.lineWidth=3.4;c.strokeStyle=Q.yel;c.lineJoin='round';c.stroke();line([[x-14,s0+2],[x+14,s0+2]],4,'#fff');line([[x-14,s1-1],[x+14,s1-1]],4,'#fff')}
+  /* tag */txt((R.n>1?R.n+'×':'')+R.sel[0],x+(T==='pilot'?42:29),y-(T==='pilot'?58:72),{z:36,w:700});
+  txt('Lift '+Math.round(cl(sim.L,0,1)*100)+' %',tx,y-88,{a:'right',z:18});if(L>.02&&R.A)txt(nf(Math.min(sim.out,9)*R.W,0)+' kg/h',tx,y-62,{a:'right',z:18,c:Q.yel})}
+function flowCol(){return{fireL:Q.gas,fireG:Q.hot,blockG:Q.gas,blockL:Q.oil,cvf:Q.gas,blow:Q.gas,tube:Q.hot,therm:Q.oil,cool:Q.gas,heat:Q.gas,chk:Q.oil,run:'#ff9a4a'}[K.id]}
+const lineCol=x=>x===2?Q.red:Q.yel;
+function discharge(y){const col=flowCol(),v=sim.L>.02?70+200*sim.L:0,ln=R.ln,w=ln&&ln.no?cl(20*Math.sqrt(ln.no/ln.fo),13,30):20,hot=ln&&(ln.bad==='out'||ln.o&&ln.o.ma>.7),run=(p)=>{if(hot)line(p,w+11,lineCol(ln.bad==='out'?2:1));pipe(p,w);flow('d1',p,v,col)};
+  if(R.ph==='vap'){c.fillStyle=Q.line;c.fillRect(545,56,16,GY-56);c.fillStyle=Q.shade;c.fillRect(548,56,10,GY-56);line([[540,GY],[553,250],[566,GY]],3,Q.line);run([[492,y],[553,y]]);
+    c.fillStyle=Q.line;c.fillRect(541,50,24,9);const f=sim.flare,t=sim.t*9,H=9+f*46;for(const [k,cc]of[[1,'#ff6a1f'],[.62,'#ffd23f']]){const h=H*k*(1+.1*Math.sin(t)),w=(5+f*13)*k,s=6*f+Math.sin(t*.7)*2;c.fillStyle=cc;c.beginPath();c.moveTo(553-w,50);c.bezierCurveTo(553-w*1.4,50-h*.5,553+s*.5,50-h*.6,553+s+4,50-h);c.bezierCurveTo(553+w*.9+s*.4,50-h*.55,553+w*1.4,50-h*.35,553+w,50);c.fill()}
+    txt('Flare',541,78,{a:'right',z:15})}
+  else{sim.ko=cl(sim.ko+(sim.L>.02?.03*sim.L:-.004)*dt,.15,.8);run([[492,y],[545,y],[545,186]]);vessel(510,176,70,96,{v:1,lv:sim.ko,liq:R.ph==='two'?'#ff9a4a':Q.oil,main:false,sp:10});line([[522,268],[522,300]],5,Q.line);line([[568,268],[568,300]],5,Q.line);line([[508,300],[582,300]],5,Q.line);txt(R.ph==='two'?'Catch tank':'KO drum',545,162,{a:'center',z:14,bg:'#0b4c5a'})}
+  if(ln&&ln.bad==='out'&&sim.L>.05&&R.ph==='vap')txt('Back pressure '+nf(ln.po,0)+' %',592,y+38,{a:'right',z:16,c:'#ffb39c',bg:'#0b4c5a'})}
+function riser(y,col){const ln=R.ln,w=ln&&ln.ni?cl(22*Math.sqrt(ln.ni/ln.fi),13,36):22,p=[[NX,180],[NX,y+4]];if(ln&&ln.pi>3)line(p,w+11,lineCol(ln.pi>7?2:1));pipe(p,w);flow('ri',[[NX,y+4],[NX,178]],sim.L>.02?60+190*sim.L:0,col||flowCol(),{gap:14})}
+function trimmings(){const ln=R.ln;if(+S.b.rd){c.lineWidth=2;c.strokeStyle=Q.line;box(NX-28,194,56,5,Q.shade);box(NX-28,203,56,5,Q.shade);if(!sim.torn){c.beginPath();c.moveTo(NX-12,203);c.quadraticCurveTo(NX,186,NX+12,203);c.lineWidth=4;c.strokeStyle=Q.yel;c.stroke()}else for(const s of[-1,1]){c.beginPath();c.moveTo(NX+s*12,203);c.quadraticCurveTo(NX+s*11,192,NX+s*5,184);c.lineWidth=3.5;c.strokeStyle=Q.yel;c.stroke()}}
+  if(ln&&ln.pi>3&&sim.L>.05)txt('Inlet loss '+nf(ln.pi,1)+' %',NX-44,190,{a:'right',z:17,c:ln.pi>7?'#ffb39c':Q.yel});
+  const lk=cl((sim.P/S.b.mawp-HT)/.5,0,1);if(lk>0&&!sim.burst){c.lineCap='round';for(const s of[-1,1])for(let i=0;i<7;i++){const t=(sim.t*2.6+i*.143)%1,a=-.5+i*.17,x=NX+s*36,y=187,d=(14+46*lk)*t;c.globalAlpha=(1-t)*(.5+.5*lk);c.beginPath();c.moveTo(x+s*d*.7,y-d*a*.7);c.lineTo(x+s*d,y-d*a);c.lineWidth=2+3*t;c.strokeStyle='#fff';c.stroke()}c.globalAlpha=1;c.lineCap='butt'}}
+const legs=(x0,x1,y)=>{for(const x of[x0,x1]){line([[x,y],[x,GY]],9,Q.line);line([[x,y],[x,GY]],5,Q.shade)}};
+const spin=(x,y,r,on,col)=>{adv('sp',on*9);c.beginPath();c.arc(x,y,r,0,TAU);c.fillStyle=col;c.fill();c.lineWidth=2.5;c.strokeStyle=Q.line;c.stroke();for(let i=0;i<5;i++){const a=(ph.sp||0)+i*TAU/5;c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+Math.cos(a+.5)*r*.6,y+Math.sin(a+.5)*r*.6,x+Math.cos(a)*r*.86,y+Math.sin(a)*r*.86);c.lineWidth=4;c.strokeStyle=Q.line;c.stroke()}};
+function lpVessel(o){legs(345,465,360);vessel(328,212,154,178,{v:1,...o})}
+/* the fired vessel follows its real position, size, level and height above grade */
+function fired(v,gas){const u=sim.u,vert=v.or==='v',o=gas?{gas:mix(Q.gas,Q.hot,sim.heat),sp:26+110*sim.heat,tint:mix(Q.steel,'#ff8a3c',sim.heat*.9)}:{lv:v.lv/100*(1-.28*sim.heat),boil:v.el<7.6?sim.heat:0,liq:Q.oil,sp:26+40*sim.heat,ins:v.F==='calc'||+v.F<1},fl=v.el>=7.6?52:(gas?118:+v.dr>50000?122:90);
+  if(vert){const w=cl(60+v.D*26,76,190),h=cl(100+v.L*12,112,196-v.el*6),x=NX-w/2,y=GY-20-v.el*6-h;riser(y);if(v.el>1.5)legs(x+w*.2,x+w*.8,y+h*.85);else{c.fillStyle=Q.line;c.fillRect(x+w*.14,y+h-14,w*.72,GY-y-h+14)}fire(x-34,x+w+34,fl*u);vessel(x,y,w,h,{v:1,...o});fire(x-32,x+8,fl*.62*u);fire(x+w-8,x+w+32,fl*.62*u);return[x,y,w,h]}
+  const h=cl(64+v.D*22,78,146),w=cl(130+v.L*26,180,440),x=500-w,y=Math.max(209,GY-44-v.el*12-h);riser(y);legs(x+w*.2,x+w*.8,y+h*.8);vessel(x,y,w,h,o);fire(x+6,x+w-6,fl*u);return[x,y,w,h]}
+function column(mode){const v=S.c[K.id],u=sim.u,cw=mode==='cool'?1-u*(v.ca==='fan'?.75:1):1,st=mode==='heat'?1+u*2.2:1;
+  pipe([[170,212],[NX,212],[NX,262]],20);flow('ov',[[190,212],[NX,212]],95*(mode==='heat'?st*.8:1),Q.gas);flow('ov2',[[NX,212],[NX,262]],mode==='cool'?90*cw:90,Q.gas,{gap:17});
+  pipe([[345,372],[270,372],[270,240],[190,240]],14);flow('rf',[[345,372],[270,372],[270,240],[190,240]],mode==='cool'?55*cw:55,Q.oil,{r:2.6});
+  pipe([[XR,274],[470,274]],13);pipe([[XR,300],[470,300]],13);flow('cw1',[[XR,274],[470,274]],90*cw,Q.water,{keep:1});flow('cw2',[[470,300],[XR,300]],90*cw,Q.hot,{keep:1});
+  c.strokeStyle=Q.line;c.lineWidth=2.5;box(340,258,132,58,Q.steel);c.fillStyle=mix('#7a2f1c',Q.glass,cw);c.fillRect(347,265,118,44);c.beginPath();for(let i=0;i<=8;i++){const X=465-i*14.5;i?c.lineTo(X,i%2?301:273):c.moveTo(X,273)}c.lineWidth=5;c.strokeStyle=mix('#8fa3a6',Q.water,cw);c.stroke();
+  pipe([[NX,316],[NX,345]],13);flow('cn',[[NX,316],[NX,345]],60*cw,Q.oil,{r:2.6});legs(362,452,380);vessel(342,342,134,52,{lv:mode==='cool'&&v.ca==='ref'?.4+.6*sim.heat:.5*(.35+.65*cw),main:false,sp:14});
+  if(mode==='cool'){if(v.ca==='ref')mark(270,372);else mark(540,287)}
+  c.fillStyle=Q.line;c.fillRect(134,GY-22,72,22);vessel(132,196,76,216,{v:1,lv:.2,boil:.35*st,sp:30*st});c.strokeStyle='rgba(255,255,255,.55)';c.lineWidth=2;for(let i=0;i<7;i++){const y=236+i*18;c.beginPath();c.moveTo(i%2?140:154,y);c.lineTo(i%2?186:200,y);c.stroke()}
+  pipe([[28,318],[62,318],[62,362]],14);flow('sm',[[XL,318],[62,318],[62,362]],60*st,Q.steam,{gap:mode==='heat'?17-6*u:17});pipe([[XL,318],[30,318]],14);flow('sm2',[[XL,318],[30,318]],60*st,Q.steam);
+  pipe([[100,392],[140,392]],12);pipe([[100,370],[140,370]],14);flow('rb',[[100,370],[140,370]],60*st,Q.gas);c.lineWidth=2.5;c.strokeStyle=Q.line;box(22,356,84,46,mix(Q.steel,Q.hot,mode==='heat'?u*.7:0));for(let i=0;i<3;i++)line([[30,368+i*11],[98,368+i*11]],4,mix('#c98b5a',Q.red,mode==='heat'?u:.2));line([[36,402],[36,GY]],6,Q.line);line([[92,402],[92,GY]],6,Q.line);
+  valve(28,318,mode==='heat'?.35+.65*u:.4,{act:1,s:11});if(mode==='heat')mark(28,318);riser(206)}
+const BX={fireL:[330,320],fireG:[405,300],tube:[300,300],therm:[290,318],cool:[170,300],heat:[170,300]};
+const SC={
+fireL(v){fired(v)},
+fireG(v){const [x,y,w,h]=fired(v,1);txt('Wall '+Math.round(v.To+(v.Tw-v.To)*sim.heat)+' °C',Math.max(120,x-46),y+(v.or==='v'?h*.4:-16),{a:'right',z:18,bg:'#0b4c5a'})},
+blockG(){const u=sim.u;pipe([[XL,360],[70,360]],18);flow('a',[[XL,360],[70,360]],110,Q.gas);pipe([[130,335],[190,335],[190,290],[332,290]],18);flow('b',[[130,335],[190,335],[190,290],[332,290]],120,Q.gas);pipe([[478,340],[XR,340]],18);flow('o',[[478,340],[XR,340]],120*(1-u),Q.gas,{keep:1});
+  c.beginPath();c.moveTo(58,322);c.lineTo(140,306);c.lineTo(140,402);c.lineTo(58,390);c.closePath();c.fillStyle=Q.shade;c.fill();c.lineWidth=2.5;c.strokeStyle=Q.line;c.stroke();spin(98,356,30,1,Q.steel);line([[66,392],[66,GY]],8,Q.line);line([[130,400],[130,GY]],8,Q.line);txt('Compressor',98,290,{a:'center',z:15});lpVessel({sp:30});valve(525,340,1-u,{s:15});mark(525,340);riser(212)},
+blockL(){const u=sim.u;pipe([[XL,385],[80,385]],18);const f=R.at?R.at(sim.P)/S.c.blockL.Qr:1;flow('a',[[XL,385],[80,385]],100*f,Q.oil,{keep:1});pipe([[104,365],[104,300],[332,300]],18);flow('b',[[104,365],[104,300],[332,300]],110*f,Q.oil,{keep:1});pipe([[478,350],[XR,350]],18);flow('o',[[478,350],[XR,350]],110*(1-u),Q.oil,{keep:1});spin(100,384,30,1,Q.steel);c.fillStyle=Q.line;c.fillRect(70,412,62,13);txt('Pump',142,384,{z:15});lpVessel({lv:sim.lev});valve(525,350,1-u,{s:15});mark(525,350);riser(212)},
+cvf(v){const u=sim.u,m=.35+u;pipe([[XL,330],[332,330]],20);flow('a',[[XL,330],[170,330]],90*m,Q.hot,{gap:18-6*u});flow('b',[[190,330],[332,330]],110*m,Q.gas,{gap:18-8*u,r:3+u*.8});if(v.by>0){pipe([[120,330],[120,384],[240,384],[240,330]],12);flow('bp',[[120,334],[120,384],[240,384],[240,334]],90*u,Q.hot,{r:2.6});valve(180,384,u,{s:9})}pipe([[478,350],[XR,350]],14);flow('o',[[478,350],[XR,350]],v.cr>0||u<.5?70:0,Q.gas,{keep:1});lpVessel({sp:28+26*u});valve(180,330,.35+.65*u,{act:1,s:18});c.setLineDash([5,5]);line([[180,280],[180,235],[250,235]],2.5,mix('#ffffff',Q.red,u));c.setLineDash([]);txt(u>.5?'Air lost':'Air',256,235,{z:16,c:u>.5?'#ffb39c':'#fff'});mark(180,330);txt(pS(v.pu,0),10,300,{z:16});riser(212)},
+blow(v){const u=sim.u,g=sim.hp<=0;pipe([[120,266],[120,345],[332,345]],18);const col=g?Q.hot:Q.oil;flow('b',[[120,266],[120,345],[332,345]],(g?230:90)*(.3+.7*u),col,{gap:g?12:17});legs(48,192,258);vessel(22,190,200,84,{lv:.5*sim.hp,main:false,gas:Q.hot,sp:40});txt('HP separator '+pS(v.pu,0),26,174,{z:15});lpVessel({lv:sim.lev*.8,sp:26+(g?34:0)});valve(225,345,.3+.7*u,{act:1,s:15});mark(225,345);riser(212);if(g&&u>.5)txt('Gas reaches the LP vessel',14,398,{z:16,c:'#ffd9a0',bg:'#0b4c5a'})},
+tube(v){const u=sim.u;const x=60,y=228,w=440,h=112;riser(y);legs(150,430,y+h-10);vessel(x,y,w,h,{lv:1.02,liq:'#2f9fc4',gas:'#bfe9f5'});c.save();shell(x+7,y+7,w-14,h-14);c.clip();c.fillStyle='#0a4a5c';c.fillRect(x,y,46,h);c.fillRect(x+w-46,y,46,h);gasDots(x,y,46,h,14,40,Q.hot);gasDots(x+w-46,y,46,h,14,40,Q.hot);for(let i=0;i<4;i++){const Y=y+24+i*21,br=i===1;const seg=br&&u>.02?[[x+46,250-u*7],[250+u*7,x+w-46]]:[[x+46,x+w-46]];for(const s of seg){line([[s[0],Y],[s[1],Y]],11,Q.line);line([[s[0],Y],[s[1],Y]],7,'#f0b07c')}flow('t'+i,br&&u>.02?[[x+46,Y],[250-7*u,Y]]:[[x+46,Y],[x+w-46,Y]],80+(br?120*u:0),'#b3360f',{gap:14,r:2.4});if(br&&u>.02)flow('t9',[[x+w-46,Y],[250+7*u,Y]],200*u,'#b3360f',{gap:14,r:2.4})}
+   if(u>.05){const Y=y+45;for(let j=0;j<7;j++)flow('j'+j,[[250,Y],[262+j*14,Y-30+(j%4)*18],[330+j*8,Y-24+(j%3)*14],[NX,y+10]],(150+j*18)*u,Q.hot,{gap:26+j*3,r:3+(j%3)})}c.restore();line([[x+46,y+4],[x+46,y+h-4]],5,Q.line);line([[x+w-46,y+4],[x+w-46,y+h-4]],5,Q.line);mark(250,y+45);txt('Tubes '+pS(v.pu,0),66,y+h+18,{z:16})},
+therm(v){const u=sim.u,sun=v.src==='sun',y=325,hh=30,x0=92,x1=508;if(sun){c.save();c.translate(262,150);const r=22+3*Math.sin(sim.t*2)*u;c.fillStyle='#ffd23f';for(let i=0;i<12;i++){c.rotate(TAU/12);c.fillRect(-3,-r-15-5*u,6,10)}c.beginPath();c.arc(0,0,r,0,TAU);c.fill();c.restore();if(u>.05)for(let i=0;i<7;i++){const X=130+i*54;if(X>NX-34&&X<NX+34)continue;const p=(sim.t*.6+i*.17)%1;c.globalAlpha=u*(1-Math.abs(p*2-1));line([[X,212+p*48],[X+6,224+p*48],[X-4,236+p*48],[X+3,248+p*48]],4,Q.yel);c.globalAlpha=1}}
+  riser(y-hh+2);for(const p of[150,300,450])line([[p,y+hh],[p,GY]],10,Q.line);line([[XL,y],[XR,y]],2*hh+5,Q.line);const g=c.createLinearGradient(0,y-hh,0,y+hh);g.addColorStop(0,'#fff');g.addColorStop(1,Q.shade);line([[XL,y],[XR,y]],2*hh,g);const st=stress();line([[x0,y],[x1,y]],2*hh,mix('#eef4f4',Q.red,st));line([[XL,y],[x0-22,y]],2*hh-14,'#7e6330');line([[x1+22,y],[XR,y]],2*hh-14,'#7e6330');line([[x0+14,y],[x1-14,y]],2*hh-14,mix(Q.oil,'#ff7a35',sim.heat*.7));
+  c.fillStyle='rgba(255,255,255,.75)';c.beginPath();const am=1+sim.heat*5*cl(sim.P/S.b.set,0,1.2);for(let i=0;i<84;i++){const X=x0+22+(i%28)*13.4+Math.sin(sim.t*(7+i%5)+i)*am,Y=y-14+Math.floor(i/28)*14+Math.cos(sim.t*(8+i%4)+i*2)*am;c.moveTo(X+2.6,Y);c.arc(X,Y,2.6,0,TAU)}c.fill();
+  valve(x0-4,y,1-u,{s:26});valve(x1+4,y,1-u,{s:26});if(!sun){line([[130,y+58],[380,y+58]],15,Q.line);line([[130,y+58],[380,y+58]],10,Q.hot);flow('hx',[[130,y+58],[380,y+58]],90,'#fff',{r:2.6});txt('Hot side still flowing',130,y+82,{z:15})}},
+cool(){column('cool')},heat(){column('heat')},
+chk(v){const u=sim.u,d=1-2*u,f=u>.5?140:75;pipe([[NX,385],[NX,402],[238,402]],18);flow('a',[[NX,385],[NX,402],[238,402]],75*d,Q.oil,{keep:1});pipe([[208,380],[208,290],[24,290]],18);flow('b',[[208,380],[208,290],[24,290]],f*d,u>.5?Q.hot:Q.oil,{keep:1});c.strokeStyle=Q.line;c.lineWidth=2.5;box(-10,196,38,190,Q.steel);c.fillStyle='#a04a18';c.fillRect(-10,203,31,176);txt(pS(v.pu,0)+' header',36,214,{z:16});spin(208,402,24,1-u,Q.steel);
+  box(92,268,48,44,Q.steel);c.fillStyle=Q.glass;c.fillRect(98,274,36,32);flow('ck',[[136,290],[98,290]],75*d,u>.5?Q.hot:Q.oil,{keep:1});c.save();c.translate(128,274);c.rotate(1.05-.55*u-.5*u*cl(v.rt-.1,0,.9));line([[0,0],[0,30]],5,mix('#ffffff',Q.red,u));c.restore();mark(116,290);txt('Check valve',116,330,{a:'center',z:15});lpVessel({lv:.5+.25*sim.heat});riser(212)},
+run(v){const u=sim.u,q=sim.heat,col=mix('#3fa6b8','#ff5a1f',q);const x=325,y=214,w=160,h=176;legs(345,465,350);shell(x-12,y+42,w+24,h-30,1);c.fillStyle=mix(Q.water,'#8a5a44',u);c.fill();c.lineWidth=2.5;c.strokeStyle=Q.line;c.stroke();pipe([[230,360],[316,360]],14);flow('cw',[[230,360],[316,360]],90*(1-u),Q.water,{keep:1});valve(262,360,1-u,{s:12});mark(262,360);
+  const l0=cl(v.m/v.rl/v.V,.15,.95);vessel(x,y,w,h,{v:1,lv:l0+(1-l0)*.92*q,liq:col,boil:.05+q*1.1,sp:26+80*q,gas:mix(Q.gas,Q.hot,q)});adv('ag',7);line([[350,196],[350,350]],5,'#fff');const a=Math.cos(ph.ag)*26;line([[350-a,350],[350+a,350]],7,'#fff');c.fillStyle=Q.yel;c.lineWidth=2.5;c.strokeStyle=Q.line;box(336,178,28,24,Q.yel);riser(y);txt(Math.round(v.T-60+(60+(R.dT||0))*q)+' °C',300,250,{a:'right',z:26,w:700,c:q>.6?'#ffb39c':'#fff'})}
+};
+function burst(){const t=sim.burst,[x,y]=BX[K.id]||[405,300];const k=cl(t*2.2,0,1),f=cl(1.6-t*.7,0,1);if(!f)return;c.globalAlpha=f;for(const [r,col]of[[1,'#ff6a1f'],[.7,'#ffd23f'],[.42,'#ffffff']]){c.fillStyle=col;c.beginPath();for(let i=0;i<28;i++){const a=i*TAU/28,R0=(i%2?62:118+(i*37%30))*r*k;c.lineTo(x+Math.cos(a)*R0,y+Math.sin(a)*R0*.8)}c.closePath();c.fill()}c.globalAlpha=1}
+
+/* ---------- render loop ---------- */
+let dpr=1,W=0,H=0;
+function fit(){dpr=Math.min(2,devicePixelRatio||1);W=cv.clientWidth;H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;sc=Math.min(W/VW,H/VH);$('st2').style.minHeight=(VH-GY)*sc+'px';tr.width=tr.clientWidth*dpr;tr.height=tr.clientHeight*dpr;if(R)sweep();still(true)}
+function draw(){if(!W)return;c.setTransform(dpr,0,0,dpr,0,0);sky(W,H,(W-VW*sc)/2,H-VH*sc);const v=S.c[K.id];discharge(116);SC[K.id](v);psv(NX,128);trimmings();if(sim.burst)burst();gauge();bars()}
+let topP=0;
+function trend(){const x=tr.getContext('2d'),w=tr.clientWidth,h=tr.clientHeight,b=S.b,lim=R.B.pg,want=Math.max(1.42*b.mawp,...sim.hist.map(q=>q[1]*1.05));topP=topP>1.42*b.mawp*.99&&topP<3*b.mawp?topP+(want-topP)*(still0.matches?1:.12):want;const mx=topP,mn=.5*Math.min(b.set,b.op/.62),st=getComputedStyle(tr),Y=p=>h-6-(cl(p,mn,mx)-mn)/(mx-mn)*(h-14),pad=w<500?116:140,X=t=>(w-pad)*(1-(sim.t-t)/30);
+  x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,w,h);const ink=st.color,dark=matchMedia('(prefers-color-scheme:dark)').matches&&document.documentElement.dataset.theme!=='light'||document.documentElement.dataset.theme==='dark',red=dark?'#ff7a55':'#cf3510',tl=dark?'#7fd0d6':'#0b5563';
+  x.font='500 13px Barlow,sans-serif';x.textBaseline='middle';const rows=[[HT*b.mawp,'Hydrotest '+nf(toU(HT*b.mawp),pd()),red],[lim,'Limit '+nf(toU(lim),pd()),red],[b.set,'Set '+nf(toU(b.set),pd()),ink],[.93*b.set,'Reseat '+nf(toU(.93*b.set),pd()),ink]];
+  /* push labels apart so that none overlap */const ys=rows.map(r=>Y(r[0]));for(let i=1;i<4;i++)ys[i]=Math.max(ys[i],ys[i-1]+15);const ov=ys[3]-(h-8);if(ov>0)for(let i=3;i>=0;i--)ys[i]=Math.min(ys[i],h-8-(3-i)*15);
+  rows.forEach(([p,l,col],i)=>{const y=Y(p);x.strokeStyle=col;x.globalAlpha=.55;x.lineWidth=1;x.setLineDash([4,4]);x.beginPath();x.moveTo(0,y);x.lineTo(w-pad+4,y);x.stroke();x.setLineDash([]);x.globalAlpha=1;x.fillStyle=col;x.fillText(l,w-pad+10,ys[i])});
+  const a=sim.hist;if(a.length>1){x.beginPath();a.forEach((q,i)=>i?x.lineTo(X(q[0]),Y(q[1])):x.moveTo(X(q[0]),Y(q[1])));x.lineWidth=2.5;x.strokeStyle=tl;x.lineJoin='round';x.stroke();const q=a[a.length-1];x.beginPath();x.arc(X(q[0]),Y(q[1]),4.5,0,TAU);x.fillStyle=q[1]>lim?red:tl;x.fill()}}
+let hAcc=0;function advance(d){const n=Math.max(1,Math.ceil(d/.004));for(let i=0;i<n;i++)step(d/n);hAcc+=d;if(hAcc>.05){hAcc=0;sim.hist.push([sim.t,sim.P]);while(sim.hist.length&&sim.t-sim.hist[0][0]>30)sim.hist.shift()}}
+function paint(){draw();trend();status()}
+let raf=0,lastT=0,seen=true;
+function loop(t){raf=0;const d=Math.min(.05,(t-lastT)/1000||0)*(slow?.25:1);lastT=t;if(!paused){dt=d;advance(d)}else dt=0;paint();run()}
+function run(){if(!raf&&seen&&!document.hidden&&!still0.matches)raf=requestAnimationFrame(loop)}
+/* reduced motion: jump to the settled state and draw one frame */
+function still(size){if(!still0.matches||!R||!W)return;if(!size)for(let i=0;i<240;i++)advance(.05);dt=0;for(const k in ph)ph[k]+=5;paint()}
+$('bUp').onclick=()=>{if(sim.burst)restart();sim.up=!sim.up;sim.wait=0;if(paused)$('bPa').click();still()};
+$('bRe').onclick=restart;
+$('bPa').onclick=()=>{paused=!paused;$('bPa').setAttribute('aria-pressed',paused);$('bPa').textContent=paused?'Resume':'Pause'};
+const stage=$('stick');if(document.fullscreenEnabled&&stage.requestFullscreen){$('bFu').hidden=false;$('bFu').onclick=()=>stage.requestFullscreen().catch(()=>{$('bFu').textContent='Not available here'})}
+$('bSl').onclick=()=>{slow=!slow;$('bSl').setAttribute('aria-pressed',slow)};
+const vis=new IntersectionObserver(e=>{seen=e[0].isIntersecting;lastT=performance.now();run()});vis.observe($('stick'));
+document.addEventListener('visibilitychange',()=>{lastT=performance.now();run()});
+const ro=new ResizeObserver(fit);ro.observe(cv);
+window.psv={sim,get R(){return R},get S(){return S},pick,advance,paint,refresh,setDt:x=>dt=x};
+function boot(d){merge(d);$('unit').value=S.unit;K=kase();refresh();drawInputs();fit();restart();const b=$('cases').querySelector('[aria-pressed=true]');if(b)$('cases').scrollLeft=b.offsetLeft-$('cases').offsetLeft-24;run()}
+const hot=window.claude&&window.claude.hot;if(hot&&hot.snapshot)hot.snapshot(()=>S);
+if(hot&&hot.ready)hot.ready(d=>boot(d));else boot(hot&&hot.data);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Heat exchanger simulator</title>
+<meta name="claude:search" content="Interactive shell-and-tube heat exchanger simulator for people learning process engineering. A cutaway shows hot and cold fluid coloured by temperature with moving flow arrows, a touch probe for local temperatures, and live temperature profile, thermal resistance and operating window charts. Change flows, fluids, baffles, tube passes, fouling and valves, or work through fifteen predict-try-explain experiments on LMTD, F factor, temperature cross, fouling, steam and thermal relief. Sky-blue and yellow cutaway training-model style.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap">
+<style>
+/* sky blue ground, canary yellow for cut metal and anything switched on; red to blue is only ever temperature */
+:root{color-scheme:light dark;--sky:light-dark(#8fd0f0,#1a4f6e);--floor:light-dark(#7dbad9,#153f59);--ink:light-dark(#0b2434,#eaf5fb);--ink2:light-dark(#35546a,#b3cddb);--paper:light-dark(#fff,#0d2c3f);--wash:light-dark(#edf6fb,#14394f);--line:light-dark(#c3d8e4,#2b5168);--panel:light-dark(#0b2434,#071b28);--cut:#ffd21f;--on:#0b2434;
+--hot:light-dark(#d9341f,#e5573f);--cold:light-dark(#1877b8,#3d94d6);--alarm:light-dark(#c62d18,#ff8c76);--grid:light-dark(#e4edf2,#1c4257);--axis:light-dark(#9db4c1,#5d8299);--steel:light-dark(#8397a3,#8fa9b8);--shade:light-dark(rgba(11,36,52,.08),rgba(160,205,230,.12))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--sky);color:var(--ink);font:16px/1.5 Barlow,"Helvetica Neue",Arial,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+h1,h2,h3,p{margin:0}h1,h2,h3,.k,.tag,button,output,dt{font-family:"Barlow Semi Condensed",Barlow,"Arial Narrow",Arial,sans-serif}
+button{font-size:16px;font-weight:600;line-height:1.15;color:var(--ink);background:var(--paper);border:1.5px solid var(--line);border-radius:5px;padding:8px 13px;min-height:44px;cursor:pointer;touch-action:manipulation}
+button:hover{border-color:var(--ink)}button[aria-pressed=true],button[aria-checked=true],.go{background:var(--cut);color:var(--on);border-color:var(--on)}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--cold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;align-items:center;gap:8px 22px;padding:10px 16px;flex-wrap:wrap}.top h1{font-size:clamp(22px,2.6vw,32px);font-weight:700;line-height:1.05}
+.how{flex:1 1 300px;line-height:1.3;color:var(--ink2);max-width:56ch}.clock{display:flex;gap:6px;margin-left:auto}.clock button{min-height:40px;padding:6px 13px;font-size:15px}
+@media (max-width:639px){.how{display:none}.top{padding:7px 12px;flex-wrap:nowrap}.top h1{font-size:clamp(17px,5.2vw,23px)}.clock button{padding:6px 11px}}
+</style>
+<header class="top"><h1>Heat exchanger simulator</h1><p class="how">Move a slider and watch the colours. Touch the shell to read the temperatures there. Tap a label to learn about that part.</p>
+<div class="clock"><button id="play" aria-pressed="false">Pause</button><button id="reset">Reset</button></div></header>
+
+<style>
+.rig{display:grid;gap:12px;padding:0 0 18px}.machine{position:relative;container-type:inline-size}.stage{position:relative;height:var(--sh);overflow:hidden}.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.tag{position:absolute;left:0;top:0;min-height:0;padding:2px 7px 3px;font-size:14px;font-weight:600;line-height:1.15;border:1.3px solid #0b2434;border-radius:3px;background:#fff;color:#0b2434;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tag::after{content:"";position:absolute;inset:-9px -4px}.tag:hover,.tag[aria-expanded=true]{background:var(--cut);border-color:#0b2434}.tag.h{background:#c22c18;color:#fff}.tag.c{background:#125f96;color:#fff}.tag:is(.h,.c):is(:hover,[aria-expanded=true]){background:var(--cut);color:#0b2434}
+#probe{position:absolute;z-index:3;display:grid;grid-template-columns:auto auto;gap:0 12px;padding:6px 10px 7px;border-radius:4px;background:#0b2434;color:#fff;font-size:14px;line-height:1.35;white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums}#probe[hidden]{display:none}#probe b{text-align:right;font-weight:600}#cv{touch-action:pan-y}.lg{display:inline-flex;align-items:center;gap:5px;margin-right:9px}.lg svg{width:17px;height:17px}
+.pop{position:absolute;z-index:5;width:min(310px,calc(100% - 20px));padding:13px 15px 14px;background:var(--paper);color:var(--ink);border:1.5px solid #0b2434;border-radius:5px;font-size:15px;line-height:1.42}
+.pop h3{font-size:18px;padding-right:34px;line-height:1.2;margin-bottom:4px}.pop button{position:absolute;right:3px;top:3px;min-height:40px;width:40px;padding:0;border:0;background:none;color:inherit;font-size:22px}
+.pop dl{display:grid;grid-template-columns:auto auto;gap:1px 14px;margin:8px 0 0;font-variant-numeric:tabular-nums}.pop dt{font:inherit;color:var(--ink2)}.pop dd{margin:0;font-weight:600;text-align:right}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:6px 18px;background:var(--floor);padding:4px 14px 7px;min-height:46px;flex-wrap:wrap}
+.state{font:600 17px/1.2 "Barlow Semi Condensed",Barlow,sans-serif;display:flex;align-items:center;gap:9px}.state::before{content:"";width:12px;height:12px;border-radius:50%;border:2px solid currentColor;background:var(--paper);flex:none}
+.state[data-l="1"]::before{background:var(--cut)}.state[data-l="2"]{background:var(--alarm);color:light-dark(#fff,#0b2434);padding:4px 11px 5px 9px;border-radius:4px}.state[data-l="2"]::before{border:0;background:currentColor;border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%);width:14px}
+.key{display:flex;align-items:center;gap:7px;font:500 15px/1.2 "Barlow Semi Condensed",Barlow,sans-serif;white-space:nowrap}.key i{width:clamp(70px,17cqi,150px);height:11px;border-radius:6px;border:1.3px solid #0b2434}
+.kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--panel);color:#fff;gap:0 1px}.k{padding:6px 11px 7px;font-variant-numeric:tabular-nums}.k span{display:block;font-size:14px;line-height:1.2;color:#b5cfdd;white-space:nowrap}.k b{font-size:24px;font-weight:600;line-height:1.1;white-space:nowrap}.k small{font-size:14px;font-weight:500;color:#d5e5ee;margin-left:3px}
+.k.bad{background:#b52814}.k.bad :is(span,small){color:#fff}
+.card{background:var(--paper);padding:13px 15px 15px;border-radius:6px}.card h2{font-size:20px;line-height:1.2}
+.chart{display:flex;flex-direction:column}.chart header{display:flex;justify-content:space-between;align-items:center;gap:6px 10px;margin-bottom:4px;flex-wrap:wrap}
+.seg{display:inline-flex}.seg button{border-radius:0;margin-left:-1.5px;min-height:40px;padding:6px 10px;font-size:15px}.seg button:first-child{border-radius:5px 0 0 5px;margin:0}.seg button:last-child{border-radius:0 5px 5px 0}.seg [aria-checked=true]{position:relative;z-index:1}
+.plot{flex:1;min-height:var(--ch);position:relative}.plot svg{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y;cursor:crosshair}.plot text{font:500 14px "Barlow Semi Condensed",Barlow,sans-serif;fill:var(--ink2)}.plot .b{font-weight:600;fill:var(--ink)}
+.res{display:grid;gap:9px;padding-top:6px}.res div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 10px;font-size:15px;line-height:1.25}.res b{font-variant-numeric:tabular-nums}.res i{grid-column:1/-1;height:15px;border-radius:0 4px 4px 0;min-width:2px;background:var(--c)}
+.tip{font-size:15px;line-height:1.38;color:var(--ink2);min-height:4.2em;margin-top:5px}.tip b{color:var(--ink)}
+.controls h3{font-size:16px;color:var(--ink2);margin:11px 0 0;padding-top:9px;border-top:1.5px solid var(--line)}.controls h3:first-of-type{margin-top:3px;padding:0;border:0}
+div.c{margin:4px -7px 0;padding:3px 7px 2px;border-radius:5px}.c[hidden]{display:none}.c.use{background:var(--cut);color:var(--on)}.c>div:first-child{display:flex;justify-content:space-between;gap:8px;align-items:baseline;line-height:1.25}.c label,.c .lb{font-weight:500}.c output{font-weight:600;font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sl{position:relative;height:30px}.sl::before{content:"";position:absolute;left:calc(12px + (100% - 24px)*var(--d));top:3px;height:24px;width:2px;margin-left:-1px;background:currentColor;opacity:.4}
+input[type=range]{-webkit-appearance:none;appearance:none;position:relative;width:100%;height:30px;margin:0;background:none;cursor:pointer;touch-action:pan-y}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--ink) calc(12px + (100% - 24px)*var(--v)),var(--line) 0)}input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--ink) calc(12px + (100% - 24px)*var(--v)),var(--line) 0)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-9px;border-radius:50%;background:var(--cut);border:2.5px solid #0b2434}input[type=range]::-moz-range-thumb{width:19px;height:19px;border-radius:50%;background:var(--cut);border:2.5px solid #0b2434}
+.c.use input::-webkit-slider-runnable-track{background:linear-gradient(90deg,#0b2434 calc(12px + (100% - 24px)*var(--v)),#c79c00 0)}.c.use input::-moz-range-track{background:linear-gradient(90deg,#0b2434 calc(12px + (100% - 24px)*var(--v)),#c79c00 0)}.c.use input::-webkit-slider-thumb{background:#fff}.c.use input::-moz-range-thumb{background:#fff}
+.c .seg{display:flex;margin:5px 0 4px}.c .seg button{flex:1 1 auto;padding-inline:4px}.c.use .seg button{background:#fff;color:#0b2434}.c.use .seg [aria-checked=true]{background:#0b2434;color:#fff}
+.gh{display:flex;justify-content:space-between;align-items:center;gap:8px 18px;margin-bottom:8px;flex-wrap:wrap}.pick{display:flex;gap:6px;flex:1 1 300px;max-width:430px}.pick select{flex:1;font:600 16px "Barlow Semi Condensed",Barlow,sans-serif;color:var(--ink);background:var(--paper);border:1.5px solid var(--line);border-radius:5px;min-height:44px;padding:4px 8px}.pick button{width:44px;padding:0}
+.gb{display:grid;gap:12px 26px}.gb h3{font-size:19px;line-height:1.2;margin-bottom:3px}.gb p{line-height:1.45;max-width:66ch}.opts{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}.opts button{text-align:left;font-weight:500}
+.opts .hit{background:var(--wash);border-color:var(--cold);opacity:1}.opts .hit::before{content:"✓ ";font-weight:700}.opts .miss::before{content:"✗ ";font-weight:700}.opts .miss{border-style:dashed;opacity:.75}.opts [aria-pressed=true]{opacity:1}
+.act{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.job{padding:10px 13px 12px;background:var(--wash);border-radius:4px;align-self:start}
+.ba{display:grid;grid-template-columns:minmax(0,1.3fr) auto 1em auto;gap:3px 8px;font-variant-numeric:tabular-nums;margin-bottom:9px;justify-content:start}.ba span:nth-child(4n+2){text-align:right;color:var(--ink2)}.ba b{text-align:right}
+.swap{display:none}
+@media (min-width:640px){.view{grid-area:m}.chart{grid-area:chart}.guide{grid-area:guide}.controls{grid-area:controls}.maths{grid-area:maths}.gb{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}}
+@media (min-width:640px) and (max-width:1079px){.rig{--sh:clamp(230px,37vh,360px);--ch:270px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"m m" "guide guide" "controls chart" "maths maths"}.maths{margin:0 14px}.view{position:sticky;top:0;z-index:4;background:var(--sky);box-shadow:0 3px 0 rgba(11,36,52,.18)}.guide{margin:0 14px}.controls{margin-left:14px}.chart{margin-right:14px;align-self:start}.plot{flex:none;height:var(--ch)}}
+@media (min-width:640px) and (max-width:1079px) and (max-height:560px){.view{position:static}}
+@media (min-width:1080px){.rig{--ch:262px;--sh:clamp(340px,calc(100vh - 330px),500px);gap:12px 14px;padding:0 14px 20px;grid-template-columns:clamp(262px,22vw,304px) minmax(0,1fr) clamp(320px,27.5vw,430px);grid-template-areas:"controls m chart" "controls guide guide" "controls maths maths";grid-template-rows:auto auto 1fr}.controls{align-self:start}.kpi{border-radius:0 0 6px 6px}}
+@container (min-width:900px){.kpi{grid-template-columns:repeat(8,minmax(0,1fr))}}
+@media (max-width:639px){.rig{--sh:clamp(200px,31vh,290px);--ch:calc(var(--sh) - 14px);gap:0}.view{position:sticky;top:0;z-index:4;background:var(--sky);box-shadow:0 3px 0 rgba(11,36,52,.18)}
+.swap{display:inline-flex;flex:none}.swap button{min-height:34px;padding:4px 10px;font-size:14px}.bar{padding:4px 10px 5px;min-height:42px;flex-wrap:nowrap;gap:8px}.state{font-size:15.5px;line-height:1.12}.bar .key{display:none}
+.k{padding:3px 8px}.k span{font-size:13px;line-height:1.15}.k b{font-size:18px;line-height:1.08}.k small{font-size:13px;margin-left:2px}
+.chart{padding:7px 8px 0;border-radius:0}.chart header{margin:0}.chart h2{display:none}.chart .seg{width:100%}.chart .seg button{flex:1;min-height:36px;font-size:14px;padding:3px 6px}.plot{height:calc(var(--sh) - 48px);min-height:0;flex:none}.view[data-v=machine] .chart,.view[data-v=chart] .stage{display:none}.chart .tip{display:none}.res{gap:0;padding:8px 4px 0;height:100%;align-content:space-evenly}.res div{grid-template-columns:7.6em minmax(0,1fr) 3em;align-items:center}.res i{grid-column:2;grid-row:1}.res b{text-align:right}
+.guide,.controls,.maths{border-radius:0;padding:14px 14px 18px}.maths{border-top:8px solid var(--sky)}.guide{border-bottom:8px solid var(--sky)}.tag{font-size:13px;padding:1px 5px 2px}.pop{left:10px!important;right:10px;width:auto;top:calc(var(--sh) + 6px)!important;box-shadow:0 6px 0 rgba(11,36,52,.2)}.sl,input[type=range]{height:38px}.sl::before{top:7px}}
+.keym{display:none}@media (max-width:639px){.keym{display:flex;padding:9px 14px;flex-wrap:wrap;gap:4px 8px;background:var(--floor)}.keym p{width:100%;line-height:1.25;white-space:normal}#probe{font-size:13px;line-height:1.25;padding:4px 8px 5px;gap:0 9px}.keym i{width:110px}}
+</style>
+<style>
+.band{padding:clamp(26px,4vw,52px) max(16px,calc((100vw - 1200px)/2))}.band>h2,.two h2{font-size:clamp(26px,3vw,36px);line-height:1.08;margin-bottom:6px;font-weight:700}.band p{max-width:68ch}
+.words,.types{background:var(--paper)}.card.maths h2{font-size:clamp(22px,2.2vw,28px)}.eq{display:grid;margin-top:10px}.eq>div{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.7fr) minmax(0,2.3fr) minmax(0,.9fr);gap:3px 20px;padding:9px 0;border-top:1.5px solid var(--line);align-items:baseline}.eq span:first-child{font-weight:600}.eq .n{color:var(--ink2);font-variant-numeric:tabular-nums}.eq .r{font:600 20px/1.2 "Barlow Semi Condensed",Barlow,sans-serif;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.eq sub,.eq sup{font-size:.74em;line-height:0}
+@media (max-width:860px){.eq>div{grid-template-columns:minmax(0,1fr) auto}.eq :is(.f,.n){grid-column:1/-1}.eq span:first-child{order:-2}.eq .r{order:-1}}
+</style>
+<main class="rig">
+  <div class="view" id="view" data-v="machine">
+    <section class="machine" aria-label="Cutaway of the heat exchanger">
+      <div class="stage" id="stage"><canvas id="cv" role="img" aria-label="Animated cutaway of a shell-and-tube heat exchanger, coloured by temperature"></canvas><div id="tags"></div><div id="probe" hidden></div></div>
+      <div class="pop" id="pop" role="dialog" hidden></div><div id="cslot"></div>
+      <div class="bar"><div class="state" id="state" role="status">Running normally</div><div class="key"><span class="lg"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M14 8 3 2.500 6 8 3 13.500Z" fill="#fff" stroke="#0b2434" stroke-width="1.600" stroke-linejoin="round"/></svg><span class="wa"></span></span><span class="lg"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M14 8 3 2.500 6 8 3 13.500Z" fill="#0b2434" stroke="#fff" stroke-width="1.600" stroke-linejoin="round"/></svg><span class="da"></span></span><span>10 °C</span><i class="ramp"></i><span>180 °C</span></div>
+        <div class="seg swap" role="radiogroup" aria-label="View"><button role="radio" aria-checked="true" data-view="machine">Machine</button><button role="radio" aria-checked="false" data-view="chart">Chart</button></div></div>
+      <div class="kpi" id="kpi"></div>
+    </section>
+  </div>
+  <div class="key keym"><span class="lg"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M14 8 3 2.500 6 8 3 13.500Z" fill="#fff" stroke="#0b2434" stroke-width="1.600" stroke-linejoin="round"/></svg><span class="wa"></span></span><span class="lg"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M14 8 3 2.500 6 8 3 13.500Z" fill="#0b2434" stroke="#fff" stroke-width="1.600" stroke-linejoin="round"/></svg><span class="da"></span></span><p>Tap the shell to read the temperatures there, or a label to learn about that part.</p><span>10 °C</span><i class="ramp"></i><span>180 °C</span></div>
+  <section class="card guide" id="guide" aria-label="Experiments"></section>
+  <section class="card controls" id="controls" aria-label="Controls"></section>
+  <section class="card chart" id="chart" aria-label="Live chart"><header><h2 id="ctitle"></h2><div class="seg" id="cmode" role="radiogroup" aria-label="Chart"><button role="radio" data-c="temp" aria-checked="true">Temperature</button><button role="radio" data-c="res" aria-checked="false">Resistance</button><button role="radio" data-c="win" aria-checked="false">Water flow</button></div></header>
+    <div class="plot" id="plot"></div><p class="tip" id="tip"></p></section>
+  <section class="card maths" id="maths"><h2>The numbers behind this moment</h2><p id="mlead"></p><div class="eq" id="eq"></div></section>
+</main>
+
+<style>
+.two{display:grid;gap:22px 48px;align-items:center}@media (min-width:760px){.two{grid-template-columns:minmax(0,5fr) minmax(0,6fr)}}.two svg{display:block;width:100%;max-width:470px;margin:auto}.two svg text{font:600 13px "Barlow Semi Condensed",Barlow,sans-serif;fill:var(--ink)}
+.put{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:16px 26px;margin-top:18px}.put h3{font-size:19px;padding-top:9px;border-top:2px solid var(--ink)}.put ul{margin:5px 0 0;padding-left:18px;line-height:1.42}.put li{margin-bottom:5px}
+</style>
+<section class="band across"><div class="two"><svg id="face" viewBox="0 0 400 400" role="img" aria-label="Section across the exchanger showing the tube layout"></svg>
+<div><h2>The same exchanger, cut across</h2><p id="facetext"></p>
+<div class="put"><div><h3>Send it through the tubes if</h3><ul><li>it is dirty: straight tubes can be rodded or jetted clean</li><li>it is at high pressure: a small tube holds pressure with a thin wall, a big shell needs a thick one</li><li>it corrodes: only tubes and heads need the costly alloy</li><li>it is cooling water</li></ul></div>
+<div><h3>Send it through the shell if</h3><ul><li>it is thick: crossing the tubes keeps it stirred where it would run laminar inside them</li><li>it is condensing: the shell gives vapour room and drains freely</li><li>it can only spare a small pressure drop</li><li>it is a gas or a small flow with a poor film</li></ul></div></div></div></div></section>
+
+<style>.types table{width:100%;border-collapse:collapse;margin-top:16px}.types :is(th,td){text-align:left;vertical-align:top;padding:11px 18px 12px 0;border-top:1.5px solid var(--line);line-height:1.42}.types thead th{border:0;padding-block:0 6px;font-weight:500;color:var(--ink2)}.types tbody th{font:600 18px/1.3 "Barlow Semi Condensed",Barlow,sans-serif;width:19%}
+@media (max-width:640px){.types :is(table,tbody,tr,td,th){display:block;width:auto!important}.types thead{display:none}.types tr{border-top:1.5px solid var(--line);padding:10px 0}.types :is(td,th){border:0;padding:2px 0}.types td::before{content:attr(data-l) ": ";font-weight:600}}</style>
+<section class="band types"><h2>Which exchanger for which job</h2><table><thead><tr><th>Type</th><th>Reach for it when</th><th>Watch out for</th></tr></thead><tbody id="types"></tbody></table></section>
+
+<style>.limits ul{margin:14px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px 30px}.limits li{padding-top:10px;border-top:1.5px solid var(--ink)}.limits b{display:block}
+.words dl{margin:16px 0 0;columns:3 290px;column-gap:34px}.words div{break-inside:avoid;padding:9px 0 11px;border-top:1.5px solid var(--line)}.words dt{font-weight:600;font-size:18px;line-height:1.3}.words dd{margin:0;line-height:1.42}</style>
+<section class="band limits"><h2>What this model leaves out</h2><p>A made-up exchanger of a realistic size: 200 tubes of 3/4 inch, 4.8 m long, about 57 m² and 2 MW. The physics is real and simplified. Use it to build a feel, and use HTRI, Aspen EDR or the vendor’s rating for design.</p>
+<ul><li><b>Hand-calculation methods</b>Gnielinski inside the tubes, Kern outside them. Kern does not separate leakage and bypass streams. Bell-Delaware does.</li><li><b>One U for the whole length</b>Properties are taken at the average temperature. With thick oil the real U changes along the tubes.</li><li><b>Dry, saturated steam</b>A fixed film of 9,000 W/m²K, no trapped air and no subcooled condensate. A little air would cut it sharply.</li><li><b>Smoothed time</b>Start-up lag is shown, not solved. Shut-in warming runs 8 times faster than life. Fewer tubes and baffles are drawn than there really are.</li></ul></section>
+
+<section class="band words"><h2>Words worth knowing</h2><dl>
+<div><dt>Duty, Q</dt><dd>Heat moved per second, in kW. What the hot side loses, the cold side gains.</dd></div>
+<div><dt>Overall coefficient, U</dt><dd>How easily heat gets from one fluid to the other through each square metre: two films, two layers of dirt and the wall, in series.</dd></div>
+<div><dt>LMTD</dt><dd>Log-mean temperature difference. The right average of the gap between the fluids when that gap changes along the length.</dd></div>
+<div><dt>F factor</dt><dd>How much of the pure counter-current LMTD you keep when some tubes run the other way. Designers usually want 0.8 or more.</dd></div>
+<div><dt>Temperature cross</dt><dd>The cold fluid leaving hotter than the hot fluid leaves. Easy in counter-current, impossible in co-current, costly with two tube passes.</dd></div>
+<div><dt>Approach</dt><dd>The smallest gap between the two fluids. Chasing the last few degrees costs a lot of area.</dd></div>
+<div><dt>Fouling factor</dt><dd>Extra resistance allowed for dirt, in m²K/W. Treated cooling water is often given about 0.00018 to 0.00035.</dd></div>
+<div><dt>Baffles</dt><dd>Plates that hold up the tubes and force the shell fluid to cross them again and again.</dd></div>
+<div><dt>TEMA type</dt><dd>Three letters for front head, shell and rear head. BEM is a fixed-tubesheet exchanger, BEU a U-tube, AES a floating head you can pull and clean.</dd></div>
+<div><dt>NTU and effectiveness</dt><dd>NTU is UA over the smaller heat capacity flow: the size of the exchanger for its job. Effectiveness is the share of the greatest possible duty it reaches.</dd></div>
+<div><dt>Thermal relief valve</dt><dd>A small valve that protects a liquid-full, blocked-in side from the pressure of the liquid expanding as it warms.</dd></div>
+<div><dt>Overdesign</dt><dd>Spare area bought on purpose. When clean, it can overcool the product or force the water flow so low that dirt settles.</dd></div>
+</dl></section>
+
+<script>
+/* ==========================================================================
+   PHYSICS. No drawing in here, only the exchanger.
+   Flow in t/h, temperature in °C, pressure drop in bar, duty in kW, lengths in m.
+   Tubes are 3/4 inch steel, 19.05 mm outside and 14.83 mm inside, on a
+   25.4 mm triangular pitch.
+   ========================================================================== */
+const DO = 0.01905, DI = 0.01483, PT = 0.0254, DE = 0.01829, KW = 50, KDIRT = 1.5;
+const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+const lerp = (a, b, t) => a + (b - a) * t;
+const TRV = 10, PCW = 4, FMAX = 300, FMIN = 20, HURRY = 8;                          // relief setting and normal water pressure in barg, water valve range in t/h
+
+/* mu in cP, cp in kJ/(kg K), k in W/(m K), rho in kg/m3 */
+const lubeNu = (() => { const l = Math.log10, y = v => l(l(v + .7)), x = t => l(t + 273.15), b = (y(46) - y(6.8)) / (x(100) - x(40)), a = y(46) + b * x(40); return t => 10 ** (10 ** (a - b * x(t))) - .7; })();
+const FLUIDS = {
+  water: { name: 'Water', rho: t => 1001.1 - .0867 * t - .00356 * t * t, mu: t => .02414 * 10 ** (247.8 / (t + 133.15)), cp: () => 4.18, k: t => .566 + .00185 * t - 7.3e-6 * t * t },
+  kero: { name: 'Kerosene', rho: t => 815 - .72 * t, mu: t => 1.6 * Math.exp(1767 * (1 / (t + 273.15) - 1 / 293.15)), cp: t => 1.93 + .0042 * t, k: t => .142 - .00011 * t },
+  lube: { name: 'Lube oil', rho: t => 882 - .63 * t, mu: t => lubeNu(t) * (882 - .63 * t) / 1000, cp: t => 1.83 + .0036 * t, k: t => .134 - .00007 * t },
+  hotwater: { name: 'Hot water' }, steam: { name: 'Steam' },
+};
+Object.assign(FLUIDS.hotwater, FLUIDS.water, { name: 'Hot water' });
+const tSat = barg => 1810.94 / (8.14019 - Math.log10((barg + 1.01325) * 750.062)) - 244.485;     // Antoine for water, 99 to 374 °C
+const latent = t => 2257 * ((374 - t) / 274) ** .38;
+
+/* heat transfer coefficient and pressure drop for flow through the tubes */
+function tubeSide(f, w, T, Tw, area, L, passes, d) {
+  const mu = f.mu(T) / 1000, muw = f.mu(Tw) / 1000, rho = f.rho(T), k = f.k(T), v = w / (rho * area), Re = rho * v * d / mu, Pr = f.cp(T) * 1000 * mu / k, phi = clamp((mu / muw) ** .14, .5, 1.5);
+  const lam = Math.max(3.66, 1.86 * (Re * Pr * d / L) ** (1 / 3)) * phi;
+  const turb = R => { const F = (.79 * Math.log(R) - 1.64) ** -2 / 8; return F * (R - 1000) * Pr / (1 + 12.7 * Math.sqrt(F) * (Pr ** (2 / 3) - 1)) * phi; };                 // Gnielinski
+  const Nu = Re < 2300 ? lam : Re > 4000 ? turb(Re) : lerp(lam, turb(4000), (Re - 2300) / 1700);
+  const A = (2.457 * Math.log(1 / ((7 / Re) ** .9 + .27 * 4.6e-5 / d))) ** 16, B = (37530 / Re) ** 16, fr = 8 * ((8 / Re) ** 12 + 1 / (A + B) ** 1.5) ** (1 / 12);            // Churchill
+  return { h: Nu * k / d, v, Re, Pr, dp: (fr * L / d / phi + 2.5) * passes * rho * v * v / 2 / 1e5 };
+}
+/* the same outside the tubes, by Kern's method with 25% cut baffles */
+function shellSide(f, w, T, Tw, Ds, B, L) {
+  const mu = f.mu(T) / 1000, muw = f.mu(Tw) / 1000, rho = f.rho(T), k = f.k(T), As = Ds * B * (PT - DO) / PT, Gs = w / As, Re = Gs * DE / mu, Pr = f.cp(T) * 1000 * mu / k, phi = clamp((mu / muw) ** .14, .5, 1.5);
+  const fr = Re > 400 ? Math.exp(.576 - .19 * Math.log(Re)) : Math.exp(.576 - .19 * Math.log(400)) * (400 / Re) ** .8;
+  return { h: .36 * Re ** .55 * Pr ** (1 / 3) * phi * k / DE, v: Gs / rho, Re, Pr, dp: fr * Gs * Gs * Ds * (L / B) / (2 * rho * DE * phi) / 1e5 };
+}
+/* effectiveness: the share of the greatest possible duty this exchanger reaches */
+function effectiveness(arr, ntu, cr) {
+  if (cr < 1e-6) return 1 - Math.exp(-ntu);
+  if (arr === 'counter') { if (Math.abs(1 - cr) < 1e-4) return ntu / (1 + ntu); const e = Math.exp(-ntu * (1 - cr)); return (1 - e) / (1 - cr * e); }
+  if (arr === 'co') return (1 - Math.exp(-ntu * (1 + cr))) / (1 + cr);
+  const s = Math.sqrt(1 + cr * cr), e = Math.exp(-ntu * s); return 2 / (1 + cr + s * (1 + e) / (1 - e));
+}
+const lmtd = (a, b) => a <= 0 || b <= 0 ? 0 : Math.abs(a - b) < 1e-3 ? (a + b) / 2 : (a - b) / Math.log(a / b);
+
+/* steady state for one set of conditions */
+function solve(p) {
+  const steam = p.hot === 'steam', H = steam ? null : FLUIDS[p.hot], C = FLUIDS.water, Thi = steam ? tSat(p.bar) : p.Thi, Tci = p.Tci, wh = p.Fh / 3.6, wc = Math.max(p.Fc, .01) / 3.6;
+  const waterTubes = steam || p.side === 'tubes', np = p.arr === 'two' ? 2 : 1, n = p.N * (1 - p.plug / 100), rfo = (waterTubes ? p.Rh : p.Rc) * 1e-4, rfi = (waterTubes ? p.Rc : p.Rh) * 1e-4;
+  const d = DI - 2 * Math.min(rfi * KDIRT, .003), at = n / np * Math.PI / 4 * d * d, Ds = .0308 * Math.sqrt(p.N), A = n * Math.PI * DO * p.L, B = p.B / 1000;
+  const rw = DO * Math.log(DO / DI) / (2 * KW), rat = DO / DI;
+  let Tho = steam ? Thi : lerp(Thi, Tci, .5), Tco = lerp(Tci, Thi, .2), Tw = (Thi + Tci) / 2, o;
+  for (let i = 0; i < 40; i++) {
+    const Th = (Thi + Tho) / 2, Tc = (Tci + Tco) / 2;
+    const cold = waterTubes ? tubeSide(C, wc, Tc, Tw, at, p.L, np, d) : shellSide(C, wc, Tc, Tw, Ds, B, p.L);
+    const hot = steam ? { h: 9000, v: 0, Re: 0, Pr: 0, dp: 0 } : waterTubes ? shellSide(H, wh, Th, Tw, Ds, B, p.L) : tubeSide(H, wh, Th, Tw, at, p.L, np, d);
+    const [t, s] = waterTubes ? [cold, hot] : [hot, cold], R = { so: 1 / s.h, fo: rfo, w: rw, fi: rfi * rat, ti: rat / t.h }, sum = R.so + R.fo + R.w + R.fi + R.ti, U = 1 / sum;
+    const Cc = wc * C.cp(), Ch = steam ? Infinity : wh * H.cp(Th), Cm = Math.min(Cc, Ch), cr = steam ? 0 : Cm / Math.max(Cc, Ch), ntu = U * A / 1000 / Cm, eff = effectiveness(p.arr, ntu, cr), Q = eff * Cm * (Thi - Tci);
+    const a = steam ? Thi : Thi - Q / Ch, b = Tci + Q / Cc, hr = (waterTubes ? R.so : R.ti) / sum, done = Math.abs(a - Tho) + Math.abs(b - Tco) < 1e-4;
+    Tho = lerp(Tho, a, .7); Tco = lerp(Tco, b, .7); Tw = lerp(Tw, Th - hr * (Th - Tc), .7);
+    o = { Q, U, A, Tho, Tco, Thi, Tci, R, sum, Cc, Ch, cr, ntu, eff, tube: t, shell: s, hotS: hot, coldS: cold, Ds, d, np, n, wh, wc, waterTubes, steam, Tw };
+    if (done && i > 4) break;
+  }
+  o.mtd = o.Q * 1000 / (o.U * o.A); o.lm = lmtd(Thi - o.Tco, o.Tho - Tci); o.F = steam || p.arr !== 'two' ? 1 : clamp(o.mtd / o.lm, 0, 1); if (!steam && p.arr === 'two' && !(o.lm > 0)) o.F = 0;
+  o.lmco = lmtd(Thi - Tci, o.Tho - o.Tco); o.cross = o.Tco - o.Tho; o.steamUse = steam ? o.Q / latent(Thi) * 3.6 : 0; o.baffles = Math.max(1, Math.round(p.L / B) - 1); o.clean = 1 / (o.R.so + o.R.w + o.R.ti);
+  return o;
+}
+/* temperatures from the left end of the shell to the right: shell fluid, first tube pass, second tube pass */
+function profile(o, arr, n = 60) {
+  const [Cs, Ct] = o.waterTubes ? [o.Ch, o.Cc] : [o.Cc, o.Ch], ua = o.U * o.A / 1000 / o.np, dir = arr === 'co' ? -1 : 1, [si, so] = o.waterTubes ? [o.Thi, o.Tho] : [o.Tci, o.Tco], [ti, to] = o.waterTubes ? [o.Tci, o.Tco] : [o.Thi, o.Tho];
+  let y = [arr === 'co' ? si : so, ti, to]; const two = o.np === 2, h = 1 / n, S = [y[0]], T1 = [y[1]], T2 = [y[2]];
+  const g = ([s, a, b]) => [dir * ua * ((s - a) + (two ? s - b : 0)) / Cs, ua * (s - a) / Ct, two ? -ua * (s - b) / Ct : 0], add = (u, v, k) => u.map((q, i) => q + v[i] * k);
+  for (let i = 0; i < n; i++) { const a = g(y), b = g(add(y, a, h / 2)), c = g(add(y, b, h / 2)), e = g(add(y, c, h)); y = y.map((q, j) => q + h / 6 * (a[j] + 2 * b[j] + 2 * c[j] + e[j])); S.push(y[0]); T1.push(y[1]); T2.push(y[2]); }
+  return { S, T1, T2: two ? T2 : null };
+}
+
+const START = { arr: 'counter', side: 'tubes', hot: 'kero', Thi: 120, Fh: 50, bar: 3, Tci: 30, Fc: 150, ctrl: 'man', sp: 55, valves: 'open', N: 200, L: 4.8, B: 300, plug: 0, Rc: 0, Rh: 0 };
+const NUM = ['Thi', 'Fh', 'bar', 'Tci', 'Fc', 'N', 'L', 'B', 'plug', 'Rc', 'Rh'];
+class Exchanger {
+  constructor(set) { this.set = { ...START, ...set }; this.reset(); }
+  reset() { this.cur = { ...this.set }; this.P = PCW; this.lift = 0; this.trap = null; this.t = 0; this.disp = null; this.run(this.set.ctrl === 'auto' ? 40 : .1); this.disp = null; this.step(.001); }
+  step(dt) {
+    const s = this.set, c = this.cur; this.t += dt; const e = 1 - Math.exp(-dt / .35);
+    if (s.ctrl === 'auto' && s.valves === 'open' && s.hot !== 'steam' && this.o) s.Fc = clamp(s.Fc * Math.exp(clamp((this.o.Tho - s.sp) * .035, -.7, .7) * dt), FMIN, FMAX);
+    for (const k of NUM) { c[k] += (s[k] - c[k]) * e; if (Math.abs(s[k] - c[k]) < 1e-3 * (Math.abs(s[k]) + .1)) c[k] = s[k]; }
+    for (const k of ['arr', 'side', 'hot']) c[k] = s[k];
+    const o = this.o = solve(c), pr = profile(o, c.arr), shut = s.valves === 'shut', D = this.disp;
+    if (shut) {                                                                      // trapped water creeps up to the hot fluid's temperature
+      const cells = this.trap ??= (o.waterTubes ? [pr.T1, pr.T2] : [pr.S]).filter(Boolean).map(a => [...a]), mass = (o.waterTubes ? o.n * Math.PI / 4 * DI * DI * c.L + .05 : .6 * Math.PI / 4 * o.Ds ** 2 * c.L) * 985, r = .13 * o.A / (mass * 4.18) * HURRY;
+      let up = 0, n = 0, m = 0; for (const a of cells) for (let i = 0; i < a.length; i++) { const q = (o.Thi - a[i]) * (1 - Math.exp(-r * dt)); a[i] += q; up += q; m += a[i]; n++; }
+      this.Tm = m / n; const gam = (2.2 + .053 * this.Tm) * 1.6; this.gam = gam; const rise = gam * up / n, K = 160 * dt;            // about 7 bar for each degree at 40 °C
+      let P = this.P + rise; if (P > TRV) P = TRV + (P - TRV) / (1 + K); this.P = P; const want = clamp((P - TRV) / .5, 0, 1); this.lift += (want - this.lift) * Math.min(1, dt / .15);
+      const flat = pr.S.map(() => o.Thi); if (o.waterTubes) { pr.S = flat; pr.T1 = cells[0]; if (pr.T2) pr.T2 = cells[1] ?? cells[0]; } else { pr.S = cells[0]; pr.T1 = flat; if (pr.T2) pr.T2 = flat; }
+    } else { this.trap = null; this.P += (PCW - this.P) * Math.min(1, dt / .3); this.lift += (0 - this.lift) * Math.min(1, dt / .15); }
+    this.shut = shut;
+    /* the picture follows with a lag that grows along each stream */
+    if (!D || !D.T2 !== !pr.T2 || dt < .002) this.disp = { S: [...pr.S], T1: [...pr.T1], T2: pr.T2 && [...pr.T2] };
+    else for (const [k, back] of [['S', c.arr !== 'co'], ['T1', false], ['T2', true]]) if (pr[k]) { const n = pr[k].length - 1; for (let i = 0; i <= n; i++) { const pos = back ? 1 - i / n : i / n; D[k][i] += (pr[k][i] - D[k][i]) * (1 - Math.exp(-dt / (.12 + .5 * pos + (k === 'T2' ? .4 : 0)))); } }
+    this.v = shut ? { ...o, Q: 0, Tho: o.Thi, Tco: this.Tm, wc: 0 } : o;
+  }
+  run(sec, dt = .05) { for (let i = Math.max(1, Math.round(sec / dt)); i > 0; i--) this.step(dt); return this; }
+  get settled() { return NUM.every(k => k === 'Fc' && this.set.ctrl === 'auto' ? true : Math.abs(this.cur[k] - this.set[k]) < .01 * (Math.abs(this.set[k]) + .1)) && (this.set.ctrl === 'man' || this.set.hot === 'steam' || Math.abs(this.o.Tho - this.set.sp) < .1 || this.set.Fc > FMAX - .5 || this.set.Fc < FMIN + .1); }
+}
+</script>
+<script>
+/* ==========================================================================
+   EXPERIMENTS. start is the state it begins from, go is the change to make.
+   ========================================================================== */
+const EXPS = [
+  { t: 'Which way round?', start: { Fh: 40, Fc: 45 }, go: { arr: 'co' }, use: 'arr',
+    ask: 'Kerosene and water enter at opposite ends. That is counter-current. If you switch to co-current, so both enter at the same end, what happens to the heat moved?', opts: ['It goes up', 'It stays the same', 'It goes down'], a: 2,
+    job: 'Set Flow arrangement to Co-current and watch the Temperature chart. The water flow is set low here so the effect is easy to see.', rows: ['Q', 'mtd', 'Tho', 'Tco'],
+    why: 'Same area, same U, less heat. Entering together, the fluids start with a huge gap that collapses along the length. Counter-current keeps a steadier gap from end to end, so its average is bigger. That is why it is the default choice.' },
+  { t: 'The co-current ceiling', start: { arr: 'co', Fh: 40, Fc: 45 }, go: { L: 8 }, use: 'L',
+    ask: 'Still co-current. If you make the exchanger much longer, can the water leave hotter than the kerosene leaves?', opts: ['Yes, with enough length', 'No, never'], a: 1,
+    job: 'Slide Tube length to 8 m.', rows: ['A', 'Q', 'Tho', 'Tco'],
+    why: 'Both fluids drift towards one shared temperature and stop. Past that point extra metres do nothing. Switch back to counter-current at 8 m and the water leaves well above the kerosene outlet.' },
+  { t: 'Double the water', start: {}, go: { Fc: 300 }, use: 'Fc',
+    ask: 'An operator wants more cooling and opens the water valve from 150 to 300 t/h. How much more heat is moved?', opts: ['About twice as much', 'About half as much again', 'Only a few percent more'], a: 2,
+    job: 'Slide Water flow to 300 t/h, then open the Resistance chart.', rows: ['Q', 'U', 'Tho', 'dpt'],
+    why: 'The kerosene film holds most of the resistance, and more water does nothing to it. You paid for twice the pumping flow and about four times the tube pressure drop. Always ask which film is in control before you spend money.' },
+  { t: 'Fix the weak side', start: {}, go: { B: 150 }, use: 'B',
+    ask: 'The kerosene film is the bottleneck. Halving the baffle spacing makes the kerosene cross the tubes twice as often and twice as fast. What does it cost in shell pressure drop?', opts: ['Nothing worth noticing', 'About double', 'About seven times'], a: 2,
+    job: 'Slide Baffle spacing to 150 mm.', rows: ['Q', 'U', 'dps'],
+    why: 'U really improves this time, because you worked on the right film. But pressure drop goes with speed squared and with the number of crossings, so it climbs far faster than the heat. Baffle spacing is always this trade.' },
+  { t: 'Twice as long, twice the heat?', start: { L: 4 }, go: { L: 8 }, use: 'L',
+    ask: 'You double the tube length from 4 m to 8 m, so the area doubles. What happens to duty?', opts: ['It doubles', 'It rises by about 30%', 'No change'], a: 1,
+    job: 'Slide Tube length to 8 m.', rows: ['A', 'Q', 'mtd', 'Tho'],
+    why: 'The first metres do the easy work. As the kerosene cools, the gap to the water shrinks, so every extra metre moves less heat than the one before. This is why a tight approach temperature is so expensive.' },
+  { t: 'Two tube passes', start: { Fh: 40, Fc: 65 }, go: { arr: 'two' }, use: 'arr',
+    ask: 'The water crawls through the tubes and silt will settle. With U-tubes it goes up one half and back down the other, so it moves twice as fast. What do you give up?', opts: ['Some of the temperature difference', 'Half the area', 'Nothing'], a: 0,
+    job: 'Set Flow arrangement to Two passes.', rows: ['vt', 'U', 'F', 'dpt', 'Q'],
+    why: 'U goes up and the tubes stay cleaner, but one of the two passes now runs the same way as the kerosene. That is the F factor: the share of the counter-current temperature difference you still have. Here the two effects nearly cancel.' },
+  { t: 'The temperature cross', start: { arr: 'two', L: 7, Fh: 40, Fc: 150 }, go: { Fc: 40 }, use: 'Fc',
+    ask: 'Two tube passes and a long exchanger. If the water flow is cut hard, it heats up a lot. What happens to F?', opts: ['Rises towards 1', 'Stays put', 'Falls quickly'], a: 2,
+    job: 'Slide Water flow down to 40 t/h and look for the place where the lines cross.', rows: ['Tho', 'Tco', 'F', 'mtd'],
+    why: 'The water now leaves hotter than the kerosene does. Near one end the return pass is warmer than the kerosene beside it and gives heat back. Below about 0.8 designers stop and use two shells in series, or true counter-current.' },
+  { t: 'Dirt builds up', start: {}, go: { Rc: 4 }, use: 'Rc',
+    ask: 'After months in service the water side has a thin layer of scale, a little over half a millimetre. How much of U is lost?', opts: ['About 3%', 'About 10%', 'About 25%'], a: 2,
+    job: 'Slide Dirt, water side to 4.', rows: ['U', 'Q', 'Tho', 'dpt'],
+    why: 'Scale carries heat about thirty times worse than steel, so that thin layer matters more than the whole tube wall. It also narrows the bore and raises the pressure drop. Rising Δp with falling U is the classic sign of a dirty exchanger.' },
+  { t: 'The controller hides the dirt', start: { ctrl: 'auto', sp: 55, Fc: 132 }, go: { Rc: 1.2 }, use: 'Rc',
+    ask: 'Now a controller moves the water valve to hold the kerosene at 55 °C. As dirt builds up, what will the control room notice first?', opts: ['The outlet temperature rising', 'The water flow creeping up', 'The duty falling'], a: 1,
+    job: 'Slide Dirt, water side to 1.2 and watch the water flow slider move by itself. Then go past 2.', rows: ['Tho', 'Fc', 'U', 'Q'],
+    why: 'The temperature looks perfect all the way. The warning is in the valve: it opens a little more each month until it is wide open, and then control is lost suddenly. Trend the valve position, not only the temperature.' },
+  { t: 'Too little cooling water', start: {}, go: { Fc: 60 }, use: 'Fc',
+    ask: 'To save water you cut it from 150 to 60 t/h. The kerosene is still cooled to the low sixties, which is acceptable. What is the hidden problem?', opts: ['The water leaves too hot and too slow', 'The kerosene freezes', 'The shell pressure drop jumps'], a: 0,
+    job: 'Slide Water flow to 60 t/h, then open the Water flow chart.', rows: ['Q', 'Tco', 'vt', 'Tho'],
+    why: 'Most sites keep cooling water below about 45 to 50 °C and above about 1 m/s in the tubes. Hotter, and dissolved salts drop out as scale on the hottest metal. Slower, and silt settles. The exchanger works today and fouls next month.' },
+  { t: 'A cold day', start: { ctrl: 'auto', sp: 55, Fc: 165, Tci: 32 }, go: { Tci: 12 }, use: 'Tci',
+    ask: 'The controller is holding 55 °C and the cooling water turns wintry, from 32 to 12 °C. What does the controller do, and is it good for the tubes?', opts: ['Opens the valve, which is good', 'Closes the valve, which is bad', 'Nothing changes'], a: 1,
+    job: 'Slide Water inlet to 12 °C.', rows: ['Fc', 'vt', 'Tho'],
+    why: 'Colder water needs less flow for the same duty, so the valve pinches in and the water crawls. Silt settles and slime grows. Many plants keep the water flowing and control with a hot-side bypass instead.' },
+  { t: 'Condensing steam', start: { hot: 'steam', bar: 1, Fc: 200, arr: 'co' }, go: { arr: 'counter' }, use: 'arr',
+    ask: 'The hot side is now steam at 1 barg, condensing at about 120 °C and heating the water. You go from co-current to counter-current. How much does the duty gain?', opts: ['Nothing at all', 'About 10%', 'About 30%'], a: 0,
+    job: 'Set Flow arrangement to Counter-current.', rows: ['Q', 'mtd', 'steam', 'Tco'],
+    why: 'Condensing steam stays at one temperature from end to end, so its line is flat and direction means nothing. F is 1 for the same reason. To move more heat, raise the steam pressure, because pressure sets the temperature.' },
+  { t: 'Thick oil in the wrong place', start: { hot: 'lube', Thi: 90 }, go: { side: 'shell' }, use: 'side',
+    ask: 'Lube oil is running outside the tubes and water inside. What if you swap them and send the oil through the tubes?', opts: ['Better, tubes are faster', 'Much worse', 'About the same'], a: 1,
+    job: 'Set Water goes through to Shell.', rows: ['Q', 'U', 'Reh', 'Tho'],
+    why: 'Inside the tubes the oil goes laminar: Reynolds number falls below 2,300, the layer at the wall stops mixing and wraps the oil in its own insulation. Weaving across a bank of tubes keeps it stirred even at the same low Reynolds number.' },
+  { t: 'Plugging leaking tubes', start: {}, go: { plug: 20 }, use: 'plug',
+    ask: 'Forty of the 200 tubes leak and are hammered shut with plugs. That is 20% of the area gone. How much duty is lost?', opts: ['About 9%', 'About 20%', 'About 40%'], a: 0,
+    job: 'Slide Tubes plugged to 20%.', rows: ['A', 'Q', 'vt', 'dpt'],
+    why: 'Less than you might fear. The kerosene stays hotter, so the gap to the water widens, and the water runs faster in the tubes that are left. Pressure drop is what usually ends it. Many sites start planning new tubes once about 10% are plugged.' },
+  { t: 'Shut in the cold side', start: {}, go: { valves: 'shut' }, use: 'valves',
+    ask: 'For maintenance someone closes both water valves but leaves hot kerosene flowing. The tubes are full of trapped water. What happens?', opts: ['It warms slowly, no harm done', 'Pressure shoots up', 'It boils straight away'], a: 1,
+    job: 'Set Water valves to Shut both and watch the relief valve.', rows: ['P', 'Tm', 'Tho'],
+    why: 'Water hardly compresses. Trapped with nowhere to go, it gains roughly 7 bar for each degree it warms, so under one degree of warming takes it from 4 barg to the relief setting of 10. Without that small valve, a gasket or a tube joint would go. Block in the hot side first, and never isolate a cold side without relief.' },
+];
+</script>
+<script>
+/* ==========================================================================
+   DRAWING. A workshop cutaway: sectioned metal in canary yellow, tubes and
+   baffles in bare steel, and both fluids coloured by their temperature.
+   ========================================================================== */
+const INK = '#0b2434', CUT = '#ffd21f', CUT2 = '#e8b400', PAINT = '#2f6f97', PAINT2 = '#235878', TAU = Math.PI * 2;
+const rnd = (a, b) => a + Math.random() * (b - a);
+/* one fixed colour scale for the whole page, 10 to 180 °C */
+const RAMP = [[10, 13, 58, 140], [35, 38, 112, 200], [58, 118, 178, 232], [78, 214, 226, 238], [95, 250, 196, 172], [115, 240, 124, 88], [140, 214, 58, 34], [180, 130, 10, 20]];
+function heat(T) { T = clamp(T, 10, 180); let i = 1; while (i < RAMP.length - 1 && T > RAMP[i][0]) i++; const a = RAMP[i - 1], b = RAMP[i], f = (T - a[0]) / (b[0] - a[0]); return `rgb(${[1, 2, 3].map(j => Math.round(lerp(a[j], b[j], f))).join(',')})`; }
+const at = (a, f) => { const q = clamp(f, 0, 1) * (a.length - 1), i = Math.min(a.length - 2, Math.floor(q)); return lerp(a[i], a[i + 1], q - i); };
+
+/* a centre line with rounded bends */
+class Route {
+  constructor(pts, r) {
+    const P = this.P = [pts[0]];
+    for (let i = 1; i < pts.length - 1; i++) {
+      const [a, b, c] = [pts[i - 1], pts[i], pts[i + 1]], l1 = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, l2 = Math.hypot(c[0] - b[0], c[1] - b[1]) || 1, q = Math.min(r, l1 / 2, l2 / 2);
+      const s = [b[0] + (a[0] - b[0]) / l1 * q, b[1] + (a[1] - b[1]) / l1 * q], e = [b[0] + (c[0] - b[0]) / l2 * q, b[1] + (c[1] - b[1]) / l2 * q];
+      for (let j = 0; j <= 5; j++) { const t = j / 5, u = 1 - t; P.push([u * u * s[0] + 2 * u * t * b[0] + t * t * e[0], u * u * s[1] + 2 * u * t * b[1] + t * t * e[1]]); }
+    }
+    P.push(pts[pts.length - 1]); this.S = [0]; for (let i = 1; i < P.length; i++) this.S.push(this.S[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); this.L = this.S[this.S.length - 1];
+  }
+  at(s) { const { P, S } = this; let i = 1; while (i < S.length - 1 && S[i] < s) i++; const d = S[i] - S[i - 1] || 1, f = (s - S[i - 1]) / d, tx = (P[i][0] - P[i - 1][0]) / d, ty = (P[i][1] - P[i - 1][1]) / d; return [lerp(P[i - 1][0], P[i][0], f), lerp(P[i - 1][1], P[i][1], f), tx, ty]; }
+}
+const box = (x, a, b, w, h, r, fill, line = 1.3) => { x.beginPath(); x.roundRect(a, b, w, h, r); x.fillStyle = fill; x.fill(); if (line) { x.strokeStyle = INK; x.lineWidth = line; x.stroke(); } };
+const gradV = (x, y0, y1, c) => { const g = x.createLinearGradient(0, y0, 0, y1); c.forEach((q, i) => g.addColorStop(i / (c.length - 1), q)); return g; };
+
+class Scene {
+  constructor() { this.key = ''; this.clock = 0; this.drops = []; }
+  resize(w, h, dpr) { this.w = w; this.h = h; this.dpr = dpr; this.key = ''; }
+  layout(m) {
+    const { w, h } = this, c = m.cur, two = c.arr === 'two', small = w < 480, floor = h - Math.max(7, h * .025), R0 = Math.min(h * .235, w * .15), R = R0 * Math.sqrt(c.N / 200), cy = (floor - 2) * .5, wall = Math.max(3.2, R0 * .07), hn = R0 * .17;
+    const mx = Math.max(wall + 12, w * .035), total = (w - 2 * mx) * lerp(.7, 1, clamp((c.L - 2) / 6, 0, 1)), xa = (w - total) / 2, cl = R0 * .72, cr = two ? R * 1.02 + wall : cl, xL = xa + cl, xR = xa + total - cr, S = xR - xL, ts = Math.max(5, R0 * .11);
+    const real = m.o.baffles, most = S / (small ? 21 : 28), n = Math.max(2, 2 * Math.round(most * (1 - Math.exp(-real / 9)) / 2)), e = Math.max(3 * hn + ts, S / (n + 1)), gap = n > 1 ? (S - 2 * e) / (n - 1) : 0, bx = Array.from({ length: n }, (_, i) => xL + e + i * gap);
+    let nr = clamp(Math.round(2 * R / (small ? 20 : 29)), 4, 9); if (two && nr % 2) nr++; const rp = 2 * R * .92 / nr, th = rp * .42, rows = Array.from({ length: nr }, (_, j) => cy - R * .92 + rp * (j + .5));
+    const co = c.arr === 'co', xsi = co ? xL + ts + 1.7 * hn : xR - (two ? 0 : ts) - 1.7 * hn, xso = co ? xR - (two ? 0 : ts) - 1.7 * hn : xL + ts + 1.7 * hn, xti = xa + cl * .57, xto = two ? xti : xa + total - cl * .57;
+    return this.L = { w, h, two, small, floor, R0, R, cy, wall, hn, xa, xL, xR, xe: xa + total, cl, cr, ts, S, n, bx, gap: gap || S / 2, rows, rp, th, co, xsi, xso, xti, xto, u: R0 / 62, water: m.o.waterTubes };
+  }
+  keyOf(m) { const c = m.cur; return [this.w, this.h, c.arr, c.side, c.hot === 'steam', Math.round(c.N / 2), c.L.toFixed(2), m.o.baffles].join(); }
+  build(m) {
+    const k = this.keyOf(m); if (k === this.key) return; this.key = k; const L = this.layout(m);
+    const { xa, xL, xR, xe, cl, cr, cy, R, hn, h, two } = L, body = this.body = new Path2D(), sh = this.shellPath = new Path2D(), hd = this.headPath = new Path2D();
+    if (two) { sh.moveTo(xL, cy - R); sh.lineTo(xR, cy - R); sh.ellipse(xR, cy, cr - L.wall, R, 0, -Math.PI / 2, Math.PI / 2); sh.lineTo(xL, cy + R); sh.closePath(); } else sh.rect(xL, cy - R, xR - xL, 2 * R);
+    sh.rect(L.xsi - hn, -20, 2 * hn, cy + 20 - R + 2); sh.rect(L.xso - hn, cy + R - 2, 2 * hn, h);
+    hd.roundRect(xa, cy - R, cl, 2 * R, [L.R0 * .24, 0, 0, L.R0 * .24]); hd.rect(L.xti - hn, cy + R - 2, 2 * hn, h);
+    if (two) hd.rect(L.xto - hn, -20, 2 * hn, cy + 20 - R + 2); else { hd.roundRect(xe - cl, cy - R, cl, 2 * R, [0, L.R0 * .24, L.R0 * .24, 0]); hd.rect(L.xto - hn, -20, 2 * hn, cy + 20 - R + 2); }
+    body.addPath(sh); body.addPath(hd);
+    this.still(); this.flows();
+  }
+  sheet() { const c = document.createElement('canvas'); c.width = this.w * this.dpr; c.height = this.h * this.dpr; const x = c.getContext('2d'); x.scale(this.dpr, this.dpr); return [c, x]; }
+  still() {
+    const L = this.L, { cy, R, wall, hn, xL, xR, xa, xe, floor, u, w, h, ts, two } = L, [bg, x] = this.sheet(); this.bg = bg;
+    x.fillStyle = 'rgba(11,36,52,.13)'; x.fillRect(0, floor, w, h - floor); x.fillStyle = 'rgba(11,36,52,.18)'; x.beginPath(); x.ellipse((xa + xe) / 2, floor + 1, (xe - xa) * .46, 4.5 * u, 0, 0, TAU); x.fill();
+    for (const f of L.co ? [.2, .62] : [.38, .8]) { const q = lerp(xL, xR, f), b = R * .3, top = cy + R * .8; x.beginPath(); x.moveTo(q - b, top); x.lineTo(q + b, top); x.lineTo(q + b * .75, floor - 6 * u); x.lineTo(q + b * 1.15, floor - 6 * u); x.lineTo(q + b * 1.15, floor); x.lineTo(q - b * 1.15, floor); x.lineTo(q - b * 1.15, floor - 6 * u); x.lineTo(q - b * .75, floor - 6 * u); x.closePath(); x.fillStyle = gradV(x, top, floor, ['#4a90bb', PAINT, PAINT2]); x.fill(); x.strokeStyle = INK; x.lineWidth = 1.3; x.stroke(); }
+    const [cy1, y] = this.sheet(); x.lineJoin = y.lineJoin = 'round'; x.strokeStyle = INK; x.fillStyle = INK; x.lineWidth = 2 * (wall + 1.4); x.stroke(this.body); y.strokeStyle = y.fillStyle = CUT; y.lineWidth = 2 * wall; y.stroke(this.body); y.fill(this.body);
+    y.globalCompositeOperation = 'source-atop'; y.strokeStyle = CUT2; y.lineWidth = 1.1; y.beginPath(); for (let q = -h; q < w; q += 6.5) { y.moveTo(q, h); y.lineTo(q + h, 0); } y.stroke(); x.drawImage(cy1, 0, 0, w, h);
+    x.lineWidth = 2; x.stroke(this.body);
+    /* a soft shade top and bottom, and a sheen, so the shell and heads read as round */
+    const [sn, k] = this.sheet(); this.shine = sn; k.save(); k.clip(this.body); let g = k.createLinearGradient(0, cy - R, 0, cy + R); [[0, 'rgba(5,20,32,.22)'], [.13, 'rgba(5,20,32,.03)'], [.2, 'rgba(255,255,255,.2)'], [.32, 'rgba(255,255,255,0)'], [.66, 'rgba(5,20,32,0)'], [1, 'rgba(5,20,32,.26)']].forEach(([a, c]) => g.addColorStop(a, c)); k.fillStyle = g; k.fillRect(0, cy - R, w, 2 * R);
+    for (const q of [L.xsi, L.xso, L.xti, L.xto]) { const top = q === L.xsi || (q === L.xto && (two || q !== L.xti)); g = k.createLinearGradient(q - hn, 0, q + hn, 0); [[0, 'rgba(5,20,32,.34)'], [.3, 'rgba(255,255,255,.24)'], [.55, 'rgba(255,255,255,0)'], [1, 'rgba(5,20,32,.36)']].forEach(([a, c]) => g.addColorStop(a, c)); k.fillStyle = g; for (const t of two && q === L.xti ? [true, false] : [top]) k.fillRect(q - hn, t ? 0 : cy + R, 2 * hn, t ? cy - R : h); } k.restore();
+    /* flanges where the heads bolt on and on each nozzle */
+    const fl = (q, y0, vert) => { const d = Math.max(4, wall), t = Math.max(6, wall * 1.4); if (vert) for (const s of [-1, 1]) box(x, q - t / 2, s < 0 ? cy - R - wall - d : cy + R + wall - .5, t, d + .5, 1, PAINT, 1.2); else for (const s of [-1, 1]) box(x, s < 0 ? q - hn - wall - d : q + hn + wall - .5, y0 - t / 2, d + .5, t, 1, PAINT, 1.2); };
+    fl(xL, 0, true); if (!two) fl(xR, 0, true); const up = cy - R - wall - 9 * u, dn = cy + R + wall + 9 * u; fl(L.xsi, up); fl(L.xso, dn); fl(L.xti, dn); fl(L.xto, up);
+    /* what sits in front of the fluids: baffles behind the tubes, tube sheets over their ends */
+    const [bf, z] = this.sheet(); this.baf = bf; const bw = Math.max(4, 5.4 * u); L.bx.forEach((q, i) => { const lo = (L.co ? i : L.n - 1 - i) % 2 === 0, y0 = lo ? cy - R : cy - R * .5; box(z, q - bw / 2, y0, bw, R * 1.5, 0, CUT, 1.2); });
+    const [fg, f] = this.sheet(); this.fg = fg; const ps = (q) => { box(f, q - ts / 2, cy - R - .5, ts, 2 * R + 1, 0, CUT, 1.3); f.save(); f.beginPath(); f.rect(q - ts / 2, cy - R, ts, 2 * R); f.clip(); f.strokeStyle = CUT2; f.lineWidth = 1.1; f.beginPath(); for (let a = -R * 2; a < 2 * R; a += 6.5) { f.moveTo(q - ts, cy + a + ts); f.lineTo(q + ts, cy + a - ts); } f.stroke(); f.restore(); }; ps(xL); if (!two) ps(xR);
+    if (two) box(f, xa + 1, cy - 2.4 * u, L.cl - ts / 2 - 1, 4.8 * u, 0, CUT, 1.2);
+  }
+  /* the lines the flow arrows ride along: each tube, the tube-side nozzles, and one weave through the shell */
+  flows() {
+    const L = this.L, { cy, R, rows, two, xL, xR, xti, xto, bx, xsi, xso, h, co, ts } = L, nr = rows.length, a = xL + ts * .5, b = xR - (two ? 0 : ts * .5);
+    this.tube = (two ? rows.slice(nr / 2) : rows).map(y => { if (!two) return new Route([[a, y], [b, y]], 1); const q = y - cy; return new Route([[a, y], ...Array.from({ length: 13 }, (_, i) => { const t = Math.PI / 2 - i / 12 * Math.PI; return [xR + q * Math.cos(t), cy + q * Math.sin(t)]; }), [a, cy - q]], 1); });
+    this.noz = [new Route([[xti, h + 6], [xti, cy + R * .5]], 1), new Route([[xto, cy - R * .5], [xto, -6]], 1)];
+    const B = co ? bx : [...bx].reverse(), P = [[xsi, -6], [xsi, cy - R * .2]]; B.forEach((q, k) => { P.push([q, cy + (k % 2 ? -1 : 1) * R * .76]); }); P.push([xso, cy + R * .2], [xso, h + 6]);
+    this.weave = new Route(P, R * .42); this.weavePath = new Path2D(); this.weave.P.forEach((p, i) => this.weavePath[i ? 'lineTo' : 'moveTo'](p[0], p[1]));
+  }
+  settle(m) { this.build(m); }
+  advance(dt, m) {
+    this.build(m); this.clock += dt; const L = this.L, o = m.v, u = 46 * L.u + 14, stopT = m.shut && L.water, stopS = m.shut && !L.water;
+    const vt = stopT ? 0 : u * clamp(o.tube.v, .06, 4), vs = o.steam ? u * 2.2 : stopS ? 0 : u * 1.7 * clamp(o.shell.v, .08, 2.6); this.vt = (this.vt ?? vt) + (vt - (this.vt ?? vt)) * Math.min(1, dt * 5); this.vs = (this.vs ?? vs) + (vs - (this.vs ?? vs)) * Math.min(1, dt * 5);
+    this.pt = (this.pt ?? 0) + this.vt * dt; this.ps = (this.ps ?? 0) + this.vs * dt;
+    if (m.lift > .05 && this.drops.length < 40) for (let i = 0; i < 2; i++) this.drops.push({ x: 0, y: 0, vx: rnd(.4, 1) * 90 * L.u, vy: rnd(-70, -10) * L.u, t: 0 }); for (const d of this.drops) { d.t += dt; d.vy += 260 * L.u * dt; d.x += d.vx * dt; d.y += d.vy * dt; } this.drops = this.drops.filter(d => d.t < .8);
+  }
+  /* evenly spaced arrowheads moving along a line */
+  arrows(x, r, phase, gap, size, fill, edge, skip) {
+    const n = Math.max(1, Math.round(r.L / gap)), g = r.L / n; x.beginPath();
+    for (let i = 0; i < n; i++) { const [X, Y, a, b] = r.at((((phase + i * g) % r.L) + r.L) % r.L); if (skip?.(X, Y)) continue; x.moveTo(X + a * size, Y + b * size); x.lineTo(X - a * size * .8 - b * size * .85, Y - b * size * .8 + a * size * .85); x.lineTo(X - a * size * .35, Y - b * size * .35); x.lineTo(X - a * size * .8 + b * size * .85, Y - b * size * .8 - a * size * .85); x.closePath(); }
+    x.lineJoin = 'round'; x.strokeStyle = edge; x.lineWidth = Math.max(1.6, size * .36); x.stroke(); x.fillStyle = fill; x.fill();
+  }
+  draw(x, m) {
+    this.build(m); const L = this.L, { w, h, cy, R, xL, xR, xa, xe, cl, hn, u, two, rows, th, ts, water } = L, D = m.disp, o = m.v, c = m.cur, S = D.S, last = S.length - 1;
+    const along = (a) => { const g = x.createLinearGradient(xL, 0, xR, 0); for (let i = 0; i <= 10; i++) g.addColorStop(i / 10, heat(at(a, i / 10))); return g; };
+    x.clearRect(0, 0, w, h); x.drawImage(this.bg, 0, 0, w, h);
+    /* shell fluid */
+    x.save(); x.clip(this.shellPath); x.fillStyle = along(S); x.fillRect(0, 0, w, h);
+    if (o.steam) { x.fillStyle = 'rgba(255,255,255,.38)'; x.fillRect(0, 0, w, h); x.fillStyle = heat(S[0]); const y = cy + R * .86; x.fillRect(xL, y, xe - xL, h); }
+    if (o.steam) { x.fillStyle = heat(S[0]); x.strokeStyle = INK; x.lineWidth = .8; for (let i = 0; i < 70; i++) { const f = (this.clock * (.5 + .3 * (i % 3)) + i * .377) % 1, j = i % rows.length, X = lerp(xL + ts, xR - ts, (i * .618) % 1), Y = rows[j] + th / 2 + f * L.rp * .6; x.beginPath(); x.ellipse(X, Y, 1.5 * u + .5, 2.1 * u + .6, 0, 0, TAU); x.fill(); x.stroke(); } }
+    x.drawImage(this.baf, 0, 0, w, h); x.restore();
+    /* channel heads */
+    x.save(); x.clip(this.headPath); const t0 = D.T1[0], t1 = two ? D.T2[0] : D.T1[last]; x.fillStyle = heat(t0); x.fillRect(0, two ? cy : 0, xL, h); if (two) { x.fillStyle = heat(t1); x.fillRect(0, 0, xL, cy); } else { x.fillStyle = heat(t1); x.fillRect(xR, 0, w, h); } x.restore();
+    /* tubes */
+    const g1 = along(D.T1), g2 = two ? along(D.T2) : g1, din = (L.water ? c.Rc : c.Rh) / 10, dout = (L.water ? c.Rh : c.Rc) / 10, inn = th - Math.max(2.4, 3 * u), nr = rows.length, plugN = Math.round(nr * c.plug / 100 + (c.plug > 0 ? .3 : 0)), dead = j => two ? false : [nr - 1, 0, nr - 2, 1, 2].slice(0, plugN).includes(j);
+    const line = (path, width, col) => { x.lineWidth = width; x.strokeStyle = col; path(); x.stroke(); }; x.lineCap = 'butt';
+    rows.forEach((y, j) => { if (two && j >= nr / 2) return; const p = two ? () => { const r = cy - y; x.beginPath(); x.moveTo(xL, y); x.lineTo(xR, y); x.arc(xR, cy, r, -Math.PI / 2, Math.PI / 2); x.lineTo(xL, cy + r); } : () => { x.beginPath(); x.moveTo(xL, y); x.lineTo(xR, y); };
+      if (dout > .01) line(p, th + 2.4 + dout * L.rp * .36, '#6b4a26'); line(p, th + 2, INK); line(p, th, '#eef3f6'); line(p, inn, din > .01 ? '#6b4a26' : INK); const bore = inn - din * inn * .5;
+      if (dead(j)) return line(p, inn, '#54636d'); if (two) { line(p, bore, heat(at(D.T1, 1))); x.lineWidth = bore; x.strokeStyle = g2; x.beginPath(); x.moveTo(xL, y); x.lineTo(xR, y); x.stroke(); x.strokeStyle = g1; x.beginPath(); x.moveTo(xL, 2 * cy - y); x.lineTo(xR, 2 * cy - y); x.stroke(); } else line(p, bore, g1); });
+    /* light along the top of each tube and shade below it makes it read as round */
+    x.lineCap = 'butt'; for (const [d, k, c] of [[-.24, .2, 'rgba(255,255,255,.34)'], [.3, .24, 'rgba(5,20,32,.26)']]) { x.strokeStyle = c; x.lineWidth = inn * k; x.beginPath(); rows.forEach((y, j) => { if (!dead(j)) { x.moveTo(xL, y + inn * d); x.lineTo(xR, y + inn * d); } }); x.stroke(); }
+    this.tube.forEach((r, j) => { if (!dead(j)) this.arrows(x, r, this.pt + j * 17 * u, 74 * u + 14, Math.max(3, inn * .4), '#fff', INK); });
+    x.drawImage(this.shine, 0, 0, w, h);
+    for (const r of this.noz) this.arrows(x, r, this.pt, 34 * u + 6, hn * .5, '#fff', INK);
+    /* the shell fluid's path: under one baffle, over the next */
+    x.save(); x.clip(this.shellPath); x.lineJoin = x.lineCap = 'round'; x.strokeStyle = 'rgba(255,255,255,.6)'; x.lineWidth = 4 * u + 1.6; x.stroke(this.weavePath); x.strokeStyle = 'rgba(11,36,52,.8)'; x.lineWidth = 1.7 * u + .7; x.stroke(this.weavePath); this.arrows(x, this.weave, this.ps, 58 * u + 10, 5.6 * u + 2, INK, '#fff'); x.restore();
+    x.drawImage(this.fg, 0, 0, w, h);
+    if (plugN && !two) rows.forEach((y, j) => { if (dead(j)) for (const q of [xL, xR]) box(x, q - ts * .8, y - th * .55, ts * 1.6, th * 1.1, 2, '#c62d18', 1.2); });
+    if (this.probe !== null && this.probe !== undefined) { const X = lerp(xL, xR, this.probe); for (const [c, k] of [['#fff', 5], [INK, 2]]) { x.strokeStyle = c; x.lineWidth = k; x.beginPath(); x.moveTo(X, cy - R); x.lineTo(X, cy + R); x.stroke(); } }
+    this.valves(x, m); for (const l of this.leaders ?? []) this.leader(x, l);
+  }
+  /* water control valve on the inlet, hand valve and thermal relief valve on the outlet */
+  valves(x, m) {
+    const L = this.L, { cy, R, wall, hn, u, h, water } = L, ends = water ? [L.xti, 1, L.xto] : [L.xsi, -1, L.xso], room = (h / 2 - R) * .5, open = m.shut ? 0 : clamp(m.cur.Fc / FMAX, .06, 1), yi = cy + ends[1] * (R + wall + room * .98), yo = cy - ends[1] * (R + wall + room * .98);
+    const disc = (X, Y, a) => { x.save(); x.translate(X, Y); x.rotate(Math.PI / 2 * a); x.beginPath(); x.ellipse(0, 0, hn * .97, Math.max(2.4, hn * .22), 0, 0, TAU); x.fillStyle = '#f1f5f7'; x.fill(); x.strokeStyle = INK; x.lineWidth = 1.3; x.stroke(); x.beginPath(); x.arc(0, 0, hn * .2, 0, TAU); x.fillStyle = '#9fb2bd'; x.fill(); x.stroke(); x.restore(); };
+    this.vo = (this.vo ?? open) + (open - (this.vo ?? open)) * .15; this.vh = (this.vh ?? 1) + ((m.shut ? 0 : 1) - (this.vh ?? 1)) * .15; disc(ends[0], yi, this.vo); disc(ends[2], yo, this.vh);
+    const side = X => X < L.w / 2 ? (water ? -1 : 1) : (water ? 1 : -1), z = 15 * u + 2, si = side(ends[0]), so = side(ends[2]);
+    x.save(); x.translate(ends[0] + si * (hn + wall), yi); x.scale(si, 1); box(x, 0, -1.8 * u, z * .42, 3.6 * u, 0, '#c9d5dc', 1.1); x.beginPath(); x.moveTo(z * .42, -z * .55); x.bezierCurveTo(z * 1.05, -z * .55, z * 1.05, z * .55, z * .42, z * .55); x.closePath(); x.fillStyle = m.set.ctrl === 'auto' && !m.o.steam ? CUT : PAINT; x.fill(); x.lineWidth = 1.3; x.strokeStyle = INK; x.stroke(); x.restore();
+    /* relief valve sits between the exchanger and the hand valve */
+    const yr = cy - ends[1] * (R + wall + room * .42), on = m.lift > .05, X = ends[2] + so * (hn + wall); x.save(); x.translate(X, yr); x.scale(so, 1); box(x, 0, -2.4 * u, 6 * u, 4.8 * u, 0, CUT, 1.1); box(x, 5 * u, -13 * u, 9 * u, 16 * u, 2, on ? '#ff5a3c' : PAINT, 1.2); x.strokeStyle = '#fff'; x.lineWidth = 1.2; x.beginPath(); for (let i = 0; i <= 5; i++) x[i ? 'lineTo' : 'moveTo']((9.5 + (i % 2 ? 2.4 : -2.4)) * u, lerp(-11, on ? -3.5 : -2, i / 5) * u); x.stroke();
+    x.fillStyle = '#fff'; x.strokeStyle = INK; x.lineWidth = .9; for (const d of this.drops) { x.beginPath(); x.arc(14 * u + d.x * .5, d.y, 1.7 * u + .6, 0, TAU); x.fill(); x.stroke(); } x.restore();
+    L.pv = [ends[0], yi - z * .55 - 13, si]; L.pr = [ends[2], yr - 13 * u - 13, so];
+  }
+  leader(x, [a, b, c, d]) { const go = () => { x.beginPath(); x.moveTo(a, b); x.lineTo(c, d); x.stroke(); }; x.lineCap = 'round'; x.strokeStyle = '#fff'; x.lineWidth = 3.4; go(); x.strokeStyle = INK; x.lineWidth = 1.4; go(); x.beginPath(); x.arc(c, d, 3.4, 0, TAU); x.fillStyle = '#fff'; x.fill(); x.stroke(); }
+  /* where the labels sit; to is the point each one explains */
+  tags(m) {
+    const L = this.L, { w, h, cy, R, wall, hn, small, water, rows, bx, u } = L, T = [], st = m.o.steam, hotN = st ? 'Steam' : small ? 'Hot' : FLUIDS[m.set.hot].name, colN = 'Water', [tn, sn] = water ? [colN, hotN] : [hotN, colN], [tc, sc] = water ? ['c', 'h'] : ['h', 'c'];
+    const v = k => q => fmt(k(q), small ? 0 : 1) + ' °C', ti = v(q => water ? q.v.Tci : q.v.Thi), to = v(q => water ? q.v.Tco : q.v.Tho), si = v(q => water ? q.v.Thi : q.v.Tci), so = v(q => water ? q.v.Tho : q.v.Tco);
+    /* on a phone the two nozzles at one end are close, so their labels sit on two rows, each over its own pipe */
+    const step = small ? 24 : 0, nearT = Math.abs(L.xsi - L.xto) < w * .4, nearB = Math.abs(L.xso - L.xti) < w * .4, e = hn + wall;
+    const push = (id, live, X, top, cls, near) => { const left = X < w / 2, shell = id[0] === 's', y = top ? (near && !shell ? 2 + step : 2) : (near && !shell ? h - 2 - step : h - 2); let x, ax;
+      if (!near) { x = left ? X - e : X + e; ax = left ? 0 : 1; } else if (small) { x = shell ? (left ? X - e : X + e) : (left ? 3 : w - 3); ax = left ? 0 : 1; } else { x = shell ? (left ? X + e + 6 : X - e - 6) : (left ? X - e - 6 : X + e + 6); ax = shell ? (left ? 0 : 1) : (left ? 1 : 0); }
+      T.push({ id, live, x, y, ax, ay: top ? 0 : 1, cls }); };
+    push('sin', q => `${sn} in ${si(q)}`, L.xsi, true, sc, nearT); push('sout', q => st ? `Condensate ${so(q)}` : `${sn} out ${so(q)}`, L.xso, false, sc, nearB);
+    push('tin', q => `${tn} in ${ti(q)}`, L.xti, false, tc, nearB); push('tout', q => `${tn} out ${to(q)}`, L.xto, true, tc, nearT);
+    const yt = cy - R - wall - (small ? 4 : 14), yb = cy + R + wall + (small ? 5 : 14), n = bx.length, mb = bx[clamp(small && L.two ? 2 : 2 * Math.floor(n * .2), 0, n - 1)], q = f => lerp(L.xL, L.xR, f);
+    T.push({ id: 'baffle', live: q => `${q.o.baffles} baffles`, x: mb, y: yt, ax: .5, ay: 1, to: [mb, cy - R * .86] }, { id: 'tubes', live: q => `${Math.round(q.o.n)} tubes`, x: q(small ? .52 : .58), y: yt, ax: .5, ay: 1, to: [q(small ? .52 : .58), rows[1]] });
+    T.push({ id: 'shell', text: 'Shell', x: q(small ? .5 : .45), y: yb, ax: .5, ay: 0, to: [q(small ? .5 : .45), cy + R + wall * .5] });
+    if (L.two) T.push({ id: 'bend', text: small ? 'U-bend' : 'U-bends', x: Math.min(w - 4, L.xR + R * .6), y: yb, ax: small ? .5 : .3, ay: 0, to: [L.xR + (rows[rows.length - 1] - cy) * .72, cy + (rows[rows.length - 1] - cy) * .7] });
+    T.push({ id: 'sheet', text: 'Tube sheet', x: L.two ? L.xL + (small ? 34 : 50) : L.xR - (small ? 30 : 60), y: yb + (small ? 0 : 0), ax: L.two ? 0 : 1, ay: 0, to: [L.two ? L.xL : L.xR, cy + R * .93] });
+    if (!small) T.push({ id: 'head', text: L.two ? 'Channel head, split' : 'Channel head', x: L.xa - 6, y: cy - R - wall - 14, ax: 0, ay: 1, to: [L.xa + L.cl * .4, cy - R * .6] });
+    T.push({ id: 'cv', text: small ? 'Valve' : 'Water valve', x: 0, y: 0, ax: 0, ay: .5, at: 'pv' }, { id: 'trv', live: q => q.shut ? `Relief ${fmt(q.P, 1)} barg` : small ? 'Relief' : 'Relief valve', ax: 0, ay: .5, at: 'pr' });
+    return T;
+  }
+}
+</script>
+<script>
+/* ==========================================================================
+   PAGE. Controls, charts, experiments and the loop that ties them together.
+   ========================================================================== */
+{
+const $ = i => document.getElementById(i), NF = {}, fmt = (x, d = 0) => { if (!isFinite(x)) return '–'; if (Math.abs(x) < .5 * 10 ** -d) x = 0; return (NF[d] ??= new Intl.NumberFormat('en-US', { minimumFractionDigits: d, maximumFractionDigits: d })).format(x).replace('-', '−'); };
+globalThis.fmt = fmt;
+const boot = data => {
+const store = { get() { try { return JSON.parse(localStorage.getItem('hx-done') || '[]'); } catch { return []; } }, set(v) { try { localStorage.setItem('hx-done', JSON.stringify(v)); } catch { } } };
+const m = new Exchanger(data.set ?? {}), scene = new Scene(), S = m.set, steam = () => S.hot === 'steam', hotName = () => ({ kero: 'Kerosene', lube: 'Oil', hotwater: 'Hot water', steam: 'Steam' })[S.hot];
+let paused = false, chart = data.chart ?? 'temp', ex = data.ex ?? 0, stage = data.stage ?? 'ask', choice = data.choice ?? -1, before = data.before ?? null, done = new Set(store.get()), hover = null, open = null, dirty = true;
+document.querySelectorAll('.ramp').forEach(e => e.style.background = `linear-gradient(90deg,${Array.from({ length: 18 }, (_, i) => heat(10 + i * 10)).join(',')})`);
+
+/* ---------- controls ---------- */
+const yes = () => true, C = [
+  ['h', 'Hot side'],
+  ['hot', 'Hot fluid', { kero: 'Kerosene', lube: 'Lube oil', hotwater: 'Water', steam: 'Steam' }],
+  ['Thi', 'Hot inlet', 60, 180, 1, v => `${fmt(v)} °C`, () => !steam()], ['Fh', 'Hot flow', 15, 100, 1, v => `${fmt(v)} t/h`, () => !steam()], ['bar', 'Steam pressure', 0, 9, .1, v => `${fmt(v, 1)} barg, ${fmt(tSat(v))} °C`, steam],
+  ['h', 'Cooling water'],
+  ['Tci', 'Water inlet', 5, 45, 1, v => `${fmt(v)} °C`], ['Fc', 'Water flow', FMIN, FMAX, 1, v => `${fmt(v)} t/h`],
+  ['ctrl', 'Who moves the water valve?', { man: 'You', auto: 'Temperature controller' }, () => !steam()], ['sp', 'Hold hot outlet at', 40, 100, 1, v => `${fmt(v)} °C`, () => S.ctrl === 'auto' && !steam()],
+  ['valves', 'Water valves', { open: 'Open', shut: 'Shut both' }],
+  ['h', 'The exchanger'],
+  ['arr', 'Flow arrangement', { counter: 'Counter', co: 'Co-current', two: 'Two passes' }], ['side', 'Water goes through', { tubes: 'Tubes', shell: 'Shell' }, () => !steam()],
+  ['L', 'Tube length', 2, 8, .1, v => `${fmt(v, 1)} m`], ['N', 'Number of tubes', 100, 300, 2, v => fmt(v)], ['B', 'Baffle spacing', 100, 800, 10, v => `${fmt(v)} mm`], ['plug', 'Tubes plugged', 0, 40, 1, v => `${fmt(v)}%`],
+  ['h', 'Dirt, in m²K/W × 0.0001'],
+  ['Rc', 'Dirt, water side', 0, 10, .1, v => fmt(v, 1)], ['Rh', 'Dirt, hot side', 0, 10, .1, v => fmt(v, 1), () => !steam()],
+];
+$('controls').innerHTML = '<h2>Controls</h2>' + C.map(([k, name, a, b, step]) => k === 'h' ? `<h3>${name}</h3>` : typeof a === 'object'
+  ? `<div class="c" id="c-${k}"><div><span class="lb" id="l-${k}">${name}</span></div><div class="seg" role="radiogroup" aria-labelledby="l-${k}">${Object.entries(a).map(([v, t]) => `<button role="radio" data-k="${k}" data-val="${v}">${t}</button>`).join('')}</div></div>`
+  : `<div class="c" id="c-${k}"><div><label for="s-${k}">${name}</label><output id="o-${k}"></output></div><div class="sl" style="--d:${(START[k] - a) / (b - a)}"><input type="range" id="s-${k}" min="${a}" max="${b}" step="${step}"></div></div>`).join('');
+const shown = {};
+function sync() {
+  for (const [k, , a, b, , f, vis] of C) {
+    if (k === 'h') continue; const seg = typeof a === 'object', show = (seg ? b : vis) ?? yes, vv = show(), key = S[k] + '|' + vv; if (shown[k] === key) continue; shown[k] = key; $('c-' + k).hidden = !vv;
+    if (seg) $('c-' + k).querySelectorAll('button').forEach(q => q.setAttribute('aria-checked', q.dataset.val === S[k])); else { const i = $('s-' + k); if (+i.value !== S[k]) i.value = S[k]; $('o-' + k).textContent = f(S[k]); i.setAttribute('aria-valuetext', f(S[k])); i.parentNode.style.setProperty('--v', clamp((S[k] - a) / (b - a), 0, 1)); }
+  }
+}
+function put(k, v) { S[k] = v; if (k === 'Fc' && S.ctrl === 'auto') S.ctrl = 'man'; if (k === 'hot') { if (v === 'steam') { S.ctrl = 'man'; S.side = 'tubes'; } else if (v === 'lube' && S.Thi > 120) S.Thi = 120; } if (k === 'valves' && v === 'shut' && S.ctrl === 'auto') S.ctrl = 'man'; dirty = true; sync(); }
+$('controls').addEventListener('input', e => { if (e.target.type === 'range') put(e.target.id.slice(2), +e.target.value); });
+$('controls').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) put(b.dataset.k, b.dataset.val); });
+document.addEventListener('keydown', e => { const b = e.target; if (b.getAttribute?.('role') !== 'radio' || !/^Arrow/.test(e.key)) return; const all = [...b.parentNode.children], n = all[(all.indexOf(b) + (/Right|Down/.test(e.key) ? 1 : -1) + all.length) % all.length]; e.preventDefault(); n.focus(); n.click(); });
+
+/* ---------- figures ---------- */
+const K = [['Q', 'Duty', q => fmt(q.v.Q), 'kW'], ['Tho', 'Hot out', q => fmt(q.v.Tho, 1), '°C'], ['Tco', 'Water out', q => fmt(q.v.Tco, 1), '°C'], ['mtd', 'Mean gap', q => q.shut ? '–' : fmt(q.v.mtd, 1), '°C'], ['U', 'U', q => q.shut ? '–' : fmt(q.v.U), 'W/m²K'], ['vt', 'Tube speed', q => q.shut && q.o.waterTubes ? '0' : fmt(q.v.tube.v, 2), 'm/s'], ['dpt', 'Tube Δp', q => q.shut && q.o.waterTubes ? '0' : fmt(q.v.tube.dp, 2), 'bar'], ['dps', 'Shell Δp', q => q.o.steam || q.shut && !q.o.waterTubes ? '0' : fmt(q.v.shell.dp, 2), 'bar']];
+$('kpi').innerHTML = K.map(([k, n, , u]) => `<div class="k" id="k-${k}"><span>${n}</span><b></b><small>${u}</small></div>`).join(''); const kb = K.map(([k]) => [$('k-' + k), $('k-' + k).querySelector('b')]);
+/* worst thing first */
+function status() {
+  const o = m.v, w = o.waterTubes ? o.tube.v : 9, any = o.tube.v;
+  if (m.shut) return m.lift > .05 ? [2, `Trapped water at ${fmt(m.P, 1)} barg. Relief valve open`, ['Tco']] : [2, 'Water side blocked in. Hot side leaves uncooled', ['Tho']];
+  if (o.Tco > 148) return [2, 'Water is close to boiling at 4 barg', ['Tco']];
+  if (S.ctrl === 'auto' && !o.steam && S.Fc > FMAX - 1 && o.Tho > S.sp + .5) return [2, 'Valve wide open. Temperature control is lost', ['Tho']];
+  if (o.np === 2 && !o.steam && o.F < .75) return [2, `Temperature cross. F is only ${fmt(o.F, 2)}`, ['mtd']];
+  if (any > 3) return [2, 'Tubes too fast. Metal will erode', ['vt']];
+  if (o.Tco > 50 && !o.steam && w < 1) return [1, 'Water too hot and too slow. It will foul', ['Tco', 'vt']];
+  if (o.Tco > 50 && !o.steam) return [1, 'Water leaves above 50 °C. Scale will form', ['Tco']];
+  if (w < .95) return [1, 'Water under 1 m/s. Silt will settle', ['vt']];
+  if (!o.waterTubes && o.tube.Re < 2300) return [1, 'Laminar flow in the tubes. Poor heat transfer', ['U']];
+  if (Math.max(o.tube.dp, o.shell.dp) > .7) return [1, 'High pressure drop. Check the pump can give it', [o.tube.dp > o.shell.dp ? 'dpt' : 'dps']];
+  if (o.np === 2 && !o.steam && o.F < .8) return [1, `Close to a temperature cross. F is ${fmt(o.F, 2)}`, ['mtd']];
+  if (m.cur.Rc + m.cur.Rh > .5) { const f = o.U / solve({ ...m.cur, Rc: 0, Rh: 0 }).U; if (f < .77) return [1, `Dirty. U is ${fmt(f * 100)}% of clean`, ['U']]; }
+  return [0, 'Running normally', []];
+}
+function names() { const wt = m.o.waterTubes, a = wt ? 'Water' : hotName(), b = wt ? hotName() : 'Water'; for (const [c, t] of [['.wa', `${a}, inside the tubes`], ['.da', `${b}, around the tubes`]]) document.querySelectorAll(c).forEach(e => { if (e.textContent !== t) e.textContent = t; }); }
+function figures() { const [l, t, bad] = status(), s = $('state'); if (s.textContent !== t) s.textContent = t; s.dataset.l = l; K.forEach(([k, , f], i) => { const v = f(m); if (kb[i][1].textContent !== v) kb[i][1].textContent = v; kb[i][0].classList.toggle('bad', l === 2 && bad.includes(k)); }); }
+
+/* ---------- labels on the machine ---------- */
+const INFO = {
+  tin: ['Tube inlet nozzle', () => 'Fluid enters the head here and spreads into all the tubes at once.', () => [['Flow', `${fmt((m.o.waterTubes ? S.Fc : S.Fh))} t/h`], ['Speed in tubes', `${fmt(m.o.tube.v, 2)} m/s`]]],
+  tout: ['Tube outlet nozzle', () => 'All the tubes mix together again before leaving, so this is the average of every tube.', () => [['Pressure drop', `${fmt(m.o.tube.dp, 2)} bar`]]],
+  sin: ['Shell inlet nozzle', () => 'Fluid hits the first row of tubes hard here. Real exchangers often put an impingement plate under this nozzle.', () => [['Flow', m.o.steam ? `${fmt(m.o.steamUse, 1)} t/h steam` : `${fmt(m.o.waterTubes ? S.Fh : S.Fc)} t/h`]]],
+  sout: ['Shell outlet nozzle', () => m.o.steam ? 'Condensate drains from the lowest point through a steam trap, which lets water out and keeps steam in.' : 'The shell fluid leaves after crossing the tubes once between every pair of baffles.', () => [['Pressure drop', `${fmt(m.o.shell.dp, 2)} bar`]]],
+  baffle: ['Baffles', () => 'They force the shell fluid to cross the tubes instead of sliding along them, and they stop the tubes sagging and shaking. Each has a window cut in it, here 25% of the diameter.', () => [['Spacing', `${fmt(S.B)} mm`], ['Crossflow speed', m.o.steam ? '–' : `${fmt(m.o.shell.v, 2)} m/s`]]],
+  tubes: ['Tubes', () => 'All the heat crosses these walls. They are 19 mm outside, 14.8 mm inside, in carbon steel. Brown edges are dirt, drawn thicker than life.', () => [['Area', `${fmt(m.o.A, 1)} m²`], ['Reynolds number inside', fmt(m.o.tube.Re)]]],
+  shell: ['Shell', () => 'The big pipe around the bundle. Its size follows the number of tubes, and a wide shell at high pressure soon needs a very thick wall.', () => [['Inside diameter', `${fmt(m.o.Ds * 1000)} mm`]]],
+  bend: ['U-bends', () => 'The tubes turn round and come back, so there is only one tube sheet and the bundle is free to grow when hot. The bends are hard to clean inside.', () => [['F factor', fmt(m.o.F, 2)]]],
+  sheet: ['Tube sheet', () => 'A thick drilled plate. Every tube is expanded or welded into it. With the tube walls it keeps the two fluids apart, and leaks often start at these joints.', () => []],
+  head: ['Channel head', () => m.o.np === 2 ? 'The plate across the middle sends the fluid out through the lower tubes and collects it from the upper ones.' : 'Unbolt it and you can see, rod out or plug every tube.', () => []],
+  cv: ['Water control valve', () => S.ctrl === 'auto' ? 'The temperature controller is moving it to hold the hot outlet at the set point.' : 'You are setting the water flow by hand. Hand it to the controller in the controls.', () => [['Flow', `${fmt(m.shut ? 0 : S.Fc)} t/h`], ['Of its range', `${fmt(m.shut ? 0 : S.Fc / FMAX * 100)}%`]]],
+  trv: ['Thermal relief valve', () => 'Protects the water side if both its valves are shut while the hot side runs. Trapped water gains roughly 7 bar for each degree it warms.', () => [['Set to open at', `${TRV} barg`], ['Water pressure', `${fmt(m.P, 1)} barg`]]],
+};
+const cv = $('cv'); let tagSet = [], tagKey = '', W = 0, H = 0;
+function place() {
+  const L = scene.L; if (!L) return; let T = scene.tags(m); if (L.small) T = T.filter(t => t.id !== 'cv' && t.id !== 'trv' && (t.id !== 'sheet' || L.S > 150));
+  const box = $('tags'), key = T.map(t => t.id).join(); if (key !== tagKey) { box.innerHTML = T.map(t => `<button class="tag ${t.cls ?? ''}" data-id="${t.id}" aria-expanded="false"></button>`).join(''); tagKey = key; }
+  const put = []; tagSet = T.map((t, i) => { const e = box.children[i], txt = t.live ? t.live(m) : t.text; if (e.textContent !== txt) e.textContent = txt; e.className = 'tag ' + (t.cls ?? ''); if (t.at) t.x = t.y = 0; const tw = e.offsetWidth, thh = e.offsetHeight; let x = clamp(t.x - t.ax * tw, 3, W - tw - 3), y = clamp(t.y - t.ay * thh, 3, H - thh - 3);
+    const free = (a, b) => put.every(p => a >= p.x + p.w + 3 || a + tw + 3 <= p.x || b >= p.y + p.h || b + thh <= p.y);
+    if (t.at) { const [X, Y, s] = L[t.at], o = L.hn + L.wall + 4, out = clamp(s < 0 ? X - o - tw : X + o, 3, W - tw - 3), inn = clamp(s < 0 ? X + o : X - o - tw, 3, W - tw - 3), c = [[out, Y - thh / 2], [out, Y + 34 * L.u], [inn, Y + 14 * L.u], [inn, Y + 40 * L.u]]; [x, y] = c.find(([a, b]) => free(a, b)) ?? c[0]; }
+    else if (!free(x, y)) { const p = put.find(p => x < p.x + p.w + 3 && x + tw + 3 > p.x && y < p.y + p.h && y + thh > p.y), r = p.x + p.w + 5, l = p.x - tw - 5; x = [r, l].filter(q => q >= 3 && q + tw <= W - 3).sort((a, b) => Math.abs(a - x) - Math.abs(b - x))[0] ?? x; }
+    put.push({ x, y, w: tw, h: thh }); e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; return { ...t, x, y, w: tw, h: thh }; });
+  scene.leaders = tagSet.filter(t => t.to).map(t => { const below = t.to[1] > t.y + t.h; return [clamp(t.to[0], t.x + 6, t.x + t.w - 6), below ? t.y + t.h : t.y, t.to[0], t.to[1]]; });
+}
+function pop(id) {
+  const p = $('pop'); if (!id) { p.hidden = true; open = null; $('tags').querySelectorAll('[aria-expanded=true]').forEach(e => e.setAttribute('aria-expanded', 'false')); return; }
+  const [t, d, r] = INFO[id], rows = r(); p.innerHTML = `<h3>${t}</h3><button aria-label="Close">×</button><p>${d()}</p>${rows.length ? `<dl>${rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>` : ''}`; p.hidden = false;
+  $('tags').querySelectorAll('.tag').forEach(e => e.setAttribute('aria-expanded', e.dataset.id === id)); if (open !== id) { const g = tagSet.find(q => q.id === id) ?? { x: 10, y: H / 2, h: 0 }; p.style.left = clamp(g.x, 10, Math.max(10, W - 320)) + 'px'; p.style.top = (g.y > H / 2 ? Math.max(6, g.y - p.offsetHeight - 8) : g.y + g.h + 8) + 'px'; } open = id;
+}
+$('tags').addEventListener('click', e => { const b = e.target.closest('.tag'); if (b) pop(open === b.dataset.id ? null : b.dataset.id); }); $('pop').addEventListener('click', e => { if (e.target.closest('button')) pop(null); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') pop(null); }); /* touch the shell to read both fluids at that point */
+let probe = null; const setProbe = f => { probe = scene.probe = f; showProbe(); drawChart(); }, inShell = e => { const L = scene.L, b = cv.getBoundingClientRect(), X = e.clientX - b.left, Y = e.clientY - b.top; return X > L.xL && X < L.xR && Math.abs(Y - L.cy) < L.R ? (X - L.xL) / (L.xR - L.xL) : null; };
+function showProbe() {
+  const p = $('probe'), L = scene.L; p.hidden = probe === null; if (probe === null) return; const D = m.disp, s = at(D.S, probe), a = at(D.T1, probe), b = D.T2 ? at(D.T2, probe) : null, wt = m.o.waterTubes, hn = hotName(), g = Math.abs(s - (b === null ? a : (a + b) / 2));
+  p.innerHTML = [[wt ? hn : 'Water', fmt(s, 1) + ' °C'], [(wt ? 'Water' : hn) + (b === null ? '' : ' out'), fmt(a, 1) + ' °C'], ...(b === null ? [] : [[(wt ? 'Water' : hn) + ' back', fmt(b, 1) + ' °C']]), ['Gap', fmt(g, 1) + ' °C'], ...(m.shut ? [] : [['Heat crossing', fmt(m.o.U * g / 1000, 1) + ' kW/m²']])].map(([t, v]) => `<span>${t}</span><b>${v}</b>`).join('');
+  const X = lerp(L.xL, L.xR, probe), pw = p.offsetWidth; p.style.left = clamp(X + 10 + pw > W - 4 ? X - pw - 10 : X + 10, 4, W - pw - 4) + 'px'; p.style.top = clamp(L.cy - p.offsetHeight / 2, 4, H) + 'px';
+}
+cv.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons) { const f = inShell(e); if (f !== null || e.pointerType === 'mouse') setProbe(f); } }); cv.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') setProbe(null); });
+$('cv').addEventListener('click', e => { if (e.pointerType !== 'mouse') { const f = inShell(e); setProbe(f !== null && probe !== null && Math.abs(f - probe) < .04 && !open ? null : f); } const L = scene.L, r = cv.getBoundingClientRect(), hit = k => L[k] && Math.hypot(e.clientX - r.left - L[k][0] - L[k][2] * 14 * L.u, e.clientY - r.top - L[k][1] - 20 * L.u) < 30; pop(open ? null : hit('pv') ? 'cv' : hit('pr') ? 'trv' : null); });
+
+/* ---------- charts ---------- */
+const plot = $('plot'), tip = $('tip'), nice = (a, b, n) => { const r = (b - a) / n, p = 10 ** Math.floor(Math.log10(r)), s = [1, 2, 2.5, 5, 10].find(q => q * p >= r) * p, o = []; for (let v = Math.ceil(a / s) * s; v <= b + 1e-9; v += s) o.push(+v.toFixed(6)); return o; };
+const TITLE = { temp: 'Temperature along the length', res: 'What holds the heat back', win: 'Duty against water flow' };
+function axes(w, h, x0, x1, y0, y1, xl, yl) {
+  const low = h < 215, g = { l: 40, r: 12, t: 22, b: low ? 21 : 38 }, X = v => g.l + (v - x0) / (x1 - x0) * (w - g.l - g.r), Y = v => h - g.b - (v - y0) / (y1 - y0) * (h - g.t - g.b);
+  const s = nice(y0, y1, h < 240 ? 4 : 5).map(v => `<path d="M${g.l} ${Y(v)}H${w - g.r}" stroke="var(--grid)"/><text x="${g.l - 6}" y="${Y(v) + 5}" text-anchor="end">${fmt(v)}</text>`).join('') + nice(x0, x1, w < 340 ? 4 : 6).map(v => `<text x="${X(v)}" y="${h - g.b + 17}" text-anchor="middle">${fmt(v, v % 1 ? 1 : 0)}</text>`).join('') + `<path d="M${g.l} ${h - g.b}H${w - g.r}" stroke="var(--axis)"/><text x="${g.l - 34}" y="13">${yl}${low ? ' against ' + xl : ''}</text>` + (low ? '' : `<text x="${w - g.r}" y="${h - 4}" text-anchor="end">${xl}</text>`);
+  return { g, X, Y, s, inv: px => x0 + (px - g.l) / (w - g.l - g.r) * (x1 - x0) };
+}
+function drawChart() {
+  $('ctitle').textContent = TITLE[chart]; $('cmode').querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', b.dataset.c === chart)); const w = plot.clientWidth, h = plot.clientHeight, o = m.v, D = m.disp; if (!w || !h) return;
+  if (chart === 'res') {
+    const R = m.o.R, wt = m.o.waterTubes, hn = steam() ? 'Steam' : hotName(), rows = [[hn + ' film', wt ? R.so : R.ti, 'hot'], ['Dirt, hot side', wt ? R.fo : R.fi, 'hot'], ['Tube wall', R.w, 'steel'], ['Dirt, water side', wt ? R.fi : R.fo, 'cold'], ['Water film', wt ? R.ti : R.so, 'cold']], top = rows.reduce((a, b) => b[1] > a[1] ? b : a);
+    plot.innerHTML = `<div class="res">${rows.map(([n, v, c]) => `<div style="--c:var(--${c})"><span>${n}</span><b>${fmt(v / m.o.sum * 100, v / m.o.sum < .1 ? 1 : 0)}%</b><i style="width:${v / m.o.sum * 100}%"></i></div>`).join('')}</div>`;
+    tip.innerHTML = `Heat crosses these five layers in a row. <b>${top[0]} is the bottleneck</b> with ${fmt(top[1] / m.o.sum * 100)}% of the total. Improving anything else hardly helps.`; return;
+  }
+  let svg = plot.querySelector('svg'); if (!svg) { plot.innerHTML = '<svg role="img"></svg>'; svg = plot.firstChild; } svg.setAttribute('aria-label', TITLE[chart]);
+  const line = (a, X, Y, c, d = '') => `<path d="${a.map((v, i) => `${i ? 'L' : 'M'}${X(i / (a.length - 1) * m.cur.L).toFixed(1)} ${Y(v).toFixed(1)}`).join('')}" fill="none" stroke="var(--${c})" stroke-width="2.600" stroke-linejoin="round" ${d}/>`;
+  if (chart === 'temp') {
+    const all = [...D.S, ...D.T1, ...(D.T2 ?? [])], lo = Math.floor(Math.min(...all) / 20) * 20, hi = Math.ceil((Math.max(...all) + 4) / 20) * 20, A = axes(w, h, 0, m.cur.L, lo, hi, 'metres from the left end', '°C'), { X, Y } = A, wt = m.o.waterTubes, sc = wt ? 'hot' : 'cold', tc = wt ? 'cold' : 'hot', L = m.cur.L, hn = hotName(), names = wt ? [hn, 'Water'] : ['Water', hn];
+    const ends = [0, 1].map(f => { const a = at(D.S, f), b = at(D.T1, f), x = X(f * L) + (f ? -7 : 7); return m.shut || Math.abs(Y(a) - Y(b)) < 26 || D.T2 ? '' : `<path d="M${x} ${Y(a) + (a > b ? 3 : -3)}V${Y(b) + (a > b ? -3 : 3)}" stroke="var(--ink)" stroke-width="1.300" stroke-dasharray="3 3"/><text class="b" x="${x + (f ? -5 : 5)}" y="${(Y(a) + Y(b)) / 2 + 5}" text-anchor="${f ? 'end' : 'start'}">${fmt(Math.abs(a - b))}°</text>`; }).join('');
+    const arrow = (a, f, back, c) => { const x = X(f * L), y = Y(at(a, f)), dx = back ? -1 : 1, y2 = Y(at(a, f + dx * .03)), an = Math.atan2(y2 - y, X((f + dx * .03) * L) - x) * 180 / Math.PI; return `<path d="M-5 -6L6 0L-5 6Z" fill="var(--${c})" transform="translate(${x} ${y}) rotate(${an})"/>`; };
+    const lab = (a, f, t, up) => { const q = [-.12, 0, .12].map(d => Y(at(a, f + d))); if (!up && Math.max(...q) + 19 > h - A.g.b) up = true; return `<text class="b" x="${X(f * L)}" y="${up ? Math.min(...q) - 8 : Math.max(...q) + 17}" text-anchor="middle">${t}</text>`; }, sUp = at(D.S, .5) >= at(D.T1, .5), over = 'M' + D.S.map((v, i) => `${X(i / 60 * L).toFixed(1)} ${Y(v).toFixed(1)}`).join('L') + 'L' + [...D.T1].reverse().map((v, i) => `${X((60 - i) / 60 * L).toFixed(1)} ${Y(v).toFixed(1)}`).join('L') + 'Z';
+    let s = A.s + (D.T2 ? '' : `<path d="${over}" fill="var(--shade)"/>`) + line(D.S, X, Y, sc) + line(D.T1, X, Y, tc) + (D.T2 ? line(D.T2, X, Y, tc, 'stroke-dasharray="7 4"') : '') + ends + (steam() ? '' : arrow(D.S, .5, m.cur.arr !== 'co', sc)) + arrow(D.T1, .5, false, tc) + (D.T2 ? arrow(D.T2, .42, true, tc) : '');
+    s += lab(D.S, .3, names[0], sUp) + (D.T2 ? lab(D.T1, .27, names[1] + ', going out', wt ? false : true) + lab(D.T2, .74, 'coming back', wt ? at(D.T2, .74) < at(D.S, .74) - 14 : true) : lab(D.T1, .3, names[1], !sUp));
+    if (hover !== null || probe !== null) { const f = hover !== null ? clamp(A.inv(hover) / L, 0, 1) : probe, x = X(f * L), pts = [[at(D.S, f), sc, names[0]], [at(D.T1, f), tc, names[1]], ...(D.T2 ? [[at(D.T2, f), tc, 'Return pass']] : [])]; s += `<path d="M${x} ${A.g.t}V${h - A.g.b}" stroke="var(--ink)" stroke-width="1"/>` + pts.map(([v, c]) => `<circle cx="${x}" cy="${Y(v)}" r="5" fill="var(--${c})" stroke="var(--paper)" stroke-width="2"/>`).join('') + read(x, w, pts.map(([v, , n]) => `${n} ${fmt(v, 1)} °C`).concat(`At ${fmt(f * L, 1)} m`)); }
+    svg.innerHTML = s;
+    tip.innerHTML = m.shut ? 'No water is moving, so nothing is carried away. The trapped water simply climbs to the hot fluid’s temperature.' : steam() ? `Condensing steam stays at ${fmt(m.o.Thi)} °C from end to end. The gap closes only because the water warms. <b>Mean gap ${fmt(o.mtd, 1)} °C.</b>` : D.T2 ? `The dashed line is the second tube pass, coming back. ${o.cross > 0 ? '<b>The water outlet is above the hot outlet: a temperature cross.</b> ' : ''}F is ${fmt(o.F, 2)}, so the mean gap is ${fmt(o.mtd, 1)} instead of ${fmt(o.lm, 1)} °C.` : `The gap between the lines drives the heat. Its log-mean is <b>${fmt(o.mtd, 1)} °C</b>.${o.cross > 0 && m.cur.arr === 'counter' ? ' The water leaves hotter than the hot fluid does, something co-current can never do.' : ''}`;
+    return;
+  }
+  /* duty at every water flow with everything else as it is now, and where it is unwise to run */
+  const n = 44, pts = Array.from({ length: n }, (_, i) => { const F = FMIN + (FMAX - FMIN) * (i / (n - 1)) ** 1.5; return { w: F, ...solve({ ...m.cur, Fc: F }) }; }), top = Math.max(...pts.map(p => p.Q)), step = nice(0, top * 1.15, 4)[1], hi = Math.ceil(top * 1.12 / step) * step, A = axes(w, h, 0, FMAX, 0, hi, 'water, t/h', 'kW'), { X, Y } = A, wt = m.o.waterTubes;
+  const edge = f => { let a = null; for (const p of pts) if (f(p)) a = p.w; return a; }, hot = steam() ? null : edge(p => p.Tco > 50), slow = wt ? edge(p => p.tube.v < 1) : null, bad = Math.max(hot ?? 0, slow ?? 0), fast = wt ? pts.find(p => p.tube.v > 2.5)?.w : null, yT = A.g.t + 14, words = [hot && 'over 50 °C', slow && 'under 1 m/s'].filter(Boolean);
+  let s = (bad ? `<rect x="${A.g.l}" y="${A.g.t}" width="${X(bad) - A.g.l}" height="${h - A.g.b - A.g.t}" fill="var(--shade)"/>` : '') + (fast ? `<rect x="${X(fast)}" y="${A.g.t}" width="${w - A.g.r - X(fast)}" height="${h - A.g.b - A.g.t}" fill="var(--shade)"/>` : '') + A.s;
+  if (bad && X(bad) - A.g.l > 62) s += (h < 215 ? ['Will foul'] : [(X(bad) - A.g.l > 80 ? 'Will foul:' : 'Fouls:'), ...words]).map((t, i, a) => `<text x="${A.g.l + 6}" y="${h - A.g.b - 8 - (a.length - 1 - i) * 16}">${t}</text>`).join(''); if (fast && w - A.g.r - X(fast) > 40) s += ['Erosion:', '2.5 m/s'].map((t, i) => `<text x="${w - A.g.r - 5}" y="${h - A.g.b - 24 + i * 16}" text-anchor="end">${t}</text>`).join('');
+  s += `<path d="${pts.map((p, i) => `${i ? 'L' : 'M'}${X(p.w).toFixed(1)} ${Y(p.Q).toFixed(1)}`).join('')}" fill="none" stroke="var(--cold)" stroke-width="2.600"/>`;
+  if (!m.shut) s += `<path d="M${X(m.cur.Fc)} ${Y(m.o.Q)}V${h - A.g.b}" stroke="var(--ink)" stroke-dasharray="3 3"/><circle cx="${X(m.cur.Fc)}" cy="${Y(m.o.Q)}" r="7" fill="var(--cut)" stroke="var(--ink)" stroke-width="2"/>`;
+  if (hover !== null) { const F = clamp(A.inv(hover), FMIN, FMAX), p = solve({ ...m.cur, Fc: F }); s += `<path d="M${X(F)} ${A.g.t}V${h - A.g.b}" stroke="var(--ink)"/><circle cx="${X(F)}" cy="${Y(p.Q)}" r="5" fill="var(--cold)" stroke="var(--paper)" stroke-width="2"/>` + read(X(F), w, [`${fmt(F)} t/h: ${fmt(p.Q)} kW`, `Water out ${fmt(p.Tco)} °C`, `Hot out ${fmt(p.Tho)} °C`]); }
+  svg.innerHTML = s; const more = solve({ ...m.cur, Fc: Math.min(FMAX, m.cur.Fc * 1.5) }).Q / m.o.Q - 1;
+  tip.innerHTML = m.shut ? 'The water valves are shut. The curve shows what you would get by opening them.' : `The yellow dot is you. ${m.cur.Fc < FMAX / 1.5 ? `Half as much water again would add <b>${fmt(more * 100, 1)}%</b> duty.` : 'The curve is nearly flat here, so extra water is mostly wasted pumping.'} Shaded zones are where cooling water fouls or erodes the tubes.`;
+}
+const read = (x, w, L) => { const bw = Math.max(...L.map(t => t.length)) * 6.700 + 16, l = x + 10 + bw > w ? x - 10 - bw : x + 10; return `<rect x="${l}" y="24" width="${bw}" height="${L.length * 18 + 8}" rx="4" fill="var(--panel)"/>` + L.map((t, i) => `<text x="${l + 8}" y="${41 + i * 18}" style="fill:#fff">${t}</text>`).join(''); };
+$('cmode').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) { chart = b.dataset.c; hover = null; drawChart(); } });
+plot.addEventListener('pointermove', e => { hover = e.clientX - plot.getBoundingClientRect().left; drawChart(); }); plot.addEventListener('pointerdown', e => { hover = e.clientX - plot.getBoundingClientRect().left; drawChart(); }); for (const t of ['pointerleave', 'pointercancel']) plot.addEventListener(t, () => { hover = null; drawChart(); });
+document.querySelector('.swap').addEventListener('click', e => { const b = e.target.closest('[data-view]'); if (!b) return; $('view').dataset.v = b.dataset.view; document.querySelectorAll('[data-view]').forEach(q => q.setAttribute('aria-checked', q === b)); pop(null); fit(); });
+
+/* ---------- experiments ---------- */
+const ROW = { Q: ['Duty', v => fmt(v) + ' kW'], mtd: ['Mean gap', v => fmt(v, 1) + ' °C'], Tho: ['Hot outlet', v => fmt(v, 1) + ' °C'], Tco: ['Water outlet', v => fmt(v, 1) + ' °C'], U: ['U', v => fmt(v) + ' W/m²K'], F: ['F factor', v => fmt(v, 2)], A: ['Area', v => fmt(v, 1) + ' m²'], vt: ['Tube speed', v => fmt(v, 2) + ' m/s'], dpt: ['Tube Δp', v => fmt(v, 2) + ' bar'], dps: ['Shell Δp', v => fmt(v, 2) + ' bar'], Fc: ['Water flow', v => fmt(v) + ' t/h'], steam: ['Steam used', v => fmt(v, 1) + ' t/h'], Reh: ['Reynolds, oil', v => fmt(v)], P: ['Water pressure', v => fmt(v, 1) + ' barg'], Tm: ['Trapped water', v => fmt(v) + ' °C'] };
+const snap = () => { const o = m.v; return { Q: o.Q, mtd: o.mtd, Tho: o.Tho, Tco: o.Tco, U: o.U, F: o.F, A: o.A, vt: o.tube.v, dpt: o.tube.dp, dps: o.shell.dp, Fc: S.Fc, steam: o.steamUse, Reh: o.hotS.Re, P: m.P, Tm: m.shut ? m.Tm : (o.Tci + o.Tco) / 2 }; };
+let after = null;
+function mark(k) { document.querySelectorAll('.c.use').forEach(e => e.classList.remove('use')); if (k) $('c-' + k)?.classList.add('use'); }
+function setup() { const e = EXPS[ex]; Object.assign(S, START, e.start); m.reset(); before = snap(); after = null; pop(null); sync(); dirty = true; }
+function guide() {
+  const e = EXPS[ex], g = $('guide'), first = !g.firstChild;
+  if (first) { g.innerHTML = `<div class="gh"><h2>Predict, then try</h2><div class="pick"><button id="prev" aria-label="Previous experiment">‹</button><select id="pick" aria-label="Choose an experiment"></select><button id="next" aria-label="Next experiment">›</button></div></div><div class="gb" id="gb"></div>`; $('pick').onchange = v => go(+v.target.value); $('prev').onclick = () => go((ex + EXPS.length - 1) % EXPS.length); $('next').onclick = () => go((ex + 1) % EXPS.length); }
+  $('pick').innerHTML = EXPS.map((q, i) => `<option value="${i}">${i + 1}. ${q.t}${done.has(i) ? ' ✓' : ''}</option>`).join(''); $('pick').value = ex;
+  const right = choice === e.a, opts = `<div class="opts">${e.opts.map((o, i) => `<button data-o="${i}" ${stage !== 'ask' ? 'disabled' : ''} class="${stage === 'why' && i === e.a ? 'hit' : stage === 'why' && i === choice ? 'miss' : ''}" aria-pressed="${stage === 'try' && i === choice}">${o}</button>`).join('')}</div>`;
+  const rows = stage === 'why' && before && after ? `<div class="ba">${e.rows.map(k => `<span>${ROW[k][0]}</span><span>${ROW[k][1](before[k])}</span><span>→</span><b>${ROW[k][1](after[k])}</b>`).join('')}</div>` : '';
+  $('gb').innerHTML = `<div><h3>${e.t}</h3><p>${e.ask}</p>${opts}</div>` + (stage === 'ask' ? `<div class="job"><p>Pick the answer you expect. The exchanger is then set up for you to try it.</p></div>` : stage === 'try' ? `<div class="job"><p><b>Now try it.</b> ${e.job}</p><div class="act"><button class="go" data-a="do">Do it for me</button><button data-a="again">Set up again</button></div></div>`
+    : `<div class="job">${rows}<p><b>${right ? 'You called it.' : 'Not quite.'}</b> ${e.why}</p><div class="act"><button class="go" data-a="next">${ex + 1 < EXPS.length ? 'Next experiment' : 'Back to the first'}</button><button data-a="again">Try it again</button></div></div>`);
+  mark(stage === 'try' ? e.use : null);
+}
+function go(i) { ex = i; stage = 'ask'; choice = -1; setup(); guide(); }
+$('guide').addEventListener('click', ev => { const o = ev.target.closest('[data-o]'), a = ev.target.closest('[data-a]')?.dataset.a; if (o) { choice = +o.dataset.o; stage = 'try'; setup(); guide(); $('gb').querySelector('.go').focus({ preventScroll: true }); } if (a === 'do') { for (const [k, v] of Object.entries(EXPS[ex].go)) S[k] = v; dirty = true; sync(); } if (a === 'again') { stage = 'try'; setup(); guide(); } if (a === 'next') go((ex + 1) % EXPS.length); });
+let hold = 0; function watch(dt) {
+  if (stage !== 'try') return; const e = EXPS[ex], ok = Object.entries(e.go).every(([k, v]) => { if (typeof v === 'string') return S[k] === v; const a = e.start[k] ?? START[k]; return v > a ? S[k] >= a + .88 * (v - a) : S[k] <= a + .88 * (v - a); });
+  hold = ok && m.settled && !document.querySelector('input[type=range]:active') ? hold + dt : 0; if (hold > (e.go.valves ? 6 : 1.8)) { hold = 0; after = snap(); stage = 'why'; done.add(ex); store.set([...done]); guide(); }
+}
+
+/* ---------- the numbers ---------- */
+function maths() {
+  const o = m.o, wt = o.waterTubes, st = o.steam, hn = hotName(), hs = o.hotS, cs = o.coldS, p2 = o.np === 2 && !st, D1 = p2 || m.cur.arr !== 'co' ? o.Thi - o.Tco : o.Thi - o.Tci, D2 = p2 || m.cur.arr !== 'co' ? o.Tho - o.Tci : o.Tho - o.Tco, lm = !p2 && m.cur.arr === 'co' ? o.lmco : o.lm, per = k => fmt(k * 1e6);
+  $('mlead').textContent = m.shut ? 'The water is shut in, so these show the exchanger as it would run with the valves open.' : 'Every line uses the state on the screen now. Move a slider and check it by hand.';
+  const R = [
+    [st ? 'Steam condensed' : 'Heat the hot side loses', st ? 'Q = m × λ' : 'Q = m × c<sub>p</sub> × (T<sub>in</sub> − T<sub>out</sub>)', st ? `${fmt(o.steamUse / 3.6, 2)} kg/s × ${fmt(latent(o.Thi))} kJ/kg` : `${fmt(o.wh, 2)} kg/s × ${fmt(o.Ch / o.wh, 2)} × (${fmt(o.Thi, 1)} − ${fmt(o.Tho, 1)})`, `${fmt(o.Q)} kW`],
+    ['Heat the water gains', 'Q = m × c<sub>p</sub> × (T<sub>out</sub> − T<sub>in</sub>)', `${fmt(o.wc, 2)} kg/s × 4.18 × (${fmt(o.Tco, 1)} − ${fmt(o.Tci, 1)})`, `${fmt(o.Q)} kW`],
+    ['Log-mean temperature difference', '(ΔT<sub>1</sub> − ΔT<sub>2</sub>) / ln(ΔT<sub>1</sub> / ΔT<sub>2</sub>)', `(${fmt(D1, 1)} − ${fmt(D2, 1)}) / ln(${fmt(D1, 1)} / ${fmt(D2, 1)})`, `${fmt(lm, 1)} °C`],
+    ['F factor', p2 ? 'Mean gap / LMTD' : 'No correction needed', p2 ? 'One shell pass, two tube passes' : st ? 'One side is at constant temperature' : 'One pass on each side', fmt(p2 ? o.F : 1, 2)],
+    [`${hn} film`, st ? 'Typical value' : wt ? 'Kern, across the tubes' : o.tube.Re < 2300 ? 'Laminar, inside the tubes' : 'Gnielinski, inside the tubes', st ? 'Condensing films are thin and strong' : `Re ${fmt(hs.Re)}, Pr ${fmt(hs.Pr, 1)}`, `${fmt(hs.h)} W/m²K`],
+    ['Water film', wt ? 'Gnielinski, inside the tubes' : 'Kern, across the tubes', `Re ${fmt(cs.Re)}, Pr ${fmt(cs.Pr, 1)}`, `${fmt(cs.h)} W/m²K`],
+    ['Overall coefficient', '1/U = shell film + dirt + wall + dirt + tube film', `1,000,000 / (${per(o.R.so)} + ${per(o.R.fo)} + ${per(o.R.w)} + ${per(o.R.fi)} + ${per(o.R.ti)})`, `${fmt(o.U)} W/m²K`],
+    ['Area', 'A = n × π × d<sub>o</sub> × L', `${fmt(o.n)} × π × 0.01905 × ${fmt(m.cur.L, 1)}`, `${fmt(o.A, 1)} m²`],
+    ['Check it all agrees', 'Q = U × A × F × LMTD', `${fmt(o.U)} × ${fmt(o.A, 1)} × ${fmt(p2 ? o.F : 1, 2)} × ${fmt(lm, 1)} / 1000`, `${fmt(o.U * o.A * (p2 ? o.F : 1) * lm / 1000)} kW`],
+    ['Size for the job', 'NTU = U × A / C<sub>min</sub>, ε = Q / Q<sub>max</sub>', `NTU ${fmt(o.ntu, 2)}, C<sub>min</sub>/C<sub>max</sub> ${fmt(o.cr, 2)}`, `ε ${fmt(o.eff * 100)}%`],
+  ];
+  $('eq').innerHTML = R.map(([a, b, c, d]) => `<div><span>${a}</span><span class="f">${b}</span><span class="n">${c}</span><span class="r">${d}</span></div>`).join('');
+}
+
+/* ---------- section across the bundle ---------- */
+let faceKey = '';
+function face() {
+  const c = m.cur, o = m.o, two = c.arr === 'two', N = Math.round(c.N), pl = Math.round(N * c.plug / 100), D = m.disp, k = [N, pl, two, S.side, S.hot, ...[at(D.S, .5), at(D.T1, .5), D.T2 ? at(D.T2, .5) : 0].map(v => Math.round(v))].join(); if (k === faceKey) return; faceKey = k;
+  const s = 172 / (o.Ds / 2), p = PT * s, r = DO / 2 * s, P = [], lane = two ? r * 1.7 : -1; for (let j = -24; j <= 24; j++) for (let i = -24; i <= 24; i++) { const x = (i + (j & 1) / 2) * p, y = j * p * .866; if (Math.abs(y) < lane) continue; P.push([x, y, Math.hypot(x, y)]); }
+  const T = P.sort((a, b) => a[2] - b[2]).slice(0, N), far = Math.max(...T.map(t => t[2])), fit = Math.min(1, (172 - r * 1.3) / far), bad = new Set(Array.from({ length: pl }, (_, i) => (i * 37 + 11) % N)); let q = 11; while (bad.size < pl) bad.add(q++ % N);
+  const cS = heat(at(D.S, .5)), c1 = heat(at(D.T1, .5)), c2 = D.T2 ? heat(at(D.T2, .5)) : c1;
+  $('face').innerHTML = `<circle cx="200" cy="200" r="190" fill="#ffd21f" stroke="#0b2434" stroke-width="2"/><circle cx="200" cy="200" r="174" fill="${cS}" stroke="#0b2434" stroke-width="2"/><path d="M${200 - 174 * .866} 287A174 174 0 1 1 ${200 + 174 * .866} 287Z" fill="#fff" fill-opacity=".34" stroke="#0b2434" stroke-width="1.500"/>` + T.map(([x, y], i) => `<circle cx="${(200 + x * fit).toFixed(1)}" cy="${(200 + y * fit).toFixed(1)}" r="${(r * fit * .97).toFixed(1)}" fill="${bad.has(i) ? '#33424c' : two && y < 0 ? c2 : c1}" stroke="${bad.has(i) ? '#0b2434' : '#eef3f6'}" stroke-width="${(r * .32).toFixed(1)}"/>`).join('') + (two ? '<path d="M26 200H374" stroke="#0b2434" stroke-width="2.500" stroke-dasharray="9 6"/>' : '');
+  $('facetext').innerHTML = `Halfway along, ${N} tubes in a ${fmt(o.Ds * 1000)} mm shell, coloured by the temperature inside them. The pale area is one baffle. The shell fluid must squeeze through the window it leaves at the bottom.${two ? ' Above the dashed line the tubes are on their way back.' : ''}${pl ? ` The ${pl} dark ones are plugged.` : ''}`;
+}
+$('types').innerHTML = [
+  ['Fixed tube sheet', 'The shell-side fluid is clean and the two temperatures are close. The cheapest shell and tube.', 'The shell side cannot be opened for cleaning. A big temperature gap needs an expansion bellows.'],
+  ['U-tube', 'The two fluids differ a lot in temperature, or the tube side is at high pressure.', 'Bends are hard to clean inside, and one leaking tube in the middle can only be plugged.'],
+  ['Floating head', 'Both sides are dirty and the bundle has to come out. Common in refineries.', 'Costs more, and the hidden inner gasket can leak without anyone seeing.'],
+  ['Gasketed plate', 'Clean liquids, close approach, small footprint. U is often several times higher.', 'Gaskets limit it to roughly 25 bar and 160 to 180 °C. Narrow gaps block easily.'],
+  ['Air cooler', 'Water is scarce or costly and the product can leave warm.', 'Hot days set the size. It rarely cools below 10 to 15 °C above the air.'],
+  ['Double pipe', 'Very small duties or high pressure. Pure counter-current.', 'Expensive per square metre once you need more than about 20 m².'],
+].map(([a, b, c]) => `<tr><th scope="row">${a}</th><td data-l="Reach for it when">${b}</td><td data-l="Watch out for">${c}</td></tr>`).join('');
+
+/* ---------- loop ---------- */
+const x = cv.getContext('2d');
+function fit() { const s = $('stage'), w = s.clientWidth, h = s.clientHeight; if (w && h) { const d = Math.min(2.5, devicePixelRatio || 1); if (w !== W || h !== H || cv.width !== Math.round(w * d)) { W = w; H = h; cv.width = Math.round(w * d); cv.height = Math.round(h * d); x.setTransform(d, 0, 0, d, 0, 0); scene.resize(w, h, d); scene.build(m); } scene.draw(x, m); place(); scene.draw(x, m); } drawChart(); }
+/* on a phone the chart shares the pinned area with the machine */
+const phone = matchMedia('(max-width:639px)'), dock = () => { const c = $('chart'); if (phone.matches) $('cslot').append(c); else $('maths').before(c); }; dock(); phone.addEventListener('change', () => { dock(); fit(); });
+const ro = new ResizeObserver(fit); ro.observe($('stage')); ro.observe(plot);
+$('play').onclick = () => { paused = !paused; $('play').textContent = paused ? 'Play' : 'Pause'; $('play').setAttribute('aria-pressed', paused); };
+$('reset').onclick = () => { Object.assign(S, START); m.reset(); stage = 'ask'; choice = -1; pop(null); sync(); guide(); dirty = true; };
+const calm = matchMedia('(prefers-reduced-motion:reduce)'); let last = 0, slowT = 0, mathT = 0;
+function frame(t) {
+  requestAnimationFrame(frame); const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; if (document.hidden) return;
+  if (!paused) { m.step(dt); if (!calm.matches) scene.advance(dt, m); watch(dt); } else if (dirty) { m.run(4); dirty = false; }
+  if ($('view').dataset.v === 'machine' || innerWidth > 639) { scene.build(m); scene.draw(x, m); }
+  slowT += dt; mathT += dt; if (slowT > .1) { slowT = 0; sync(); figures(); place(); if (probe !== null) showProbe(); names(); if (hover === null || !paused) drawChart(); if (open) pop(open); } if (mathT > .4) { mathT = 0; maths(); face(); }
+}
+sync(); guide(); figures(); fit(); maths(); face(); requestAnimationFrame(frame); document.fonts?.ready.then(fit);
+globalThis.claude?.hot?.snapshot?.(() => ({ set: { ...S }, chart, ex, stage: stage === 'why' ? 'try' : stage, choice, before }));
+globalThis.sim = { m, S, sync, go };
+};
+globalThis.claude?.hot?.ready ? claude.hot.ready(d => boot(d ?? {})) : boot(globalThis.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>

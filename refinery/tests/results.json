@@ -103,7 +103,7 @@
    "group": "Speed",
    "name": "Fast enough for 600 times real time",
    "ok": true,
-   "note": "0.012 ms for each simulated second, so 600 times speed uses 0.7% of one processor core"
+   "note": "0.014 ms for each simulated second, so 600 times speed uses 0.8% of one processor core"
   }
  ]
 }

@@ -1,0 +1,1446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pump simulator</title>
+<meta name="claude:search" content="Interactive pump simulator for people learning process engineering. Run a centrifugal pump or a gear pump in cutaway, with liquid moving through it and a live pump curve, NPSH chart and power chart. Sliders for speed, impeller size, valves, liquid, temperature and suction level. Sixteen predict-try-explain experiments cover throttling, dead-heading, affinity laws, parallel pumps, cavitation, viscosity, slip and relief valves. Bright sky-blue cutaway training-model style.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap">
+<style>
+/* sky blue ground, canary yellow for anything cut open or switched on, ink for lines and instruments */
+:root{color-scheme:light;--sky:#8fd0f0;--floor:#7dbad9;--ink:#0b2434;--ink2:#35546a;--paper:#fff;--wash:#edf6fb;--line:#c3d8e4;--cut:#ffd21f;--on:#0b2434;--panel:#0b2434;--hot:#c62d18;--hotwash:#ffe4dd;
+--grid:#e4edf2;--axis:#9db4c1;--muted:#5a7484;--faint:#a9bfcb;--sys:#1877b8;--surge:#d9341f;--surgewash:rgba(217,52,31,.09);--wallwash:rgba(11,36,52,.07);--work:rgba(255,210,31,.34)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--sky:#1a4f6e;--floor:#153f59;--ink:#eaf5fb;--ink2:#b3cddb;--paper:#0d2c3f;--wash:#14394f;--line:#2b5168;--panel:#071b28;--hot:#ff8c76;--hotwash:#4a2420;
+--grid:#1c4257;--axis:#5d8299;--muted:#8fb0c2;--faint:#456a80;--sys:#3d94d6;--surge:#e5573f;--surgewash:rgba(229,87,63,.16);--wallwash:rgba(160,205,230,.1);--work:rgba(255,210,31,.2)}}
+:root[data-theme=dark]{color-scheme:dark;--sky:#1a4f6e;--floor:#153f59;--ink:#eaf5fb;--ink2:#b3cddb;--paper:#0d2c3f;--wash:#14394f;--line:#2b5168;--panel:#071b28;--hot:#ff8c76;--hotwash:#4a2420;
+--grid:#1c4257;--axis:#5d8299;--muted:#8fb0c2;--faint:#456a80;--sys:#3d94d6;--surge:#e5573f;--surgewash:rgba(229,87,63,.16);--wallwash:rgba(160,205,230,.1);--work:rgba(255,210,31,.2)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--sky);color:var(--ink);font:16px/1.5 Barlow,"Helvetica Neue",Arial,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+h1,h2,h3,p{margin:0}h1,h2,h3,.sc,.k,.tag,button,output{font-family:"Barlow Semi Condensed",Barlow,"Arial Narrow",Arial,sans-serif}
+button{font-size:16px;font-weight:600;line-height:1.15;color:var(--ink);background:var(--paper);border:1.5px solid var(--line);border-radius:5px;padding:8px 13px;min-height:42px;cursor:pointer;touch-action:manipulation}
+button:hover{border-color:var(--ink)}button[aria-pressed=true],button[aria-selected=true],button[aria-checked=true],.go{background:var(--cut);color:var(--on);border-color:var(--on)}
+:focus-visible{outline:3px solid var(--sys);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;align-items:center;gap:10px 22px;padding:10px 16px;flex-wrap:wrap}
+.top h1{font-size:clamp(23px,2.5vw,31px);font-weight:700;line-height:1.05}.how{flex:1 1 0;font-size:16px;line-height:1.3;color:var(--ink2);max-width:46ch}.kinds{margin-left:auto}
+@media (min-width:640px) and (max-width:1079px){.how{order:4;flex:1 0 100%;max-width:none;margin:-3px 0 1px}}
+.hslot:empty{display:none}.kinds,.clock{display:flex;gap:6px}.clock button{min-height:38px;padding:6px 12px;font-size:15px}.clock svg{display:none;width:18px;height:18px}#slow.use{box-shadow:0 0 0 4px var(--cut);border-color:#0b2434}.kinds button{display:flex;align-items:center;gap:9px;padding-inline:12px 15px}.kinds svg{width:25px;height:25px;flex:none}
+@media (max-width:639px){.how{display:none}.top{gap:8px;padding:8px 12px}.top h1{margin-right:auto}.kinds{margin:0}.top h1{font-size:clamp(19px,5.7vw,23px)}.kinds{order:3;width:100%}.kinds button{flex:1;justify-content:center;padding-inline:6px}
+.clock{gap:5px}.clock button{min-height:40px;padding:7px 10px}.clock .ic{padding:7px 9px;display:grid;place-items:center}.clock .ic svg{display:block}.clock .ic span,#slow i{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}}#slow i{font-style:normal}
+</style>
+<header class="top">
+  <h1>Pump simulator</h1>
+  <p class="how">Move a slider and watch the liquid. Click any label on the machine to see what that part does.</p>
+  <div class="kinds" role="tablist" aria-label="Machine type">
+    <button role="tab" id="k-cf" aria-selected="true" aria-controls="rig"><svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M22.500 2v11.500a9.500 9.500 0 1 1-6-8.800V2"/><path d="M13 13.500c-.5-3 1-5 3.300-5.700M13 13.500c2.900.9 3.900 3.200 3.300 5.500M13 13.500c-2.400 2-4.900 1.700-6.600.1"/><circle cx="13" cy="13.500" r="1.600" fill="currentColor"/></svg>Centrifugal</button>
+    <button role="tab" id="k-pd" aria-selected="false" aria-controls="rig"><svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="13" cy="7.700" r="3.900"/><circle cx="13" cy="18.300" r="3.900"/><path stroke-dasharray="2 2.060" d="M13 1.900a5.800 5.800 0 1 0 .01 0M13 12.500a5.800 5.800 0 1 0 .01 0"/></svg>Gear pump</button>
+  </div>
+  <div class="hslot" id="hslot"></div>
+</header>
+
+<style>
+.rig{display:grid;gap:12px;padding:0 0 18px}
+.machine{position:relative;container-type:inline-size}.stage{position:relative;height:var(--sh);overflow:hidden}.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.tag{position:absolute;left:0;top:0;min-height:0;padding:2px 7px 3px;font-size:14px;font-weight:600;line-height:1.15;border:1.3px solid #0b2434;border-radius:3px;background:#fff;color:#0b2434;text-align:left;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tag.wrap{white-space:normal}.tag::after{content:"";position:absolute;inset:-8px -5px}.tag:hover,.tag[aria-expanded=true]{background:var(--cut);border-color:#0b2434}
+.pop{position:absolute;z-index:5;width:min(300px,calc(100% - 20px));padding:13px 15px 14px;background:var(--paper);color:var(--ink);border:1.5px solid #0b2434;border-radius:5px;font-size:15px;line-height:1.42}
+.pop h3{font-size:18px;padding-right:34px;line-height:1.2;margin-bottom:4px}.pop button{position:absolute;right:5px;top:5px;min-height:34px;width:34px;padding:0;border:0;background:none;font-size:21px}
+.pop dl{display:grid;grid-template-columns:auto auto;gap:1px 14px;margin:8px 0 0;font-variant-numeric:tabular-nums}.pop dt{color:var(--ink2)}.pop dd{margin:0;font-weight:600;text-align:right}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:6px 18px;background:var(--floor);padding:3px 14px 8px;min-height:44px}.clock,.swap{flex:none}
+.state{font:600 17px/1.2 "Barlow Semi Condensed",Barlow,sans-serif;display:flex;align-items:center;gap:9px}.state::before{content:"";width:12px;height:12px;border-radius:50%;border:2px solid var(--ink);background:var(--paper);flex:none}
+.state[data-l="1"]::before{background:var(--cut)}.state[data-l="2"]{background:var(--hot);color:#fff;padding:4px 11px 5px 9px;border-radius:4px;margin:-3px 0}.state[data-l="2"]::before{border-color:#fff;background:#fff;border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%);width:13px}
+:root[data-theme=dark] .state[data-l="2"]{color:#0b2434}@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .state[data-l="2"]{color:#0b2434}}
+.key{display:flex;align-items:center;gap:0 15px;flex-wrap:wrap;background:var(--floor);padding:3px 14px 4px;font:500 15px/1.5 "Barlow Semi Condensed",Barlow,sans-serif}.key i{display:inline-block;width:84px;height:9px;border-radius:5px;margin:0 6px;border:1.3px solid #0b2434;vertical-align:0;background:linear-gradient(90deg,#78d6ff,#beeeec 30%,#ffde54 58%,#ff9238 80%,#ff5430)}
+.key .bub{display:inline-block;width:11px;height:11px;border-radius:50%;background:#fff;border:1.3px solid #0b2434;margin-right:6px;vertical-align:-1px}
+.kpi{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,1.24fr) repeat(3,minmax(0,1fr));background:var(--panel);color:#fff;gap:1px}
+.k{padding:8px 11px 9px;font-variant-numeric:tabular-nums}.k span{display:block;font-size:14px;line-height:1.2;color:#b5cfdd;margin-top:4px}.k b{font-size:25px;font-weight:600;line-height:1.1}.k small{font-size:15px;color:#d5e5ee;margin-left:4px}
+.k u{display:block;height:6px;border-radius:3px;background:#28485b;margin-top:3px;text-decoration:none;overflow:hidden}.k u.no{background:none}.k u i{display:block;height:100%;width:0;background:var(--cut);border-radius:3px}
+.k.bad{background:#b52814}.k.bad span,.k.bad small{color:#fff}.k.bad u{background:#7d1708}.k.bad u i{background:#fff}
+.card{background:var(--paper);padding:13px 15px 15px;border-radius:6px}
+.chart{display:flex;flex-direction:column}.chart header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}.card h2{font-size:20px;line-height:1.2}
+.seg{display:inline-flex}.seg button{border-radius:0;margin-left:-1.5px;min-height:38px;padding:6px 11px;font-size:15px}.seg button:first-child{border-radius:5px 0 0 5px;margin:0}.seg button:last-child{border-radius:0 5px 5px 0}.seg [aria-checked=true]{position:relative;z-index:1}
+.plot{position:relative;flex:1;min-height:var(--ch)}.plot canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:crosshair}
+.tip{font-size:15px;line-height:1.38;color:var(--ink2);min-height:4.15em;margin-top:5px}.tip b{color:var(--ink)}
+.controls h3{font-size:16px;color:var(--ink2);margin:9px 0 0;padding-top:8px;border-top:1.5px solid var(--line)}.controls h3:first-of-type{margin-top:3px;padding:0;border:0}
+.c{margin:4px -7px 0;padding:3px 7px 2px;border-radius:5px}.c.use{background:var(--cut);color:var(--on)}.c.use output,.c.use em{color:var(--on)}
+.c>div:first-child{display:flex;justify-content:space-between;gap:8px;align-items:baseline;line-height:1.25}.c label,.c .lb{font-weight:500}.c output{font-weight:600;font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap}.c em{font-style:normal;font-weight:500;font-size:14px;color:var(--ink2);margin-left:5px}
+.sl{position:relative;height:28px}.sl::before{content:"";position:absolute;left:calc(12px + (100% - 24px)*var(--d));top:2px;height:24px;width:2px;margin-left:-1px;background:currentColor;opacity:.45}
+input[type=range]{-webkit-appearance:none;appearance:none;position:relative;width:100%;height:28px;margin:0;background:none;cursor:pointer;touch-action:pan-y}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--ink) calc(12px + (100% - 24px)*var(--v)),var(--line) 0)}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--ink) calc(12px + (100% - 24px)*var(--v)),var(--line) 0)}
+.c.use input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(90deg,#0b2434 calc(12px + (100% - 24px)*var(--v)),#c79c00 0)}.c.use input[type=range]::-moz-range-track{background:linear-gradient(90deg,#0b2434 calc(12px + (100% - 24px)*var(--v)),#c79c00 0)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-9px;border-radius:50%;background:var(--cut);border:2.5px solid #0b2434}
+input[type=range]::-moz-range-thumb{width:19px;height:19px;border-radius:50%;background:var(--cut);border:2.5px solid #0b2434}
+.c.use input[type=range]::-webkit-slider-thumb{background:#fff}.c.use input[type=range]::-moz-range-thumb{background:#fff}input:disabled{opacity:.4;cursor:default}
+.c .seg{display:flex;margin:5px 0 4px}.c .seg button{flex:1;padding-inline:4px}.c.use .seg [aria-checked=false]{background:#fff;color:#0b2434}.c.use .seg [aria-checked=true]{background:#0b2434;color:#fff}
+.trip{width:100%;margin-top:13px;border-color:var(--hot);color:var(--hot);background:var(--paper)}.trip.use{background:var(--cut);color:var(--on);border-color:var(--on)}
+.guide .gh{display:flex;justify-content:space-between;align-items:center;gap:8px 18px;flex-wrap:wrap;margin-bottom:9px}.dots{display:flex;gap:4px}.dots button{min-height:34px;width:34px;padding:0;border-radius:50%;font-variant-numeric:tabular-nums}
+.dots .ok{background:var(--wash);border-color:var(--sys);color:var(--ink)}.dots .ok::after{content:" ✓";font-size:12px}.dots .ok{font-size:14px}.dots [aria-current=true]{background:var(--cut);color:var(--on);border-color:var(--on)}
+.gb{display:grid;gap:14px 26px}.gb h3{font-size:16px;color:var(--ink2);margin-bottom:2px}.gb p{line-height:1.45}.ask{font-weight:500}.opts{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}.opts button{text-align:left;font-weight:500;min-height:40px}
+.opts .hit{background:var(--wash);border-color:var(--sys)}.opts .hit::before{content:"✓ ";font-weight:700}.opts .miss::before{content:"✗ ";font-weight:700}.opts .miss{color:var(--ink2);border-style:dashed}
+.act{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.job{margin-top:8px;padding:8px 12px 9px;background:var(--wash);border-radius:4px}
+@media (min-width:640px){.view{grid-area:m}.chart{grid-area:chart}.guide{grid-area:guide}.controls{grid-area:controls}.gb{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}.gb.done{grid-template-columns:minmax(0,5fr) minmax(0,8fr)}}
+@media (min-width:640px) and (max-width:1079px){.rig{--sh:clamp(212px,34vh,350px);--ch:290px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"m m" "k k" "guide guide" "controls chart";row-gap:0}.view{position:sticky;top:0;z-index:4;background:var(--sky);box-shadow:0 3px 0 rgba(11,36,52,.18)}.machine>.key{display:none}
+.keym{grid-area:k;margin-bottom:12px}.guide{margin:0 14px 12px}.controls{margin-left:14px}.chart{margin-right:14px;align-self:start;position:sticky;top:calc(var(--sh) + 132px)}.plot{flex:none;height:var(--ch)}}
+/* a phone on its side: machine pinned left, everything else scrolls on the right */
+@media (min-width:640px) and (max-width:1079px) and (max-height:540px){.rig{--sh:clamp(150px,calc(100vh - 152px),300px);grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);grid-template-areas:"m guide" "m controls" "m chart";grid-template-rows:auto auto 1fr;column-gap:12px}.view{align-self:start;box-shadow:none}.rig .keym{display:none}.guide{margin:0 14px 12px 0}.gb,.gb.done{grid-template-columns:minmax(0,1fr)}.controls{margin:0 14px 12px 0}.chart{margin-right:14px;position:static}.how{display:none}
+.k{padding:3px 9px!important}.k b{font-size:19px!important;line-height:1.05}.k span{font-size:13px;margin-top:0;white-space:nowrap}.k small{font-size:13px!important}.k u{height:3px;margin-top:1px}}
+@media (min-width:1080px){.rig{--ch:220px;--sh:clamp(312px,calc(100vh - 402px),480px);gap:12px 14px;padding:0 14px 20px;grid-template-columns:clamp(248px,21vw,292px) minmax(0,1fr) clamp(318px,27.5vw,420px);grid-template-areas:"controls m chart" "controls guide guide";grid-template-rows:auto 1fr}.kpi{border-radius:0 0 6px 6px}}
+@container (max-width:600px){.key{gap:0 11px;font-size:14px}.key i{width:58px}.k{padding-inline:9px}.k b{font-size:23px}.k small{font-size:14px;margin-left:3px}}
+@container (max-width:545px){.kpi{grid-template-columns:repeat(3,minmax(0,1fr))}.k{padding-block:5px 6px}}
+.swap{display:none}
+@media (max-width:639px){.pop{left:10px!important;right:10px;width:auto;top:calc(var(--sh) + 6px)!important;box-shadow:0 6px 0 rgba(11,36,52,.2)}.rig{--sh:clamp(172px,min(60vw,30.5vh),262px);--ch:calc(var(--sh) - 10px);gap:0}.view{display:block;position:sticky;top:0;z-index:4;background:var(--sky);box-shadow:0 3px 0 rgba(11,36,52,.18)}
+.swap{display:inline-flex}.swap button{min-height:32px;padding:4px 10px;font-size:14px}.bar{padding:4px 10px;min-height:40px;gap:8px}.state{font-size:15.5px;line-height:1.12}.machine>.key{display:none}
+.kpi{grid-template-columns:repeat(3,minmax(0,1fr))}.k{padding:3px 9px 3px}.k span{font-size:13px;margin-top:0;white-space:nowrap;line-height:1.15}.k b{font-size:19px;line-height:1.05}.k small{font-size:13px;margin-left:3px}.k u{height:3px;margin-top:1px}
+.chart{padding:4px 6px 0;border-radius:0;position:relative}.chart header{position:absolute;right:8px;top:5px;margin:0;z-index:2}.chart header h2{display:none}.chart .seg button{min-height:32px;padding:3px 9px;font-size:14px}.chart .tip{display:none;position:absolute;left:46px;right:8px;bottom:42px;min-height:0;margin:0;padding:5px 9px;background:var(--panel);color:#fff;border-radius:4px;font-size:14px;line-height:1.25}.chart .tip.on{display:block}.chart .tip b{color:#fff}.view[data-v=machine] .chart,.view[data-v=chart] .stage{display:none}
+.guide,.controls{border-radius:0;padding:15px 14px 18px}.guide{border-bottom:8px solid var(--sky)}.tag{font-size:13px;padding:1px 5px 2px}.dots button{width:36px;min-height:36px}.c .sl,.c input[type=range]{height:36px}.sl::before{top:6px}}
+@media (min-width:1080px){.rig{--sh:clamp(350px,calc(100vh - 340px),520px);--ch:262px}}
+@media (min-width:640px) and (max-width:1079px){.rig{--sh:clamp(270px,42vh,410px)}}
+@media (min-width:640px) and (max-width:1079px) and (max-height:540px){.rig{--sh:clamp(190px,calc(100vh - 152px),300px)}.clock{gap:5px}.clock .ic{padding:7px 9px;display:grid;place-items:center}.clock .ic svg{display:block}.clock .ic span,#slow i{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}.state{font-size:15px}}
+@media (max-width:639px){.rig{--sh:clamp(232px,37vh,320px);--ch:calc(var(--sh) - 10px)}}
+.k span{white-space:nowrap}@media (min-width:1080px){.bar{min-height:56px}}
+.keym{display:none;padding:8px 14px 9px}.tapme{width:100%;font-weight:600}@media (max-width:1079px){.keym{display:flex}}@media (min-width:640px){.tapme{display:none}}
+</style>
+<main class="rig" id="rig">
+  <div class="view" data-v="machine">
+    <section class="machine" aria-label="Cutaway of the machine">
+      <div class="stage" id="stage"><canvas id="rigc" role="img" aria-label="Animated cutaway of the pump and its pipework with liquid moving through it"></canvas><div id="tags"></div></div>
+      <div class="pop" id="pop" role="dialog" aria-live="off" hidden></div>
+      <div class="cs" id="cslot"></div>
+      <div class="key"><span>Pressure: low<i></i>high</span><span>Long streaks mean speed</span><span><b class="bub"></b>Vapour bubble</span></div>
+      <div class="bar"><div class="state" id="state" role="status">Running normally</div>
+        <div class="clock" id="clock"><button id="play" class="ic" aria-pressed="false"><svg viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><path id="playi" d="M4 2h3.600v14H4zM10.400 2H14v14h-3.600z"/></svg><span>Pause</span></button><button id="slow" aria-pressed="false">Slow<i> motion</i></button><button id="reset" class="ic"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.200 9a6 6 0 1 0 2-4.500M5 1.500v3.400h3.400"/></svg><span>Reset</span></button><button id="sound" class="ic" aria-pressed="false"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6.800v4.400h2.800L9 14.700V3.300L4.800 6.800zM12 6.200a4 4 0 0 1 0 5.600M14.200 4a7 7 0 0 1 0 10"/></svg><span>Sound</span></button></div>
+        <div class="seg swap" role="radiogroup" aria-label="View"><button role="radio" aria-checked="true" data-view="machine">Machine</button><button role="radio" aria-checked="false" data-view="chart">Chart</button></div></div>
+      <div class="kpi" id="kpi"></div>
+    </section>
+  </div>
+  <div class="key keym"><span class="tapme">Tap a label on the machine to see what that part does.</span><span>Pressure: low<i></i>high</span><span>Long streaks mean speed</span><span><b class="bub"></b>Vapour bubble</span></div>
+  <section class="card guide" id="guide" aria-label="Experiments"></section>
+  <section class="card controls" id="controls" aria-label="Controls"></section>
+  <section class="card chart" id="chartcard" aria-label="Live chart">
+    <header><h2 id="ctitle"></h2><div class="seg" id="cmode" role="radiogroup" aria-label="Chart type"></div></header>
+    <div class="plot" id="plot"><canvas id="chart" role="img"></canvas></div>
+    <p class="tip" id="tip"></p>
+  </section>
+</main>
+
+<style>
+.band{padding:clamp(26px,4vw,52px) max(16px,calc((100vw - 1200px)/2))}.band>h2{font-size:clamp(26px,3vw,36px);line-height:1.08;margin-bottom:6px;font-weight:700}.band>p{max-width:68ch}
+.maths{background:var(--paper)}.eq{display:grid;margin-top:20px}.eq>div{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,2fr) minmax(0,2fr) minmax(0,1fr);gap:4px 20px;padding:11px 0;border-top:1.5px solid var(--line);align-items:baseline}
+.eq.two>div{grid-template-columns:minmax(0,1.1fr) minmax(0,1.9fr) minmax(0,1.9fr) minmax(0,.75fr) minmax(0,.75fr)}.eq span:first-child{font-weight:600}.eq .n{color:var(--ink2);font-variant-numeric:tabular-nums}.eq .r{font:600 19px/1.2 "Barlow Semi Condensed",Barlow,sans-serif;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.eq sub,.eq sup{font-size:.74em;line-height:0}.eq .hd{border:0;padding:0 0 6px;color:var(--ink2);font-size:15px}.eq .hd span{font-weight:500!important}.eq .hd .r{font:500 15px/1.2 Barlow,sans-serif}.eq.off{opacity:.45}
+@media (max-width:860px){.eq>div,.eq.two>div{grid-template-columns:minmax(0,1fr) auto}.eq .f,.eq .n{grid-column:1/-1}.eq .hd .f,.eq .hd .n{display:none}.eq span:first-child{order:-2}.eq .r{order:-1}.eq.two>div{grid-template-columns:minmax(0,1fr) auto 5.6em}}
+.versus{background:var(--cut);color:#0b2434}.versus table{width:100%;border-collapse:collapse;margin-top:18px;font-size:16px}.versus th,.versus td{text-align:left;vertical-align:top;padding:11px 18px 12px 0;border-top:1.5px solid rgba(11,36,52,.35);width:36%}.versus thead th{border:0;font:700 21px/1.2 "Barlow Semi Condensed",Barlow,sans-serif;padding-block:0 8px}.versus tbody th{width:28%;font-weight:600}
+:root[data-theme=dark] .versus{background:var(--sky);color:var(--ink)}:root[data-theme=dark] .versus thead th{color:var(--cut)}:root[data-theme=dark] .versus :is(td,th,tr){border-color:rgba(255,210,31,.45)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .versus{background:var(--sky);color:var(--ink)}:root:not([data-theme=light]) .versus thead th{color:var(--cut)}:root:not([data-theme=light]) .versus :is(td,th,tr){border-color:rgba(255,210,31,.45)}}
+@media (max-width:600px){.versus table,.versus tbody,.versus tr,.versus td,.versus th{display:block;width:auto}.versus thead{display:none}.versus tbody th,.versus td{width:auto}.versus tbody th{padding:12px 0 2px;font-size:17px}.versus td{border:0;padding:2px 0 3px}.versus td::before{content:attr(data-l) ": ";font-weight:600}.versus tr{border-top:1.5px solid rgba(11,36,52,.35);padding-bottom:9px}.versus tbody th{border:0}}
+.limits ul{margin:14px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px 30px}.limits li{padding-top:10px;border-top:1.5px solid var(--ink)}.limits b{display:block}
+.words{background:var(--paper)}.words dl{margin:16px 0 0;columns:3 290px;column-gap:34px}.words div{break-inside:avoid;padding:9px 0 11px;border-top:1.5px solid var(--line)}.words dt{font:600 18px/1.3 "Barlow Semi Condensed",Barlow,sans-serif}.words dd{margin:0;line-height:1.42}
+.side{background:var(--paper)}.side .scroll{overflow-x:auto;margin-top:16px}.side svg{display:block;width:100%;min-width:760px;height:auto}.side text{font:600 17px "Barlow Semi Condensed",Barlow,sans-serif;fill:var(--ink)}.side .ld{stroke:var(--ink);stroke-width:1.5;fill:none}.side .dt{fill:var(--paper);stroke:var(--ink);stroke-width:1.5}
+.side dl{margin:14px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:12px 30px}.side dt{font:600 18px/1.3 "Barlow Semi Condensed",Barlow,sans-serif}.side dd{margin:0;line-height:1.42}.side dl div{border-top:1.5px solid var(--line);padding-top:9px}
+.maths+.side{border-top:1.5px solid var(--line)}
+</style><section class="band maths"><h2>The numbers behind this moment</h2><p id="mlead"></p><div class="eq" id="eq"></div></section>
+
+<section class="band side"><h2>The same centrifugal pump, cut from the side</h2><p>The view above looks straight at the wheel. Turn the pump a quarter turn and you see the parts that wear out.</p>
+<div class="scroll" tabindex="0" role="group" aria-label="Side section, scrolls sideways on a small screen"><svg viewBox="0 0 1000 372" role="img" aria-label="Side section of an end-suction centrifugal pump: suction nozzle, impeller, wear rings, volute, mechanical seal, bearings, coupling and motor">
+<defs><pattern id="hx" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#ffd21f"/><path d="M0 0v7" stroke="#e8b400" stroke-width="2"/></pattern><linearGradient id="st" x2="0" y2="1"><stop stop-color="#f7fafb"/><stop offset=".35" stop-color="#dce5ea"/><stop offset="1" stop-color="#8fa3af"/></linearGradient><linearGradient id="bl" x2="0" y2="1"><stop stop-color="#4a90bb"/><stop offset=".3" stop-color="#2f6f97"/><stop offset="1" stop-color="#235878"/></linearGradient></defs>
+<g stroke="#0b2434" stroke-width="1.6" stroke-linejoin="round">
+<path d="M70 338h870v18H70z" fill="#235878"/><path d="M232 285h70l14 53H218zM470 262h70l14 76h-98zM742 276h150l10 62H732z" fill="url(#bl)"/>
+<path d="M92 142H212V96q0-16 12-22V22h84v52q14 6 14 26v66h24v78h-24v24q0 38-54 38t-56-38v-24H92z" fill="url(#hx)"/>
+<path d="M92 160h132V104q0-14 14-14V22h56v68q12 0 12 16v158q0 20-40 20t-42-20v-34H92z" fill="#0f5688"/>
+<path d="M226 128h14q4 38 40 50v34q-36 12-40 50h-14v-26h-6v-82h6z" fill="url(#st)"/>
+<path d="M222 150q10 32 50 38v14q-40 6-50 38z" fill="#0f5688"/>
+<path d="M208 142h18v16h-18zM208 232h18v16h-18z" fill="#c98b3a"/>
+<path d="M322 128h72v32h-72zM322 230h72v32h-72z" fill="url(#hx)"/>
+<path d="M250 182h380v26H250z" fill="url(#st)"/><path d="M246 176q-14 19 0 38h14v-38z" fill="url(#st)"/>
+<path d="M340 162h16v20h-16zM340 208h16v20h-16z" fill="#33424c"/><path d="M356 162h20v20h-20zM356 208h20v20h-20z" fill="#c98b3a"/><path d="M322 166l4 6 4-6 4 6 6-6M322 224l4-6 4 6 4-6 6 6" fill="none"/>
+<path d="M432 118h146q10 0 10 10v134q0 10-10 10H432q-10 0-10-10V128q0-10 10-10z" fill="url(#bl)"/><path d="M446 144h118v102H446z" fill="#0b2c40"/><path d="M446 226h118v20H446z" fill="#c98b3a"/><path d="M420 182h170v26H420z" fill="url(#st)"/>
+<g fill="#eef3f5"><path d="M452 156h30v26h-30zM452 208h30v26h-30zM528 156h30v26h-30zM528 208h30v26h-30z" fill="#9fb2bd"/><circle cx="467" cy="169" r="9"/><circle cx="467" cy="221" r="9"/><circle cx="543" cy="169" r="9"/><circle cx="543" cy="221" r="9"/></g>
+<path d="M622 158h24v74h-24zM654 158h24v74h-24z" fill="url(#st)"/><path d="M646 164h8v62h-8z" fill="#ff5a3c"/><path d="M678 184h46v22h-46z" fill="url(#st)"/>
+<path d="M722 112h176q14 0 14 14v140q0 14-14 14H722q-8 0-8-8V120q0-8 8-8z" fill="url(#bl)"/><path d="M738 134h150M738 156h150M738 178h150M738 200h150M738 222h150M738 244h150" stroke-opacity=".5" fill="none"/><path d="M784 92h54v20h-54z" fill="#235878"/>
+<path d="M104 195h64M150 183l22 12-22 12zM266 74V44M254 52l12-22 12 22z" fill="#ffde54" stroke="#ffde54" stroke-width="5"/>
+</g>
+<path class="ld" d="M60 114l54 64M140 50l92 98M196 300l24-62M376 78l-60 26M392 312l-32-92M400 60l70 104M664 104l-14 52M700 308l24-66"/>
+<g class="dt"><circle cx="114" cy="178" r="4"/><circle cx="232" cy="148" r="4"/><circle cx="220" cy="238" r="4"/><circle cx="316" cy="104" r="4"/><circle cx="360" cy="220" r="4"/><circle cx="470" cy="164" r="4"/><circle cx="650" cy="156" r="4"/><circle cx="724" cy="242" r="4"/></g>
+<text x="18" y="108">Suction nozzle</text><text x="96" y="44">Impeller</text><text x="150" y="318">Wear ring</text><text x="350" y="72" text-anchor="start">Volute</text><text x="336" y="330">Mechanical seal</text><text x="380" y="54" dx="34">Bearings</text><text x="634" y="98">Coupling</text><text x="668" y="326">Motor</text>
+</svg></div>
+<dl><div><dt>Wear rings</dt><dd>A small sacrificial gap between the turning wheel and the casing. As it opens up, high-pressure liquid leaks back to the eye and the whole curve sags.</dd></div>
+<div><dt>Mechanical seal</dt><dd>Two flat faces, one turning and one still, with a film of liquid between them. Run the pump dry and they burn. It is the most common reason a pump goes to the workshop.</dd></div>
+<div><dt>Bearings</dt><dd>They carry the sideways push on the wheel. That push is smallest near best-efficiency flow, so running far left or right shortens their life.</dd></div>
+<div><dt>Coupling</dt><dd>Joins pump to motor and takes up tiny misalignment. Hot pumps are aligned allowing for how much they grow.</dd></div></dl></section>
+
+
+<section class="band versus"><h2>The two pumps side by side</h2>
+<table><thead><tr><th></th><th>Centrifugal</th><th>Gear pump</th></tr></thead><tbody id="vs"></tbody></table></section>
+
+<section class="band words"><h2>Words worth knowing</h2><dl>
+<div><dt>Head</dt><dd>Energy given to the liquid, as the height it could be lifted. In metres of whatever liquid is in the pump.</dd></div>
+<div><dt>System curve</dt><dd>The head the pipework asks for at each flow: height to climb plus friction, which grows with flow squared.</dd></div>
+<div><dt>Best efficiency point, BEP</dt><dd>The flow the pump was shaped for. API 610 asks for a preferred region of 70 to 120% of it, with rated flow between 80 and 110%.</dd></div>
+<div><dt>Shut-off head</dt><dd>Head at zero flow. It fixes the highest pressure the discharge pipe can see.</dd></div>
+<div><dt>NPSH available</dt><dd>How far the liquid at the pump inlet is from boiling, in metres. The plant provides it.</dd></div>
+<div><dt>NPSH required, or NPSH3</dt><dd>What the pump needs, measured where cavitation has already cost 3% of its head. So being equal to it is not safe. You need a margin.</dd></div>
+<div><dt>Cavitation</dt><dd>Liquid boiling where pressure is lowest, then the bubbles collapsing where it is higher.</dd></div>
+<div><dt>Affinity laws</dt><dd>On the pump’s own curve, flow goes with speed, head with speed squared and power with speed cubed.</dd></div>
+<div><dt>Minimum flow</dt><dd>The least a centrifugal can run at for long without overheating, vibrating or recirculating inside.</dd></div>
+<div><dt>Priming</dt><dd>Filling the pump with liquid before starting. Full of air, a 60 m pump makes under 0.01 bar.</dd></div>
+<div><dt>Slip</dt><dd>Liquid leaking back from outlet to inlet through the clearances of a positive displacement pump.</dd></div>
+<div><dt>barg and bara</dt><dd>Gauge pressure is measured from the air around you. Absolute is from a vacuum, about 1 bar more. NPSH needs absolute.</dd></div>
+</dl></section>
+
+<section class="band limits"><h2>What this model leaves out</h2><p>Both pumps are made-up examples of a realistic size: 100 m³/h at 60 m, and 21.6 m³/h at 9 barg. The behaviour is real physics, simplified enough to run on a phone. Use it to build a feel for pumps, and use the maker’s curves for design.</p>
+<ul><li><b>Smooth, generic curves</b>Head, efficiency, NPSH and slip follow typical shapes. Viscosity on the centrifugal uses the ANSI/HI 9.6.7 method.</li>
+<li><b>No water hammer</b>Valves close without a pressure wave. In a long real line that wave can beat shut-off pressure.</li>
+<li><b>Gentle cavitation</b>Bubbles, lost head and noise are here. Long-term metal loss is not, and it starts before head drops.</li>
+<li><b>Motion you can follow</b>Wheels and gears turn many times slower than life. Casing heat-up is shown 30 times faster.</li></ul></section>
+
+<script>
+/* ==========================================================================
+   PHYSICS. No drawing in here, only the two pumps and their pipework.
+   Flow in m3/h, head in metres of the liquid being pumped, pressure in bar
+   (absolute inside the model), temperature in °C, power in kW.
+   ========================================================================== */
+const G = 9.81, ATM = 1.01325, BARPA = 1e5;
+const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+const log10 = Math.log10;
+
+/* viscosity against temperature by the Walther (ASTM D341) line through two known points, in cSt */
+function walther(t1, v1, t2, v2) {
+  const y = v => log10(log10(v + 0.7)), x = t => log10(t + 273.15), b = (y(v1) - y(v2)) / (x(t2) - x(t1)), a = y(v1) + b * x(t1);
+  return t => 10 ** (10 ** (a - b * x(t))) - 0.7;
+}
+const waterMu = t => 0.02414 * 10 ** (247.8 / (t + 133.15));                       // cP
+const waterPv = t => 10 ** (8.07131 - 1730.63 / (233.426 + t)) / 750.062;          // Antoine, bar
+const oilNu = walther(50, 180, 100, 25), lubeNu = walther(40, 46, 100, 6.8), dieselNu = walther(40, 3, 100, 1.2);
+
+/* rho kg/m3, nu cSt, pv bar, cp kJ/(kg K) */
+const LIQ = {
+  water:   { name: 'Water',    rho: t => 1001.1 - 0.0867 * t - 0.00356 * t * t, nu: t => waterMu(t) / (1001.1 - 0.0867 * t - 0.00356 * t * t) * 1000, pv: waterPv, cp: 4.18 },
+  pentane: { name: 'Pentane',  rho: t => 646 - t, nu: t => 0.235 * Math.exp(-0.009 * (t - 20)) / (646 - t) * 1000, pv: t => 10 ** (6.85221 - 1064.63 / (232 + t)) / 750.062, cp: 2.31 },
+  brine:   { name: 'Brine',    rho: t => 1206 - 0.45 * t, nu: t => 1.9 * waterMu(t) / (1206 - 0.45 * t) * 1000, pv: t => 0.75 * waterPv(t), cp: 3.3 },
+  oil:     { name: 'Fuel oil', rho: t => 970 - 0.65 * t, nu: oilNu, pv: () => 0.001, cp: 1.9 },
+  lube:    { name: 'Lube oil', rho: t => 882 - 0.63 * t, nu: lubeNu, pv: () => 0.0005, cp: 1.95 },
+  diesel:  { name: 'Diesel',   rho: t => 850 - 0.7 * t, nu: dieselNu, pv: () => 0.002, cp: 2.05 },
+};
+/* temperature at which a liquid boils at pressure p (bar abs) */
+function boilsAt(liq, p) { let a = -20, b = 400; for (let i = 0; i < 40; i++) { const m = (a + b) / 2; LIQ[liq].pv(m) < p ? a = m : b = m; } return (a + b) / 2; }
+const BOIL = Object.fromEntries(Object.keys(LIQ).map(k => [k, boilsAt(k, ATM)]));
+
+/* Churchill friction factor, laminar and turbulent in one line */
+function friction(Re, rel) {
+  if (Re < 1) Re = 1;
+  const A = (2.457 * Math.log(1 / ((7 / Re) ** 0.9 + 0.27 * rel))) ** 16, B = (37530 / Re) ** 16;
+  return 8 * ((8 / Re) ** 12 + 1 / (A + B) ** 1.5) ** (1 / 12);
+}
+/* head lost in a pipe with k extra velocity heads of fittings, metres */
+function pipeLoss(Q, D, L, nu, k = 0) {
+  if (Q < 1e-4) return 0;
+  const v = Q / 3600 / (Math.PI / 4 * D * D), f = friction(v * D / (nu * 1e-6), 4.6e-5 / D);
+  return (f * L / D + k) * v * v / (2 * G);
+}
+const ramp = (cur, tgt, rate, dt) => cur < tgt ? Math.min(tgt, cur + rate * dt) : Math.max(tgt, cur - rate * dt);
+/* equal-percentage control valve, tight shut at zero */
+const valveTrim = x => 30 ** (x - 1) * clamp(x / 0.05, 0, 1);
+
+/* ----------------------------- Centrifugal --------------------------------
+   One dimensionless head curve and one efficiency curve, moved by the affinity
+   laws for speed and impeller trim, and by ANSI/HI 9.6.7 for viscosity.
+   The pipework is a real pipe, a control valve and a height to climb. Flow is
+   whatever makes the two agree: it is found by letting the liquid column in
+   the pipe speed up or slow down.                                            */
+const CP = {
+  Q0: 100, H0: 60, N0: 2950, D0: 220, eta0: 0.74,          // best efficiency point, full size, full speed
+  motor: 30, maxTemp: 120,
+  suct: { D: 0.2027, L: 25, k: 3 },                        // DN200 suction, strainer k when clean
+  disc: { D: 0.154 },                                      // DN150 discharge
+  minFlow: 35, reliefX: 1,
+  heatC: 110, hurry: 30,                                   // kJ/K of casing and trapped liquid; heating shown this many times faster
+};
+CP.disc.L = 15 / pipeLoss(CP.Q0, CP.disc.D, 1, LIQ.water.nu(20));                  // 15 m of friction at design
+CP.Kv = CP.Q0 / Math.sqrt(20 * G * 998 / BARPA * 1 / 1) / valveTrim(0.6);          // 20 m across the valve at 60% open
+
+const headShape = q => q < 0 ? 1.2 : 1.2 - 0.02 * q - 0.18 * q ** 2.5;
+const etaShape = q => q <= 0 ? 0 : q <= 1 ? q * (2 - q) : Math.max(0.15, 1 - 1.1 * (q - 1) ** 2);
+/* ANSI/HI 9.6.7: flow, head and efficiency factors for a viscous liquid */
+function viscous(nu, n, d) {
+  const Q = CP.Q0 * n * d, H = CP.H0 * n * n * d * d, N = CP.N0 * n;
+  const B = 16.5 * Math.sqrt(nu) * H ** 0.0625 / (Q ** 0.375 * N ** 0.25);
+  if (B <= 1) return { B, CQ: 1, CE: 1 };
+  return { B, CQ: 2.71 ** (-0.165 * log10(B) ** 3.15), CE: B ** (-0.0547 * B ** 0.69) };
+}
+const npshReq = (Q, n) => n * n * (1.9 + 1.3 * (Q / (CP.Q0 * Math.max(n, 0.05))) ** 2);
+const cavFactor = r => clamp(1 - 0.03 * Math.exp(11 * (1 - r)), 0, 1);             // 3% down where available equals required
+
+const CP_DEFAULT = { speed: 100, dia: 220, line: 'one', valve: 60, lift: 28, recycle: true, liquid: 'water', temp: 20, vessel: 'open', level: 3, block: 0 };
+
+class CentrifugalPump {
+  constructor(set) { this.set = { ...CP_DEFAULT, ...set }; this.reset(); }
+  reset() {
+    const s = this.set; this.t = 0; this.stopped = false;
+    this.n = s.speed / 100; this.d = s.dia / CP.D0; this.xv = s.valve / 100; this.xr = 0; this.z = s.level; this.lift = s.lift; this.b = s.block / 100;
+    this.T = this.feedT(); this.Tc = this.T; this.liq = s.liquid; this.rho = LIQ[s.liquid].rho(this.T); this.nu = LIQ[s.liquid].nu(this.T);
+    this.Qp = 90; this.Qr = 0; this.run(12);
+  }
+  /* an open tank can't hold liquid above its boiling point */
+  feedT() { const s = this.set; return s.vessel === 'open' ? Math.min(s.temp, BOIL[s.liquid] - 1) : s.temp; }
+  stop() { this.stopped = true; }
+  start() { this.stopped = false; }
+  get pumps() { return this.set.line === 'one' ? 1 : 2; }
+  get par() { return this.set.line === 'par' ? 2 : 1; }
+  get ser() { return this.set.line === 'ser' ? 2 : 1; }
+  get metre() { return this.rho * G / BARPA; }                                     // bar for each metre of this liquid
+  get pVes() { return this.set.vessel === 'open' ? ATM : LIQ[this.set.liquid].pv(this.T); }
+
+  curve(Q, n = this.n) {                                                           // one pump, flow Q, no cavitation
+    if (n < 0.02) return { H: 0, eta: 0, q: 0, P: 0 };
+    const v = viscous(this.nu, n, this.d), Qb = CP.Q0 * n * this.d * v.CQ, q = Math.max(Q, 0) / Qb;
+    const H = Math.max(0, CP.H0 * (n * this.d) ** 2 * headShape(q) * (1 - (1 - v.CQ) * q ** 0.75));
+    const e0 = CP.eta0 * v.CE * (1 - 0.35 * (1 - this.d)), eta = e0 * etaShape(q);
+    const P = this.rho * G * H / 3.6e6 * (q <= 1 ? Qb / (e0 * (2 - q)) : Q / eta);
+    return { H, eta, q, P, Qb, v };
+  }
+  sucLoss(Q) { const c = CP.suct; return pipeLoss(Q, c.D, c.L, this.nu, c.k / (1 - this.b) ** 2); }
+  npshAvail(Q, T = this.T) { return (this.pVes - LIQ[this.set.liquid].pv(T)) / this.metre + this.z - this.sucLoss(Q); }
+  fric(Q) { return pipeLoss(Q, CP.disc.D, CP.disc.L, this.nu); }
+  valveLoss(Q, x = this.xv) { const k = CP.Kv * valveTrim(x); return k < 1e-6 ? (Q > 0 ? 1e6 : 0) : (Q / k) ** 2 * (998 / 1000) * BARPA / (G * 998); }
+  get climb() { return this.lift - this.z + (ATM - this.pVes) / this.metre; }     // height, and any pressure difference between the vessels
+  system(Q) { return this.climb + this.fric(Q) + this.valveLoss(Q); }
+
+  step(dt) {
+    const s = this.set, L = LIQ[s.liquid]; this.t += dt;
+    this.xv = ramp(this.xv, s.valve / 100, 0.35, dt); this.z = ramp(this.z, s.level, 3, dt); this.lift = ramp(this.lift, s.lift, 18, dt);
+    this.d = ramp(this.d, s.dia / CP.D0, 0.12, dt); this.b = ramp(this.b, s.block / 100, 0.35, dt); this.T = ramp(this.T, this.feedT(), 30, dt);
+    if (s.liquid !== this.liq) { this.liq = s.liquid; this.T = this.Tc = this.feedT(); }
+    const ease = Math.min(1, dt / 0.5); this.rho += (L.rho(this.T) - this.rho) * ease; this.nu *= (L.nu(this.T) / this.nu) ** ease;
+    if (this.stopped) this.n = Math.max(0, this.n - (1.7 * this.n * this.n + 0.1) * dt); else this.n = ramp(this.n, s.speed / 100, 0.35, dt);
+
+    /* the pump at this instant */
+    const Q = (this.Qp + this.Qr) / this.par, c = this.curve(Q);
+    const hot = Math.max(0, this.Tc - this.T - 2);                                 // liquid trapped and heated in the casing
+    const need = npshReq(Q, this.n), have = this.npshAvail(Q, this.T + hot), r = this.n < 0.05 ? 9 : have / need;
+    const fTarget = cavFactor(r); this.fc = (this.fc ?? 1) + (fTarget - (this.fc ?? 1)) * Math.min(1, dt / 0.12);
+    const H = c.H * this.fc, Ht = H * this.ser, a = 0.02 * CP.Q0;
+
+    /* process line: the column speeds up when the pump gives more than the pipe asks. Solved implicitly so it stays steady */
+    const solve = (Q0, push, K) => { const A = K * a * dt, B = Q0 + a * dt * push; if (B <= 0) return 0; return A < 1e-9 ? B : (-1 + Math.sqrt(1 + 4 * A * B)) / (2 * A); };
+    const kv = CP.Kv * valveTrim(this.xv);
+    if (kv < 1e-6) this.Qp = 0; else {
+      const Kp = this.fric(Math.max(this.Qp, 2)) / Math.max(this.Qp, 2) ** 2 + BARPA / (1000 * G) / kv ** 2;
+      this.Qp = solve(this.Qp, Ht - this.climb, Kp);
+    }
+    /* minimum-flow recycle back to the suction vessel */
+    if (s.recycle && this.n > 0.3 && !this.stopped) this.xr = clamp(this.xr + (CP.minFlow * this.n - Q) / 100 * (Q < CP.minFlow * this.n ? 5 : 1.6) * dt, 0, 1);
+    else this.xr = ramp(this.xr, 0, 0.5, dt);
+    if (this.xr < 0.004) this.Qr = 0; else this.Qr = solve(this.Qr, Ht - (9 - this.z), 45 / (48 * this.par * this.xr) ** 2);
+
+    /* power, and heat left behind in the liquid */
+    const P = c.P * (0.15 + 0.85 * Math.sqrt(this.fc)), useful = this.rho * G * Q * H / 3.6e6, mcp = this.rho * Q / 3600 * L.cp;
+    const lose = this.n < 0.05 ? 0.5 : 0.05, k = CP.hurry * dt / CP.heatC;
+    this.Tc = (this.Tc + k * (0.95 * P - useful + (mcp + lose) * this.T)) / (1 + k * (mcp + lose));
+
+    const pS = this.pVes + this.metre * (this.z - this.sucLoss(Q)), eta = P > 0.05 ? clamp(useful / P, 0, 1) : 0;
+    this.now = { Q, H, Ht, q: c.q, P, useful, eta, need, have, r, pS, pD: pS + this.metre * Ht, v: c.v, clean: c.H };
+    const v = this.avg ??= { ...this.now, Qp: this.Qp, Qr: this.Qr }, m = Math.min(1, dt / 0.25);
+    for (const q of ['Q', 'H', 'Ht', 'P', 'eta', 'pS', 'pD', 'have', 'need', 'useful']) v[q] += (this.now[q] - v[q]) * m; v.Qp += (this.Qp - v.Qp) * m; v.Qr += (this.Qr - v.Qr) * m;
+  }
+  run(sec, dt = 0.005) { for (let i = Math.round(sec / dt); i > 0; i--) this.step(dt); return this; }
+  get margin() { return this.avg.have - this.avg.need; }
+  get cavitating() { return this.n > 0.2 && this.now.r < 1.02; }
+  get locked() { return this.n > 0.2 && this.fc < 0.12; }
+  get settled() { const s = this.set; return Math.abs(this.n - s.speed / 100) < .004 && Math.abs(this.xv - s.valve / 100) < .004 && Math.abs(this.avg.Qp - this.Qp) < .4 && Math.abs(this.d - s.dia / CP.D0) < .002; }
+}
+
+/* ------------------------------- Gear pump --------------------------------
+   Every turn carries a fixed volume round the outside of the gears. A little
+   slips back through the clearances. Pressure is whatever the outlet needs.   */
+const GP = {
+  disp: 0.5, N0: 750,                                      // litres a turn, rpm
+  a: 0.062, b: 0.15,                                       // slip: laminar and turbulent parts, bar against m3/h
+  suct: { D: 0.1023, L: 25, k: 3 },                        // DN100
+  psv: 18, over: 0.10, psvK: 30 / Math.sqrt(19.8),
+  Kv: 19.1 / valveTrim(0.6), motor: 15, mech: 0.92, stiff: 0.25,
+};
+const gearSlip = (dp, mu) => { const s = Math.sign(dp), p = Math.abs(dp), A = GP.a * mu; return s * (-A + Math.sqrt(A * A + 4 * GP.b * p)) / (2 * GP.b); };
+const gearDrag = (rpm, mu) => 0.35 * (rpm / GP.N0) ** 2 * (mu / 100) ** 0.6;
+const GP_DEFAULT = { speed: 750, valve: 60, back: 8, liquid: 'oil', temp: 50, level: 3 };
+
+class GearPump {
+  constructor(set) { this.set = { ...GP_DEFAULT, ...set }; this.reset(); }
+  reset() {
+    const s = this.set; this.t = 0; this.stopped = false; this.rpm = s.speed; this.xv = s.valve / 100; this.z = s.level; this.back = s.back; this.T = s.temp; this.liq = s.liquid;
+    this.rho = LIQ[s.liquid].rho(this.T); this.nu = LIQ[s.liquid].nu(this.T); this.Pd = s.back + 1; this.fill = 1; this.Q = 20; this.lifts = 0; this.open = false; this.th = 0; this.run(8, .002); this.lifts = 0; this.th = 0;
+  }
+  stop() { this.stopped = true; }
+  start() { this.stopped = false; }
+  get mu() { return this.nu * this.rho / 1000; }                                   // cP
+  get metre() { return this.rho * G / BARPA; }
+  sucLoss(Q) { const c = GP.suct; return pipeLoss(Math.max(Q, 0), c.D, c.L, this.nu, c.k); }
+  inlet(Q) { return Math.max(0.02, ATM + this.metre * (this.z - this.sucLoss(Q))); }   // bar abs
+  needs(rpm = this.rpm) { return 0.15 + 0.25 * (rpm / GP.N0) ** 1.5 * Math.sqrt(this.nu / 1000); }
+  theo(rpm = this.rpm) { return GP.disp * rpm * 0.06; }
+  deliver(Pd, rpm = this.rpm) { return this.theo(rpm) * this.fill - gearSlip(Pd - (this.now?.pS ?? 1.1) + ATM, this.mu); }
+  systemP(Q, x = this.xv) { const k = GP.Kv * valveTrim(x); return this.back + (k < 1e-6 ? 1e6 : this.rho / 1000 * (Q / k) ** 2); }
+  power(Pd, rpm = this.rpm) { return Math.max(0, this.theo(rpm) * (Pd + ATM - (this.now?.pS ?? 1.1)) / 36) / GP.mech + gearDrag(rpm, this.mu); }
+
+  step(dt) {
+    const s = this.set, L = LIQ[s.liquid]; this.t += dt;
+    this.xv = ramp(this.xv, s.valve / 100, 0.35, dt); this.z = ramp(this.z, s.level, 3, dt); this.back = ramp(this.back, s.back, 4, dt); this.T = ramp(this.T, s.temp, 14, dt);
+    if (s.liquid !== this.liq) this.liq = s.liquid;
+    const ease = Math.min(1, dt / 0.5); this.rho += (L.rho(this.T) - this.rho) * ease; this.nu *= (L.nu(this.T) / this.nu) ** ease;
+    this.rpm = this.stopped ? Math.max(0, this.rpm - (this.rpm * 1.6 + 60) * dt) : ramp(this.rpm, s.speed, 300, dt); this.th += this.rpm / 60 * 2 * Math.PI * dt;
+
+    const pS = this.inlet(this.Q), need = this.needs(), spare = pS - need;
+    this.fill = clamp(this.fill + clamp(spare / 0.3, -1, 1) * 1.6 * dt, 0.08, 1);
+    const dp = this.Pd + ATM - pS, slip = gearSlip(dp, this.mu), Q = this.theo() * this.fill - slip;
+    const k = GP.Kv * valveTrim(this.xv), over = this.Pd - this.back, Qv = over > 0 ? k * over / Math.sqrt(over + 0.01) / Math.sqrt(this.rho / 1000) : 0;
+    const want = clamp((this.Pd - GP.psv) / (GP.over * GP.psv), 0, 1); this.lift = (this.lift ?? 0) + (want - (this.lift ?? 0)) * Math.min(1, dt / 0.05);
+    if (this.lift > 0.03 && !this.open) { this.open = true; this.lifts++; } else if (this.lift < 0.01) this.open = false;
+    const Qs = this.lift > 0.005 ? this.lift * GP.psvK * Math.sqrt(Math.max(this.Pd, 0) / (this.rho / 1000)) : 0;
+    this.Pd = Math.max(pS - ATM, this.Pd + GP.stiff * (Q - Qv - Qs) * dt);
+    this.Q += (Math.max(0, Q) - this.Q) * Math.min(1, dt / 0.05); this.Qv = Qv; this.Qs = Qs;
+    const P = this.rpm < 1 ? 0 : this.power(this.Pd), useful = Math.max(0, Q) * dp / 36;
+    this.now = { Q: Math.max(0, Q), Qv, Qs, slip, dp, pS, need, spare, P, useful, ve: this.theo() > .1 ? clamp(Q / this.theo(), 0, 1) : 0, eta: P > .05 ? clamp(useful / P, 0, 1) : 0 };
+    const v = this.avg ??= { ...this.now, Pd: this.Pd }, m = Math.min(1, dt / 0.25); for (const q of ['Q', 'Qv', 'Qs', 'slip', 'pS', 'P', 've', 'eta', 'dp', 'spare']) v[q] += (this.now[q] - v[q]) * m; v.Pd += (this.Pd - v.Pd) * m;
+  }
+  run(sec, dt = 0.002) { for (let i = Math.round(sec / dt); i > 0; i--) this.step(dt); return this; }
+  get starved() { return this.fill < 0.97 && this.rpm > 20; }
+  get settled() { const s = this.set; return Math.abs(this.rpm - s.speed) < 2 && Math.abs(this.xv - s.valve / 100) < .004 && Math.abs(this.avg.Pd - this.Pd) < .05 && Math.abs(this.T - s.temp) < .2 && Math.abs(Math.log(this.nu / LIQ[s.liquid].nu(this.T))) < .02; }
+  /* overall efficiency of this pump at rated speed and 10 bar for any viscosity, for the comparison chart */
+  static etaAt(nu, rho = 940) { const mu = nu * rho / 1000, th = GP.disp * GP.N0 * .06, q = th - gearSlip(10, mu); return Math.max(0, q * 10 / 36 / (th * 10 / 36 / GP.mech + gearDrag(GP.N0, mu))); }
+}
+</script>
+<script>
+/* ==========================================================================
+   DRAWING KIT shared by both machines.
+   The look is a workshop cutaway trainer: sectioned metal painted canary
+   yellow, moving parts in bare steel, liquid visible inside.
+   ========================================================================== */
+const INK = '#0b2434', PIT = '#0a2130', CUT = '#ffd21f', CUT2 = '#e8b400', STEEL = '#dfe7ec', PAINT = '#2f6f97', PAINT2 = '#235878';
+const TAU = Math.PI * 2;
+const rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+
+/* tracer colour by pressure: pale blue when low, through yellow, to orange-red when high */
+const TINT_STOPS = [[0, 120, 214, 255], [0.3, 190, 238, 236], [0.58, 255, 222, 84], [0.8, 255, 146, 56], [1, 255, 84, 48]], TINT_N = 22;
+function tintRGB(t) {
+  t = clamp(t, 0, 1);
+  let i = 1; while (i < TINT_STOPS.length - 1 && t > TINT_STOPS[i][0]) i++;
+  const a = TINT_STOPS[i - 1], b = TINT_STOPS[i], f = (t - a[0]) / (b[0] - a[0]);
+  return `rgb(${[1, 2, 3].map(j => Math.round(lerp(a[j], b[j], f))).join(',')})`;
+}
+const TINTS = Array.from({ length: TINT_N }, (_, i) => tintRGB(i / (TINT_N - 1)));
+const tintIndex = c => clamp(Math.round(c * (TINT_N - 1)), 0, TINT_N - 1);
+
+/* Particles are drawn as short streaks: colour is pressure, length is speed.
+   One path per colour keeps a few hundred of them cheap on a phone.           */
+class Streaks {
+  constructor() { this.b = Array.from({ length: TINT_N }, () => []); }
+  clear() { for (const a of this.b) a.length = 0; }
+  add(x, y, vx, vy, c) { this.b[tintIndex(c)].push(x, y, vx, vy); }
+  draw(ctx, w, tau, cap = 26) {
+    ctx.lineCap = 'round'; ctx.lineWidth = w;
+    for (let i = 0; i < TINT_N; i++) {
+      const a = this.b[i]; if (!a.length) continue;
+      ctx.strokeStyle = TINTS[i]; ctx.beginPath();
+      for (let j = 0; j < a.length; j += 4) {
+        let dx = a[j + 2] * tau, dy = a[j + 3] * tau; const d = Math.hypot(dx, dy);
+        if (d > cap) { dx *= cap / d; dy *= cap / d; }
+        ctx.moveTo(a[j] - dx, a[j + 1] - dy); ctx.lineTo(a[j] + 0.1, a[j + 1]);
+      }
+      ctx.stroke();
+    }
+  }
+}
+
+/* Pipes and casings are built in passes so every junction melts together:
+   ink outline, yellow section, inner ink line, the liquid.               */
+class Section {
+  constructor(w, h, dpr) {
+    this.w = w; this.h = h; this.dpr = dpr; this.items = [];
+  }
+  pipe(pts, half, wall, fluid) { this.items.push({ pts, half, wall, fluid }); return this; }
+  body(path, wall) { this.items.push({ path, wall }); return this; }
+  solid(path) { this.items.push({ path, wall: 0, solid: true }); return this; }          // sectioned metal with no liquid in it
+  layer() { const c = document.createElement('canvas'); c.width = this.w * this.dpr; c.height = this.h * this.dpr; const x = c.getContext('2d'); x.scale(this.dpr, this.dpr); return [c, x]; }
+  trace(x, it, grow, colour, fill) {
+    x.strokeStyle = colour; x.fillStyle = colour; x.lineJoin = 'round'; x.lineCap = 'butt';
+    if (it.pts) {
+      x.beginPath(); it.pts.forEach((p, i) => i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]));
+      x.lineJoin = 'round'; x.lineWidth = Math.max(0.1, 2 * (it.half + grow)); x.stroke();
+    } else {
+      if (grow > 0) { x.lineWidth = 2 * grow; x.stroke(it.path); }
+      if (fill) x.fill(it.path);
+    }
+  }
+  paint(ctx, fluid = PIT) {
+    const [cy, y] = this.layer();
+    for (const it of this.items) this.trace(ctx, it, it.wall + 1.4, INK, true);
+    for (const it of this.items) this.trace(y, it, it.wall, CUT, true);
+    y.globalCompositeOperation = 'source-atop'; y.strokeStyle = CUT2; y.lineWidth = 1.1; y.beginPath();
+    for (let q = -this.h; q < this.w; q += 6.5) { y.moveTo(q, this.h); y.lineTo(q + this.h, 0); }
+    y.stroke();
+    ctx.drawImage(cy, 0, 0, this.w, this.h);
+    const hollow = this.items.filter(it => !it.solid);
+    for (const it of hollow) this.trace(ctx, it, 0.9, INK, true);
+    for (const it of hollow) this.trace(ctx, it, 0, it.fluid ?? fluid, true);
+  }
+}
+
+const rr = (x, a, b, w, h, r) => { x.beginPath(); x.roundRect(a, b, w, h, r); };
+function box(x, a, b, w, h, r, fill, line = 1.3) { rr(x, a, b, w, h, r); x.fillStyle = fill; x.fill(); if (line) { x.strokeStyle = INK; x.lineWidth = line; x.stroke(); } }
+function steelV(x, y0, y1) { const g = x.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, '#f7fafb'); g.addColorStop(.35, '#dce5ea'); g.addColorStop(1, '#8fa3af'); return g; }
+function steelH(x, x0, x1) { const g = x.createLinearGradient(x0, 0, x1, 0); g.addColorStop(0, '#f7fafb'); g.addColorStop(.35, '#dce5ea'); g.addColorStop(1, '#8fa3af'); return g; }
+function paintV(x, y0, y1) { const g = x.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, '#4a90bb'); g.addColorStop(.3, PAINT); g.addColorStop(1, PAINT2); return g; }
+
+/* bolted flange across a horizontal (or vertical) pipe */
+function flange(x, cx, cy, half, wall, vertical) {
+  const d = Math.max(4, wall * 0.95), t = Math.max(7, wall * 1.5);
+  x.save(); x.translate(cx, cy); if (vertical) x.rotate(Math.PI / 2);
+  for (const s of [-1, 1]) {
+    const y = s < 0 ? -half - wall - d : half + wall - 0.5;
+    box(x, -t / 2, y, t, d + 0.5, 1, PAINT, 1.2);
+    x.beginPath(); x.moveTo(0, y); x.lineTo(0, y + d); x.lineWidth = 1; x.stroke();
+  }
+  x.restore();
+}
+/* leader line readable over sky, metal and the liquid alike */
+function leader(x, pts) {
+  const go = () => { x.beginPath(); pts.forEach((p, i) => i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1])); x.stroke(); };
+  x.lineJoin = 'round'; x.lineCap = 'round';
+  x.strokeStyle = '#fff'; x.lineWidth = 3.4; go();
+  x.strokeStyle = INK; x.lineWidth = 1.4; go();
+  const [ex, ey] = pts[pts.length - 1];
+  x.beginPath(); x.arc(ex, ey, 3.6, 0, TAU); x.fillStyle = '#fff'; x.fill(); x.lineWidth = 1.4; x.stroke();
+}
+/* butterfly disc: along the pipe when open, across it when shut */
+function disc(x, cx, cy, half, open, vertical) {
+  x.save(); x.translate(cx, cy); if (vertical) x.rotate(Math.PI / 2);
+  x.rotate(-(1 - open) * Math.PI / 2 * 0.98);
+  const L = half * 0.97, w = Math.max(3.6, half * 0.24);
+  x.beginPath(); x.ellipse(0, 0, L, w / 2 + 0.6, 0, 0, TAU);
+  x.fillStyle = '#f1f5f7'; x.fill(); x.strokeStyle = INK; x.lineWidth = 1.3; x.stroke();
+  x.beginPath(); x.arc(0, 0, w * 0.62, 0, TAU); x.fillStyle = '#9fb2bd'; x.fill(); x.stroke();
+  x.restore();
+}
+/* diaphragm actuator, the mushroom on top of a control valve */
+function actuator(x, cx, cy, size, dir, hot) {
+  x.save(); x.translate(cx, cy); x.rotate({ up: 0, left: -Math.PI / 2, right: Math.PI / 2, down: Math.PI }[dir]);
+  x.strokeStyle = INK; x.lineWidth = 1.3;
+  box(x, -size * 0.09, -size * 0.62, size * 0.18, size * 0.62, 0, '#c9d5dc');
+  x.beginPath(); x.moveTo(-size * 0.5, -size * 0.62); x.lineTo(size * 0.5, -size * 0.62);
+  x.bezierCurveTo(size * 0.5, -size * 1.02, size * 0.22, -size * 1.12, 0, -size * 1.12);
+  x.bezierCurveTo(-size * 0.22, -size * 1.12, -size * 0.5, -size * 1.02, -size * 0.5, -size * 0.62); x.closePath();
+  x.fillStyle = hot ? '#ff5a3c' : PAINT; x.fill(); x.stroke();
+  box(x, -size * 0.56, -size * 0.68, size * 1.12, size * 0.12, 1, hot ? '#d8391e' : PAINT2, 1.2);
+  x.restore();
+}
+function arrow(x, x0, y0, x1, y1, w, colour) {
+  const a = Math.atan2(y1 - y0, x1 - x0), L = Math.hypot(x1 - x0, y1 - y0);
+  x.save(); x.translate(x0, y0); x.rotate(a); x.fillStyle = colour; x.beginPath();
+  x.moveTo(0, -w / 2); x.lineTo(L - w * 1.5, -w / 2); x.lineTo(L - w * 1.5, -w * 1.25); x.lineTo(L, 0);
+  x.lineTo(L - w * 1.5, w * 1.25); x.lineTo(L - w * 1.5, w / 2); x.lineTo(0, w / 2); x.closePath(); x.fill(); x.restore();
+}
+
+
+/* ==========================================================================
+   WHAT BOTH SCENES SHARE. A suction vessel on the left, pipework, and tracer
+   dots that ride along the pipes. The pipes are always full, so the number of
+   dots stays the same and only their speed changes: that is what a liquid does.
+   ========================================================================== */
+const FLUID = { water: ['#0f5688', '#0b3f66'], pentane: ['#1f6e62', '#154c45'], brine: ['#43539a', '#2f3b74'], oil: ['#4b2c13', '#331d0b'], lube: ['#8a5a0c', '#643f05'], diesel: ['#7d6a1c', '#5a4b10'] };
+
+/* a pipe centre line with rounded bends */
+class Route {
+  constructor(pts, r) {
+    const P = this.P = [pts[0]];
+    for (let i = 1; i < pts.length - 1; i++) {
+      const [a, b, c] = [pts[i - 1], pts[i], pts[i + 1]], l1 = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, l2 = Math.hypot(c[0] - b[0], c[1] - b[1]) || 1, q = Math.min(r, l1 / 2, l2 / 2);
+      const s = [b[0] + (a[0] - b[0]) / l1 * q, b[1] + (a[1] - b[1]) / l1 * q], e = [b[0] + (c[0] - b[0]) / l2 * q, b[1] + (c[1] - b[1]) / l2 * q];
+      for (let j = 0; j <= 6; j++) { const t = j / 6, u = 1 - t; P.push([u * u * s[0] + 2 * u * t * b[0] + t * t * e[0], u * u * s[1] + 2 * u * t * b[1] + t * t * e[1]]); }
+    }
+    P.push(pts[pts.length - 1]); this.S = [0];
+    for (let i = 1; i < P.length; i++) this.S.push(this.S[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+    this.L = this.S[this.S.length - 1];
+  }
+  at(s, off) {
+    const { P, S } = this; let i = 1; while (i < S.length - 1 && S[i] < s) i++;
+    const d = S[i] - S[i - 1] || 1, f = (s - S[i - 1]) / d, tx = (P[i][0] - P[i - 1][0]) / d, ty = (P[i][1] - P[i - 1][1]) / d;
+    return [lerp(P[i - 1][0], P[i][0], f) - ty * off, lerp(P[i - 1][1], P[i][1], f) + tx * off, tx, ty];
+  }
+}
+class Tracers {
+  constructor(route, half, gap) { this.r = route; this.half = half; this.v = 0; this.p = Array.from({ length: Math.max(3, Math.round(route.L / gap)) }, () => ({ s: rnd(route.L), o: rnd(-.8, .8), k: rnd(.86, 1.14) })); }
+  advance(dt, v) { this.v = v; const L = this.r.L; for (const p of this.p) { p.s += v * p.k * dt; if (p.s > L) { p.s %= L; p.o = rnd(-.8, .8); } else if (p.s < 0) p.s += L; } }
+  draw(streaks, colour) { for (const p of this.p) { const [x, y, tx, ty] = this.r.at(p.s, p.o * this.half); streaks.add(x, y, tx * this.v, ty * this.v, colour(p.s, x, y)); } }
+}
+
+class Rig {
+  constructor() { this.s = new Streaks(); this.ghost = new Streaks(); this.clock = 0; this.spin = 0; this.shake = 0; this.key = ''; }
+  frameOf(w, h) {
+    const u = Math.min(h / 400, w / 600), L = { w, h, u, small: w < 470 };
+    L.floor = h - Math.max(5, 8 * u); L.t = Math.max(3.2, 5 * u); L.x0 = Math.max(6, 9 * u); L.x1 = L.x0 + clamp(w * .2, 64, 156);
+    L.hs = 15 * u; L.hd = 11.5 * u; L.rp = Math.max(4, 6.5 * u); L.tp = Math.max(2.6, 3.6 * u);
+    L.xe = lerp(L.x0, L.x1, .72);                                                // where the return line drops into the vessel
+    return this.L = L;
+  }
+  levelY(z) { const L = this.L; return L.cy - z * (L.cy - L.yt - 13 * L.u) / 8.6; }
+  resize(w, h, dpr) { this.dpr = dpr; this.layout(w, h); this.key = ''; this.routes(); }
+  /* the still parts are painted once and kept until something about them changes */
+  still(m) {
+    const k = this.stillKey(m); if (k === this.key) return; this.key = k;
+    const { w, h, floor } = this.L, d = this.dpr, c = this.bg ??= document.createElement('canvas'); c.width = w * d; c.height = h * d; const x = c.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, w, h);
+    x.fillStyle = 'rgba(11,36,52,.13)'; x.fillRect(0, floor, w, h - floor);
+    this.paintStill(x, m);
+  }
+  vesselStill(x, sec, open) {
+    const { x0, x1, yt, yb, floor, u, t } = this.L, p = new Path2D();
+    box(x, x0 + 6 * u, yb, x1 - x0 - 12 * u, floor - yb, 0, paintV(x, yb, floor), 1.3);
+    p.roundRect(x0, yt, x1 - x0, yb - yt, open ? 2 : 13 * u); sec.body(p, t);
+    if (open) sec.pipe([[lerp(x0, x1, .26), yt + 3], [lerp(x0, x1, .26), yt - 11 * u]], 5 * u, Math.max(2.4, 3 * u), '#2b5a74');
+  }
+  /* vapour over the liquid, the surface, and bubbles if it is boiling */
+  vessel(x, m, open) {
+    const L = this.L, { x0, x1, yt, u } = L, y = this.levelY(m.z), r = open ? 2 : 13 * u;
+    x.save(); x.beginPath(); x.roundRect(x0, yt, x1 - x0, y - yt, [r, r, 0, 0]); x.fillStyle = open ? '#2b5a74' : '#3b5866'; x.fill(); x.clip();
+    if (!open) { x.fillStyle = 'rgba(255,255,255,.55)'; for (let i = 0; i < 16; i++) { const f = (this.clock * .16 + i * .381) % 1; x.beginPath(); x.arc(lerp(x0, x1, (i * .618) % 1), y - f * (y - yt), (1.2 + (i % 3) * .7) * u + .5, 0, TAU); x.fill(); } }
+    x.restore();
+    x.strokeStyle = '#d9f1ff'; x.lineWidth = 2; x.beginPath(); for (let q = x0; q <= x1; q += 4) x[q === x0 ? 'moveTo' : 'lineTo'](q, y + Math.sin(q * .16 + this.clock * 2.6) * 1.1 * u); x.stroke();
+    if (!open) { x.strokeStyle = '#fff'; x.lineWidth = 1.2; for (let i = 0; i < 9; i++) { const f = (this.clock * .5 + i * .29) % 1, by = lerp(Math.min(y + 34 * u, L.cy), y + 3, f); if (by > y) { x.beginPath(); x.arc(lerp(x0 + 5, x1 - 5, (i * .618 + .2) % 1), by, (1 + 2.4 * f) * u + .4, 0, TAU); x.stroke(); } } }
+    /* the height that counts: surface down to the pump centre line */
+    const a = lerp(x0, x1, .24); x.strokeStyle = 'rgba(255,255,255,.55)'; x.setLineDash([5, 4]); x.lineWidth = 1.2; x.beginPath(); x.moveTo(x0 + 2, L.cy); x.lineTo(x1, L.cy); x.stroke(); x.setLineDash([]);
+    if (L.cy - y > 20 * u) { const mid = (L.cy + y) / 2; arrow(x, a, mid, a, y + 3, 2.6 * u + .6, '#fff'); arrow(x, a, mid, a, L.cy - 2, 2.6 * u + .6, '#fff'); }
+  }
+  settle(m) { this.still(m); for (let i = 0; i < 50; i++) this.advance(1 / 40, m); }
+  finishDraw(x) { for (const l of this.leaders ?? []) leader(x, typeof l === 'function' ? l() : l); }
+}
+
+/* ==========================================================================
+   CENTRIFUGAL SCENE. Front view of the wheel and its casing. Angles run the
+   way the wheel turns: anticlockwise from three o'clock.
+   ========================================================================== */
+class CentrifugalScene extends Rig {
+  layout(w, h) {
+    const L = this.frameOf(w, h), u = L.u, R2 = L.R2 = 48 * u; L.R1 = .36 * R2; L.R3 = 1.1 * R2; L.w0 = .06 * R2; L.w1 = .42 * R2; L.ft = 32 * Math.PI / 180;
+    L.cy = L.floor - 97 * u; L.cx = L.x1 + (w - L.x1) * .34; L.xr = L.cx + 1.28 * R2; L.yn = L.cy - 2 * R2;
+    L.yr = 36 * u; L.yh = L.cy - 2.62 * R2; L.yt = L.yr + 27 * u; L.yb = L.cy + 38 * u;
+    const dw = L.dw = clamp(w * .19, 58, 132); L.x2 = w - dw / 2 - Math.max(8, 12 * u); L.dh = 58 * u;
+    L.xk = lerp(L.xr, L.x2, .27); L.xv = lerp(L.xr, L.x2 - dw * .2, .66); L.xm = lerp(L.xe, L.xr, .52);      // check valve, control valve, recycle valve
+    L.xs = lerp(L.x1, L.cx - 1.42 * R2, .5); return L;
+  }
+  destY(lift) { const L = this.L; return lerp(L.yh - 24 * L.u, L.dh + 9 * L.u, clamp((lift - 5) / 45, 0, 1)); }       // underside of the delivery tank
+  Rg(f) { const L = this.L; return L.R3 + L.w0 + (L.w1 - L.w0) * clamp((f - L.ft) / (TAU - L.ft), 0, 1); }
+  at(r, f) { return [this.L.cx + r * Math.cos(f), this.L.cy - r * Math.sin(f)]; }
+  blade(r) { const { R1, R2 } = this.L; return -1.35 * Math.log(Math.max(r, R1) / R1) / Math.log(R2 / R1); }         // swept back: the tip trails
+  routes(lift = 28) {
+    const L = this.L, gap = 5.2 * L.u + 1.4;
+    this.suc = new Tracers(new Route([[L.x1 - 14 * L.u, L.cy], [L.cx, L.cy]], 4), L.hs, gap * .72);
+    this.rec = new Tracers(new Route([[L.xr, L.yh], [L.xr, L.yr], [L.xe, L.yr], [L.xe, L.yt + 8 * L.u]], L.rp * 1.6), L.rp, gap * 1.5);
+    this.wheelDots = Array.from({ length: 84 }, () => ({ z: 1, r: rnd(.25, 1) * L.R2, a: rnd(TAU), f: rnd(), q: rnd(.8, 1.2) }));
+    for (let i = 0; i < 74; i++) this.wheelDots.push({ z: 2, r: 0, a: TAU - (TAU - L.ft) * Math.sqrt(rnd()) * .98, f: rnd(), q: rnd(.8, 1.2) });
+    this.buildProc(lift); this.buildWheel();
+  }
+  buildProc(lift) { const L = this.L, gap = 5.2 * L.u + 1.4; this.proc = new Tracers(new Route([[L.xr, L.yh], [L.x2, L.yh], [L.x2, this.destY(lift) - L.dh * .3]], L.hd * 1.5), L.hd, gap * .9); }
+  buildWheel() {
+    const { R2, R1 } = this.L, d = this.dpr, S = Math.ceil(2 * R2 + 6), c = this.wheel = document.createElement('canvas'); c.width = c.height = S * d; this.wheelS = S; const x = c.getContext('2d'); x.scale(d, d); x.translate(S / 2, S / 2);
+    x.beginPath(); x.arc(0, 0, R2, 0, TAU); let g = x.createRadialGradient(0, 0, R1 * .4, 0, 0, R2); g.addColorStop(0, 'rgba(4,18,30,.62)'); g.addColorStop(.4, 'rgba(10,38,58,.38)'); g.addColorStop(1, 'rgba(120,170,200,.26)'); x.fillStyle = g; x.fill(); x.strokeStyle = INK; x.lineWidth = 1.5; x.stroke();
+    const N = this.vanes = 6; this.pitch = TAU / N;
+    for (let i = 0; i < N; i++) {
+      const a0 = i * this.pitch, side = o => Array.from({ length: 25 }, (_, j) => { const r = lerp(R1, R2 - 1, j / 24), th = this.blade(r) + a0 + o * lerp(.085, .05, j / 24) * R2 / r; return [r * Math.cos(th), -r * Math.sin(th)]; });
+      x.beginPath(); side(-1).concat(side(1).reverse()).forEach((p, j) => j ? x.lineTo(...p) : x.moveTo(...p)); x.closePath();
+      g = x.createRadialGradient(0, 0, R1, 0, 0, R2); g.addColorStop(0, '#9db1bd'); g.addColorStop(.5, '#e9f0f3'); g.addColorStop(1, '#fff'); x.fillStyle = g; x.fill(); x.strokeStyle = INK; x.lineWidth = 1.1; x.lineJoin = 'round'; x.stroke();
+    }
+  }
+  stillKey(m) { return [m.set.liquid, Math.round(m.lift * 4), m.set.vessel, m.set.line].join(); }
+  paintStill(x, m) {
+    const L = this.L, { cx, cy, R2, xr, yh, yr, u, t, hs, hd, rp, tp, floor } = L, open = m.set.vessel === 'open', dy = this.destY(m.lift), sec = new Section(L.w, L.h, this.dpr); this.buildProc(m.lift);
+    x.fillStyle = 'rgba(11,36,52,.16)'; x.beginPath(); x.ellipse(cx + .1 * R2, floor + 1, 1.9 * R2, 3.5, 0, 0, TAU); x.fill();
+    const top = cy + .9 * R2; x.beginPath(); x.moveTo(cx - .95 * R2, top); x.lineTo(cx + .95 * R2, top); x.lineTo(cx + 1.2 * R2, floor); x.lineTo(cx - 1.2 * R2, floor); x.closePath(); x.fillStyle = paintV(x, top, floor); x.fill(); x.strokeStyle = INK; x.lineWidth = 1.4; x.stroke();
+    /* delivery tank stands on its own steelwork */
+    for (const s of [-1, 1]) box(x, L.x2 + s * L.dw * .4 - 2 * u, dy, 4 * u, floor - 12 * u - dy, 0, PAINT2, 1.1);
+    this.vesselStill(x, sec, open);
+    const v = new Path2D(); v.moveTo(...this.at(L.R3 + L.w0, L.ft)); for (let i = 1; i <= 120; i++) { const f = lerp(L.ft, TAU, i / 120); v.lineTo(...this.at(this.Rg(f), f)); } v.lineTo(xr + hd, L.yn); v.lineTo(xr - hd, L.yn); v.closePath();
+    const box2 = new Path2D(); box2.rect(L.x2 - L.dw / 2, dy - L.dh, L.dw, L.dh);
+    sec.pipe([[L.x1 - 2, cy], [cx - 1.5 * R2, cy]], hs, t * .85)
+      .pipe([[xr, yh], [xr, yr], [L.xe, yr], [L.xe, L.yt + 5 * u]], rp, tp).pipe([[xr, L.yn + 1], [xr, yh], [L.x2, yh], [L.x2, dy - 4]], hd, t * .85)
+      .body(box2, t * .85).body(v, t);
+    sec.paint(x, FLUID[m.set.liquid][0]);
+    /* a shade darker inside the casing so the wheel stands out */
+    x.save(); x.clip(v); const g = x.createRadialGradient(cx, cy, R2 * .3, cx, cy, R2 * 1.7); g.addColorStop(0, 'rgba(4,18,30,.5)'); g.addColorStop(1, 'rgba(4,18,30,0)'); x.fillStyle = g; x.fillRect(cx - 2 * R2, cy - 2 * R2, 4 * R2, 4 * R2); x.restore();
+    x.fillStyle = '#2b5a74'; x.fillRect(L.x2 - L.dw / 2, dy - L.dh, L.dw, L.dh * .42); x.strokeStyle = '#d9f1ff'; x.lineWidth = 1.6; x.beginPath(); x.moveTo(L.x2 - L.dw / 2, dy - L.dh * .58); x.lineTo(L.x2 + L.dw / 2, dy - L.dh * .58); x.stroke();
+    x.strokeStyle = 'rgba(220,240,252,.5)'; x.lineWidth = 1.2; x.setLineDash([6, 5]); for (const s of [-1, 1]) { x.beginPath(); x.moveTo(cx - 1.3 * R2, cy + s * hs); x.lineTo(cx - R2, cy + s * hs); x.stroke(); } x.setLineDash([]);
+    flange(x, cx - 1.42 * R2 - t * 1.4, cy, hs, t * .85); flange(x, xr, L.yn - 3 * u, hd, t * .85, true);
+    actuator(x, L.xv, yh - hd - t * .85, 24 * u, 'up'); actuator(x, L.xm, yr + rp + tp, 18 * u, 'down');
+    this.lineup(x, m.set.line);
+  }
+  /* a small P&ID of which pumps are running */
+  lineup(x, line) {
+    const L = this.L, u = L.u, x0 = L.cx + 1.52 * L.R2 + L.t + 16 * u, y0 = L.yh + L.hd + L.t + (L.small ? 24 : 30) * u, x1 = L.w - Math.max(6, 9 * u), y1 = L.floor - 5 * u, W = x1 - x0, H = y1 - y0, fs = L.small ? 12 : 13.5; L.pan = { x: x0, y: y0, w: W, h: H };
+    box(x, x0, y0, W, H, 5, '#fff', 1.3); if (W < 60 || H < 40) return;
+    const r = Math.min(H * .15, W * .13), my = y0 + (H - fs * .8) / 2 + 2, on = line !== 'one', wire = (...p) => { x.beginPath(); p.forEach(([a, b], i) => x[i ? 'lineTo' : 'moveTo'](a, b)); x.stroke(); };
+    const pump = (px, py, name, run) => { x.lineWidth = 1.6; x.beginPath(); x.arc(px, py, r, 0, TAU); x.fillStyle = run ? CUT : '#dfe7ec'; x.fill(); x.strokeStyle = INK; x.stroke(); x.beginPath(); x.moveTo(px - r * .5, py - r * .86); x.lineTo(px + r, py); x.lineTo(px - r * .5, py + r * .86); x.stroke(); x.fillStyle = INK; x.font = `700 ${fs}px "Barlow Semi Condensed",sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(name, px - r * .12, py + .5); };
+    x.strokeStyle = INK; x.lineWidth = 1.6; x.lineJoin = 'round'; const a = x0 + 9 * u, b = x1 - 10 * u, mx = (x0 + x1) / 2, dy = r * 1.32;
+    if (line === 'ser') { const q = r * 1.55; wire([a, my], [mx - q - r, my]); wire([mx - q + r, my], [mx + q - r, my]); wire([mx + q + r, my], [b, my]); pump(mx - q, my, 'A', true); pump(mx + q, my, 'B', true); }
+    else { const l = mx - r * 2.1, k = mx + r * 2.1; wire([a, my], [l, my]); wire([k, my], [b, my]); for (const s of [-1, 1]) { wire([l, my], [l, my + s * dy], [mx - r, my + s * dy]); wire([mx + r, my + s * dy], [k, my + s * dy], [k, my]); } pump(mx, my - dy, 'A', true); pump(mx, my + dy, 'B', on); }
+    x.beginPath(); x.moveTo(b + 6 * u, my); x.lineTo(b - 3 * u, my - 4 * u); x.lineTo(b - 3 * u, my + 4 * u); x.closePath(); x.fillStyle = INK; x.fill();
+    x.font = `500 ${fs}px "Barlow Semi Condensed",sans-serif`; x.textAlign = 'center'; x.fillText(line === 'one' ? (W > 130 ? 'A running, B on standby' : 'B on standby') : line === 'par' ? 'Side by side' : 'One after the other', mx, y1 - fs * .85);
+  }
+  colour(bara) { return bara / 10; }
+
+  advance(dt, m) {
+    const L = this.L, N = m.now, { R2, R3 } = L; this.clock += dt;
+    const vs = 74 * L.u, q = N.Q / CP.Q0, om = 5.6 * m.n; this.spin += om * dt;
+    this.suc.advance(dt, vs * q); this.proc.advance(dt, vs * L.hs / L.hd * m.Qp / CP.Q0); this.rec.advance(dt, vs * L.hs / L.rp * .7 * m.Qr / CP.Q0);
+    this.sev = m.n < .15 ? 0 : clamp((1.4 - N.r) / .7, 0, 1); this.shake += ((this.sev > .5 ? this.sev : 0) - this.shake) * Math.min(1, dt * 6);
+    for (const p of this.wheelDots) {
+      let X, Y, c;
+      if (p.z === 1) {
+        p.r += 1.05 * R2 * q * p.q * dt; const th = this.spin + p.a + this.blade(p.r); [X, Y] = this.at(p.r, th); p.c = lerp(N.pS, lerp(N.pS, N.pD, .62), clamp((p.r - L.R1) / (R2 - L.R1), 0, 1));
+        if (p.r >= R2) { p.z = 2; p.a = ((th % TAU) + TAU) % TAU; if (p.a < L.ft) p.a = L.ft; p.f = 0; }
+      } else if (p.z === 2) {
+        const wall = this.Rg(p.a) - 3 * L.u; p.f = Math.min(.96, p.f + dt * (.25 + .5 * q) * p.q); p.r = lerp(R2 * 1.05, Math.max(wall, R2 * 1.07), p.f);
+        p.a += (vs * 1.5 * q + .3 * om * R2) / p.r * p.q * dt; p.c = lerp(lerp(N.pS, N.pD, .62), N.pD, clamp((p.a - L.ft) / 4, 0, 1)); [X, Y] = this.at(p.r, p.a);
+        if (p.a >= TAU) { if (q > .02) { p.z = 3; p.y = L.cy; } else p.a = L.ft + .02; }
+      } else {
+        p.y -= vs * L.hs / L.hd * .9 * q * p.q * dt; const f = clamp((L.cy - p.y) / (L.cy - L.yn), 0, 1); Y = p.y; X = lerp(L.cx + p.r, L.xr + (p.f * 1.7 - .85) * L.hd, smooth(f)); p.c = N.pD;
+        if (p.y < L.yh) { p.z = 1; p.r = rnd(.12, .3) * R2; p.a = rnd(TAU); p.px = undefined; continue; }
+      }
+      if (p.px !== undefined) { p.vx = ((X - p.px) / dt + (p.vx ?? 0)) / 2; p.vy = ((Y - p.py) / dt + (p.vy ?? 0)) / 2; } else p.vx = p.vy = 0; p.px = X; p.py = Y;
+    }
+  }
+  draw(x, m, still) {
+    this.still(m); const L = this.L, { cx, cy, R2, w, h, u } = L, N = m.now, c = p => this.colour(p);
+    x.clearRect(0, 0, w, h); x.save(); if (!still && this.shake > .1) x.translate(rnd(-1, 1) * 1.7 * this.shake * u, rnd(-1, 1) * 1.7 * this.shake * u);
+    x.drawImage(this.bg, 0, 0, w, h); this.vessel(x, m, m.set.vessel === 'open');
+    this.s.clear(); this.ghost.clear(); const lw = Math.max(2.1, 2.7 * u), pTank = m.pVes + m.metre * m.z, back = cx - 1.42 * R2, blocked = m.b > .5;
+    this.suc.p.forEach(p => { const [X, Y] = this.suc.r.at(p.s, p.o * L.hs); (X > back ? this.ghost : this.s).add(X, Y, this.suc.v, 0, c(X < L.xs ? pTank : N.pS)); });
+    const after = m.Qp > .3 ? N.pD - m.valveLoss(m.Qp) * m.metre : ATM + m.metre * m.lift, end = this.proc.r.L; let xvS = L.xv - L.xr;
+    this.proc.draw(this.s, s => c(s < xvS ? N.pD : lerp(after, ATM, (s - xvS) / (end - xvS)))); this.rec.draw(this.s, (s, X, Y) => c(X > L.xm || Y > L.yr + 9 * u && X > L.xm ? N.pD : ATM));
+    for (const p of this.wheelDots) if (p.px !== undefined) this.s.add(p.px, p.py, p.vx, p.vy, c(p.c ?? N.pS));
+    x.globalAlpha = .32; this.ghost.draw(x, lw, .05); x.globalAlpha = 1;
+    x.save(); x.translate(cx, cy); x.rotate(-this.spin); x.drawImage(this.wheel, -this.wheelS / 2, -this.wheelS / 2, this.wheelS, this.wheelS); x.restore();
+    this.s.draw(x, lw, .055, R2 * .3); this.bubbles(x, m);
+    const g = x.createRadialGradient(cx - .06 * R2, cy - .08 * R2, .02 * R2, cx, cy, .17 * R2); g.addColorStop(0, '#fff'); g.addColorStop(.5, '#c8d4db'); g.addColorStop(1, '#7f95a2');
+    x.beginPath(); x.arc(cx, cy, .165 * R2, 0, TAU); x.fillStyle = g; x.fill(); x.strokeStyle = INK; x.lineWidth = 1.4; x.stroke();
+    x.save(); x.translate(cx, cy); x.rotate(-this.spin); x.beginPath(); for (let i = 0; i < 6; i++) { const a = i * TAU / 6; x[i ? 'lineTo' : 'moveTo'](.085 * R2 * Math.cos(a), .085 * R2 * Math.sin(a)); } x.closePath(); x.fillStyle = '#eef3f5'; x.fill(); x.lineWidth = 1.1; x.stroke(); x.restore();
+    this.strainer(x, m.b);
+    const swing = clamp(m.Qp / 60, 0, 1) * 1.25; this.flap = (this.flap ?? swing) + (swing - (this.flap ?? swing)) * .3; x.save(); x.translate(L.xk - L.hd * .55, L.yh - L.hd + 1); x.rotate(-this.flap); box(x, -1.8, 0, 3.4, L.hd * 1.9, 1.7, '#f1f5f7', 1.2); x.restore();
+    disc(x, L.xv, L.yh, L.hd, m.xv); disc(x, L.xm, L.yr, L.rp, m.xr);
+    this.finishDraw(x); x.restore();
+  }
+  strainer(x, b) {
+    const { xs, cy, hs, u } = this.L, n = 7; x.strokeStyle = '#dfe7ec'; x.lineWidth = Math.max(1, 1.2 * u); x.beginPath();
+    for (let i = 0; i <= n; i++) { const y = cy - hs + 2 * hs * i / n; x.moveTo(xs - 4 * u, y); x.lineTo(xs + 4 * u, y); } for (const s of [-4, 0, 4]) { x.moveTo(xs + s * u, cy - hs); x.lineTo(xs + s * u, cy + hs); } x.stroke();
+    const full = Math.round(b * 26); x.fillStyle = '#8a5a2b'; x.strokeStyle = INK; x.lineWidth = .8; for (let i = 0; i < full; i++) { const y = cy + (((i * 7 + 3) % 26) / 25 * 1.86 - .93) * hs; x.beginPath(); x.ellipse(xs - 5 * u - (i % 3) * 2.2 * u, y, 3.4 * u + .5, 2.1 * u + .6, i, 0, TAU); x.fill(); x.stroke(); }
+  }
+  /* vapour forms on the back of each vane near the eye, and collapses further out */
+  bubbles(x, m) {
+    const s = m.locked ? 1 : this.sev; if (!(s > .02)) return; const { cx, cy, R1, R2, u } = this.L, n = Math.round(12 + 62 * s), far = lerp(.55, 1, s) * R2;
+    x.lineWidth = 1;
+    for (let i = 0; i < n; i++) {
+      const h1 = (i * .618) % 1, h2 = (i * .381 + .3) % 1, f = (this.clock * (1.1 + h1) + h2) % 1, r = lerp(R1 * .92, far, f), th = this.spin + (i % 6) * this.pitch + this.blade(r) - (.1 + (.12 + .5 * s) * h1) * R2 / r * .55, [X, Y] = this.at(r, th), size = Math.sin(Math.min(1, f * 1.15) * Math.PI) * (1.2 + 3 * h2) * u * (.6 + .7 * s) + .6;
+      x.beginPath(); x.arc(X, Y, size, 0, TAU); x.fillStyle = 'rgba(255,255,255,.88)'; x.fill(); x.strokeStyle = 'rgba(11,36,52,.55)'; x.stroke();
+      if (f > .9 && s > .3 && i % 4 === 0) { x.beginPath(); x.arc(X, Y, 5 * u * (f - .9) * 10 + 2, 0, TAU); x.strokeStyle = '#fff'; x.stroke(); }
+    }
+  }
+}
+
+/* ==========================================================================
+   GEAR PUMP SCENE. Two gears in a close-fitting case. Liquid rides in the
+   tooth gaps, round the outside. The teeth meshing in the middle shut the
+   way back.
+   ========================================================================== */
+class GearScene extends Rig {
+  layout(w, h) {
+    const L = this.frameOf(w, h), u = L.u; L.N = 11; L.Rp = 41 * u; L.mod = 2 * L.Rp / L.N; L.Ra = L.Rp + L.mod; L.Rd = L.Rp - 1.15 * L.mod;
+    L.cy = L.floor - (L.Rp + L.Ra + 5 + 13 * u); L.cx = L.x1 + (w - L.x1) * .33; L.xr = L.cx + L.Ra + 40 * u; L.yr = 66 * u; L.yh = L.cy - 74 * u; L.yt = L.yr + 26 * u; L.yb = L.cy + 38 * u; L.hs = 14 * u;
+    L.xv = lerp(L.xr, w, L.small ? .36 : .46); return L;
+  }
+  routes() {
+    const L = this.L, gap = 5.2 * L.u + 1.4;
+    this.suc = new Tracers(new Route([[L.x1 - 14 * L.u, L.cy], [L.cx - L.Ra * .3, L.cy]], 4), L.hs, gap * .72);
+    this.dis = new Tracers(new Route([[L.cx + L.Ra * .3, L.cy], [L.xr, L.cy], [L.xr, L.yh]], L.hd * 1.5), L.hd, gap * .8);
+    this.proc = new Tracers(new Route([[L.xr, L.yh], [L.w + 10, L.yh]], 4), L.hd, gap * .85);
+    this.rec = new Tracers(new Route([[L.xr - 8 * L.u, L.yr], [L.xe, L.yr], [L.xe, L.yt + 8 * L.u]], L.rp * 1.6), L.rp, gap * 1.4);
+    this.buildGear();
+  }
+  buildGear() {
+    const { N, Rp, Ra, Rd } = this.L, p = this.pitch = TAU / N, g = this.gear = new Path2D();
+    for (let i = 0; i < N; i++) { const a = i * p; for (const [r, o] of [[Rd, -.33], [Rp, -.235], [Ra, -.115], [Ra, .115], [Rp, .235], [Rd, .33]]) { const X = r * Math.cos(a + o * p), Y = r * Math.sin(a + o * p); i || o > -.33 ? g.lineTo(X, Y) : g.moveTo(X, Y); } } g.closePath();
+  }
+  stillKey(m) { return m.set.liquid; }
+  paintStill(x, m) {
+    const L = this.L, { cx, cy, Rp, Ra, xr, yh, yr, u, t, hs, hd, rp, tp, floor } = L, sec = new Section(L.w, L.h, this.dpr);
+    x.fillStyle = 'rgba(11,36,52,.16)'; x.beginPath(); x.ellipse(cx, floor + 1, 1.7 * Ra, 3.5, 0, 0, TAU); x.fill(); box(x, cx - 1.15 * Ra, floor - 15 * u, 2.3 * Ra, 15 * u, 1, paintV(x, floor - 15 * u, floor), 1.4);
+    this.vesselStill(x, sec, true);
+    const body = new Path2D(), k = Ra + 1.6; body.arc(cx, cy - Rp, k, 0, TAU); body.closePath(); body.moveTo(cx + k, cy + Rp); body.arc(cx, cy + Rp, k, 0, TAU); body.closePath(); body.rect(cx - .84 * Ra, cy - .42 * Ra, 1.68 * Ra, .84 * Ra);
+    sec.pipe([[xr - 4, yr], [L.xe, yr], [L.xe, L.yt + 5 * u]], rp, tp).pipe([[L.x1 - 2, cy], [cx - .5 * Ra, cy]], hs, t * .85)
+      .pipe([[cx + .5 * Ra, cy], [xr, cy], [xr, yr - 2 * u]], hd, t * .85).pipe([[xr, yh], [L.w + 6, yh]], hd, t * .85).body(body, t * 1.1);
+    sec.paint(x, FLUID[m.set.liquid][0]);
+    flange(x, cx - Ra - t * 2.4, cy, hs, t * .85); flange(x, cx + Ra + t * 2.4, cy, hd, t * .85);
+    actuator(x, L.xv, yh - hd - t * .85, 24 * u, 'up');
+    /* dial gauge with the relief setting marked on it */
+    const gx = L.gx = (xr + hd + t + L.w) / 2 + 2, gy = L.gy = (yh + hd + t + floor) / 2 + 4 * u, r = L.gr = Math.min((L.w - xr - hd - t) / 2 - 8, (floor - yh - hd - t) / 2 - 7 * u, 74 * u), A = p => .75 * Math.PI + clamp(p / 25, 0, 1) * 1.5 * Math.PI;
+    x.beginPath(); x.arc(gx, gy, r, 0, TAU); x.fillStyle = '#fff'; x.fill(); x.lineWidth = 5 * u + 1; x.strokeStyle = PAINT; x.stroke(); x.lineWidth = 1.2; x.strokeStyle = INK; for (const q of [r + 2.5 * u + .5, r - 2.5 * u - .5]) { x.beginPath(); x.arc(gx, gy, q, 0, TAU); x.stroke(); }
+    x.beginPath(); x.arc(gx, gy, r * .8, A(GP.psv), A(25)); x.lineWidth = r * .1; x.strokeStyle = '#d9341f'; x.stroke();
+    x.fillStyle = INK; x.font = `600 ${Math.max(11, r * .2)}px "Barlow Semi Condensed",sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+    for (let p = 0; p <= 25; p += 5) { const a = A(p); x.lineWidth = 1.5; x.strokeStyle = INK; x.beginPath(); x.moveTo(gx + Math.cos(a) * r * .86, gy + Math.sin(a) * r * .86); x.lineTo(gx + Math.cos(a) * r * .73, gy + Math.sin(a) * r * .73); x.stroke(); x.fillText(p, gx + Math.cos(a) * r * .55, gy + Math.sin(a) * r * .55); }
+    x.fillText('barg', gx, gy + r * .72);
+  }
+  colour(bara) { return bara / 20; }
+  advance(dt, m) {
+    const L = this.L, N = m.now, vs = 70 * L.u, k = q => q / 21.6; this.clock += dt; this.spin += 2.9 * m.rpm / GP.N0 * dt;
+    this.suc.advance(dt, vs * k(N.Q)); this.dis.advance(dt, vs * L.hs / L.hd * k(N.Q)); this.proc.advance(dt, vs * L.hs / L.hd * k(N.Qv)); this.rec.advance(dt, vs * 1.5 * k(N.Qs)); this.shake += ((m.starved ? 1 - m.fill : 0) - this.shake) * Math.min(1, dt * 5);
+  }
+  draw(x, m, still) {
+    this.still(m); const L = this.L, { cx, cy, Rp, Ra, w, h, u, mod, N } = L, n = m.now, pD = m.Pd + ATM, c = p => this.colour(p);
+    x.clearRect(0, 0, w, h); x.save(); if (!still && this.shake > .08) x.translate(rnd(-1, 1) * 2 * this.shake * u, rnd(-1, 1) * 2 * this.shake * u);
+    x.drawImage(this.bg, 0, 0, w, h); const up = m.lift > .01;
+    if (!up) { x.strokeStyle = PIT; x.lineWidth = 2 * L.rp; x.lineJoin = 'round'; x.beginPath(); x.moveTo(L.xr - L.hd - 1, L.yr); x.lineTo(L.xe, L.yr); x.lineTo(L.xe, L.yt + 5 * u); x.stroke(); }   // the relief tailpipe is empty until it lifts
+    this.vessel(x, m, true);
+    this.s.clear(); const lw = Math.max(2.1, 2.7 * u); this.suc.draw(this.s, () => c(n.pS)); this.dis.draw(this.s, () => c(pD)); this.proc.draw(this.s, (s, X) => c(X < L.xv ? pD : m.back + ATM)); if (up) this.rec.draw(this.s, () => c(1.2)); this.s.draw(x, lw, .055, 14 * u);
+    /* driver on top turns clockwise, driven gear below turns the other way and fills its gaps */
+    const a = this.spin;
+    for (const [gy, ang, dir] of [[cy - Rp, a, 1], [cy + Rp, -a + this.pitch / 2, -1]]) {
+      for (let i = 0; i < N; i++) {
+        const g = ang + (i + .5) * this.pitch, rel = dir * g, z = (((rel - Math.PI) % TAU) + TAU) % TAU;            // 0 at the suction side, half a turn later at discharge
+        if (z > 1.18 * Math.PI && z < 1.82 * Math.PI) continue; const col = TINTS[tintIndex(c(z > 1.9 * Math.PI ? n.pS : lerp(n.pS, pD, smooth((z / Math.PI - .12) / .8))))];
+        [[-.42, -.13], [-.42, .13], [.3, -.09], [.3, .15]].forEach(([dr, da], j) => {
+          const gone = ((i * 4 + j) * .618 + .11) % 1 > m.fill, r = L.Rp + dr * mod, th = g + da * this.pitch, X = cx + r * Math.cos(th), Y = gy + r * Math.sin(th);
+          x.beginPath(); x.arc(X, Y, gone ? 2.7 * u + .6 : 1.75 * u + .6, 0, TAU); x.fillStyle = gone ? 'rgba(255,255,255,.92)' : col; x.fill(); if (gone) { x.strokeStyle = INK; x.lineWidth = .8; x.stroke(); }
+        });
+      }
+      x.save(); x.translate(cx, gy); x.rotate(ang); const G1 = x.createRadialGradient(-Rp * .3, -Rp * .3, Rp * .1, 0, 0, Ra); G1.addColorStop(0, '#f7fafb'); G1.addColorStop(.55, '#d3dee4'); G1.addColorStop(1, '#a3b5bf'); x.fillStyle = G1; x.fill(this.gear); x.strokeStyle = INK; x.lineWidth = 1.3; x.lineJoin = 'round'; x.stroke(this.gear);
+      x.beginPath(); x.arc(0, 0, Rp * .34, 0, TAU); x.fillStyle = '#8fa3af'; x.fill(); x.stroke(); box(x, -3 * u, -Rp * .4, 6 * u, Rp * .13, 0, INK, 0); x.beginPath(); x.arc(L.Rd * .8, 0, 2.6 * u + .5, 0, TAU); x.fillStyle = '#d9341f'; x.fill(); x.restore();
+      /* which way it turns */
+      x.strokeStyle = INK; x.lineWidth = 2 * u + .4; const e = dir > 0 ? -.55 : .55, s0 = dir > 0 ? -2.4 : 2.4; x.beginPath(); x.arc(cx, gy, Rp * .55, s0, e, dir < 0); x.stroke(); x.save(); x.translate(cx + Rp * .55 * Math.cos(e), gy + Rp * .55 * Math.sin(e)); x.rotate(e + dir * Math.PI / 2); x.beginPath(); x.moveTo(7 * u, 0); x.lineTo(-3 * u, -4.5 * u); x.lineTo(-3 * u, 4.5 * u); x.closePath(); x.fillStyle = INK; x.fill(); x.restore();
+    }
+    disc(x, L.xv, L.yh, L.hd, m.xv); this.relief(x, m);
+    const A = .75 * Math.PI + clamp(m.Pd / 25, 0, 1) * 1.5 * Math.PI, r = L.gr; x.save(); x.translate(L.gx, L.gy); x.rotate(A); x.beginPath(); x.moveTo(-r * .18, -r * .045); x.lineTo(r * .74, 0); x.lineTo(-r * .18, r * .045); x.closePath(); x.fillStyle = INK; x.fill(); x.restore(); x.beginPath(); x.arc(L.gx, L.gy, r * .09, 0, TAU); x.fillStyle = CUT; x.fill(); x.strokeStyle = INK; x.lineWidth = 1.3; x.stroke();
+    this.finishDraw(x); x.restore();
+  }
+  relief(x, m) {
+    const { xr, yr, hd, t, u } = this.L, on = m.lift > .02, up = m.lift * 7 * u, y = yr - hd - t * .5, b = 13 * u;
+    box(x, xr - hd - t * .85, yr - hd - t * .4, 2 * (hd + t * .85), 2 * hd, 2, CUT, 1.3); x.fillStyle = FLUID[m.set.liquid][0]; x.fillRect(xr - hd, yr - hd * .5, 2 * hd, hd * 1.9);
+    box(x, xr - b * .95, y - 34 * u, 1.9 * b, 36 * u, 4 * u, on ? '#ff5a3c' : PAINT, 1.4); box(x, xr - 3.5 * u, y - 42 * u, 7 * u, 9 * u, 1, '#c9d5dc', 1.2);
+    x.strokeStyle = on ? '#fff' : '#bfe0f1'; x.lineWidth = 1.7; x.beginPath(); for (let i = 0; i <= 9; i++) x[i ? 'lineTo' : 'moveTo'](xr + (i % 2 ? 7 : -7) * u, lerp(y - 30 * u, y - 4 * u - up, i / 9)); x.stroke();
+    box(x, xr - hd * 1.02, yr + hd * .15 - up, 2.04 * hd, 4 * u, 1, '#f1f5f7', 1.2); box(x, xr - 1.6 * u, y - 4 * u - up, 3.2 * u, yr + hd * .15 - y + 4 * u, 0, '#c9d5dc', .9);
+  }
+}
+
+/* Where each part label sits. ax/ay say which point of the label x,y is;
+   from says which edge its leader line leaves; to is what it points at.     */
+CentrifugalScene.prototype.tags = function (m) {
+  const L = this.L, { R2, cx, cy, u, t, small } = L, T = [], dy = this.destY(m.lift), left = L.x1 + t + 7;
+  T.push({ id: 'level', live: q => `${fmt(q.z, 1)} m ${small ? 'up' : 'above pump'}`, x: (L.x0 + L.x1) / 2, y: L.yb - 3, ax: .5, ay: 1 });
+  T.push({ id: 'suction', live: q => `${fmt(q.avg.pS - ATM, 2)} barg`, x: left, y: cy + L.hs + t + 5 });
+  T.push({ id: 'strainer', text: 'Strainer', x: Math.min(L.xs, cx - 1.5 * R2), y: cy - L.hs - t - (small ? 5 : 7), ax: small ? .62 : .5, ay: 1 });
+  const yv = cy - 2.05 * R2; T.push({ id: 'volute', text: 'Volute', x: small ? left : cx - 1.5 * R2, y: yv - (small ? 27 : 4), from: small ? 'r' : 'b', to: this.at(1.27 * R2, small ? 1.78 : 2.05) }, { id: 'impeller', text: 'Impeller', x: small ? left : cx - .5 * R2, y: yv - (small ? 1 : 26 * u), from: small ? 'r' : 'b', to: this.at(.72 * R2, small ? 2.6 : 1.72) });
+  T.push({ id: 'discharge', live: q => `${fmt(q.avg.pD - ATM, 1)} barg`, x: small ? L.xr - L.hd - t - 5 : L.xr + L.hd + t + 6, y: small ? L.yh - 4 : cy - 1.98 * R2, ax: small ? 1 : 0, ay: .5 });
+  if (!small) T.push({ id: 'check', text: 'Check valve', x: L.xk, y: L.yh - L.hd - t - 5, ax: .5, ay: 1 });
+  T.push({ id: 'valve', text: small ? 'Valve' : 'Control valve', x: small ? L.xv : L.xv + 17 * u, y: L.yh - L.hd - t - 29 * u, ax: small ? .5 : 1, ay: 1 });
+  if (!small) T[T.length - 1] = { id: 'valve', text: 'Control valve', x: Math.min(L.xv + 6, L.w - 60), y: L.yh + L.hd + t + 5, ax: .2 };
+  T.push({ id: 'lift', live: q => `${fmt(q.lift)} m up`, x: L.x2, y: dy - L.dh * .56, ax: .5 });
+  T.push({ id: 'recycle', text: small ? 'Min-flow' : 'Minimum-flow valve', x: L.xm + (small ? 14 : 22) * u, y: L.yr + L.rp + L.tp + 6 });
+  if (L.pan?.w > 60) T.push({ id: 'lineup', text: 'Line-up', x: L.pan.x + L.pan.w - 3, y: L.pan.y + 3, ax: 1 });
+  return L.h < 225 ? T.filter(q => !['strainer', 'volute', 'valve'].includes(q.id)) : T;
+};
+GearScene.prototype.tags = function () {
+  const L = this.L, { cx, cy, Rp, Ra, u, t, small } = L, T = [], left = L.x1 + t + 7;
+  T.push({ id: 'level', live: q => `${fmt(q.z, 1)} m ${small ? 'up' : 'above pump'}`, x: (L.x0 + L.x1) / 2, y: L.yb - 3, ax: .5, ay: 1 });
+  T.push({ id: 'suction', live: q => `${fmt(q.avg.pS - ATM, 2)} barg`, x: left, y: cy + L.hs + t + 6 });
+  T.push({ id: 'pocket', text: 'Tooth gap', x: left, y: cy - Rp - Ra * .55, from: 'r', to: () => { const k = Math.round((-2.25 - this.spin) / this.pitch - .5), a = this.spin + (k + .5) * this.pitch; return [cx + Rp * Math.cos(a), cy - Rp + Rp * Math.sin(a)]; } });
+  T.push({ id: 'mesh', text: small ? 'Mesh' : 'Teeth in mesh', x: small ? left : left - 2, y: L.floor - (small ? 23 : 28) , from: 'r', to: [cx, cy + 1] });
+  T.push({ id: 'psv', text: 'Relief valve', x: L.xr + 17 * u, y: L.yr - 24 * u, ay: .5 }, { id: 'discharge', live: q => `${fmt(q.avg.Pd, 1)} barg`, x: L.xr + L.hd + t + 5, y: L.yh - L.hd - t - 5, ay: 1 });
+  T.push({ id: 'valve', text: small ? 'Valve' : 'Outlet valve', x: L.xv, y: L.yh - L.hd - t - 30 * u, ax: .5, ay: 1 }, { id: 'back', live: q => `Header ${fmt(q.back, small ? 0 : 1)}${small ? '' : ' barg'}`, x: L.w - 4, y: L.yh - L.hd - t - 5, ax: 1, ay: 1 });
+  if (small) T.splice(T.findIndex(q => q.id === 'discharge'), 1);
+  return L.h < 225 ? T.filter(q => !['mesh', 'valve'].includes(q.id)) : T;
+};
+
+/* ==========================================================================
+   CHARTS. Pump curve, NPSH, power and the gear pump's curve, all drawn live
+   from the same model that drives the machine.
+   ========================================================================== */
+const FONT = '"Barlow Semi Condensed", "Barlow", "Arial Narrow", system-ui, sans-serif';
+const fmt = (x, d = 0) => (Math.abs(x) < 0.5 * 10 ** -d ? 0 : x).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }).replace('-', '−');
+
+class Plot {
+  constructor(canvas) { this.c = canvas; this.x = canvas.getContext('2d'); this.w = 0; this.dom = null; }
+  resize(w, h, dpr) { this.w = w; this.h = h; this.c.width = w * dpr; this.c.height = h * dpr; this.dpr = dpr; }
+  /* axes glide to a new range instead of jumping */
+  range(x0, x1, y0, y1, snap) {
+    const n = [x0, x1, y0, y1]; if (!this.dom || snap) this.dom = n; else this.dom = this.dom.map((v, i) => Math.abs(n[i] - v) < 1e-3 * Math.abs(n[i] || 1) ? n[i] : v + (n[i] - v) * .12);
+    this.m = { l: 34, r: 12, t: 25, b: 40 };
+  }
+  X(v) { const [a, b] = this.dom, m = this.m; return m.l + (v - a) / (b - a) * (this.w - m.l - m.r); }
+  Y(v) { const [, , a, b] = this.dom, m = this.m; return this.h - m.b - (v - a) / (b - a) * (this.h - m.t - m.b); }
+  iX(p) { const [a, b] = this.dom, m = this.m; return a + (p - m.l) / (this.w - m.l - m.r) * (b - a); }
+  iY(p) { const [, , a, b] = this.dom, m = this.m; return a + (this.h - m.b - p) / (this.h - m.t - m.b) * (b - a); }
+  text(s, x, y, o = {}) {
+    const c = this.x; c.font = `${o.w ?? 500} ${o.s ?? 13}px ${FONT}`; c.textAlign = o.a ?? 'left'; c.textBaseline = o.b ?? 'middle';
+    if (o.halo) { c.lineJoin = 'round'; c.lineWidth = 4; c.strokeStyle = this.t.paper; c.strokeText(s, x, y); }
+    c.fillStyle = o.c ?? this.t.muted; c.fillText(s, x, y);
+  }
+  frame(xt, yt, xl, yl) {
+    const c = this.x, { m, w, h, t } = this; c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); c.clearRect(0, 0, w, h);
+    c.strokeStyle = t.grid; c.lineWidth = 1; c.setLineDash([]);
+    for (const v of yt) { const y = Math.round(this.Y(v)) + .5; if (y < m.t - 1 || y > h - m.b + 1) continue; c.beginPath(); c.moveTo(m.l, y); c.lineTo(w - m.r, y); c.stroke(); this.text(fmt(v), m.l - 6, y, { a: 'right' }); }
+    let edge = -99; for (const v of xt) { const x = this.X(v); if (x < m.l - 1 || x > w - m.r + 1) continue; const s = fmt(v); c.font = `500 13px ${FONT}`; const q = c.measureText(s).width / 2; const px = clamp(x, m.l + q - 6, w - 2 - q); if (px - q < edge + 7) continue; edge = px + q; this.text(s, px, h - m.b + 12, { a: 'center' }); }
+    this.text(xl, w - m.r, h - 10, { a: 'right', c: t.ink2 }); this.yl = yl;
+    c.save(); c.beginPath(); c.rect(m.l, m.t - 4, w - m.l - m.r + 4, h - m.t - m.b + 4); c.clip();
+  }
+  line(pts, colour, width, dash) { const c = this.x; c.strokeStyle = colour; c.lineWidth = width; c.lineJoin = c.lineCap = 'round'; c.setLineDash(dash ?? []); c.beginPath(); for (let i = 0; i < pts.length; i++) i ? c.lineTo(pts[i][0], pts[i][1]) : c.moveTo(pts[i][0], pts[i][1]); c.stroke(); c.setLineDash([]); }
+  dot(x, y, r = 6.5) { const c = this.x; c.beginPath(); c.arc(x, y, r + 3, 0, TAU); c.fillStyle = this.t.paper; c.fill(); c.beginPath(); c.arc(x, y, r, 0, TAU); c.fillStyle = CUT; c.fill(); c.lineWidth = 2.2; c.strokeStyle = this.t.ink; c.stroke(); }
+  close() { this.x.restore(); if (this.yl) this.text(this.yl, 2, 10, { c: this.t.ink2 }); }
+}
+const steps = (a, b, n) => { const raw = (b - a) / n, p = 10 ** Math.floor(Math.log10(raw)), s = [1, 2, 2.5, 5, 10].map(q => q * p).find(q => q >= raw * .999), o = []; for (let v = Math.ceil(a / s) * s; v <= b + 1e-9; v += s) o.push(v); return o; };
+
+const span = (a, b, k, f) => Array.from({ length: k + 1 }, (_, i) => f(lerp(a, b, i / k)));
+
+/* ------------------------------- centrifugal ------------------------------ */
+class PumpChart extends Plot {
+  constructor(c) { super(c); this.mode = 'head'; this.trail = []; }
+  push(m) { this.trail.push(m.now.Q * m.par, m.now.Ht); if (this.trail.length > 2 * 170) this.trail.splice(0, 2); }
+  draw(m, t, snap) {
+    this.t = t; if (this.wasMode !== this.mode) { snap = true; this.wasMode = this.mode; }
+    this[this.mode](m, snap); const yB = this.h - this.m.b, xR = this.w - this.m.r; this.dot(...this.at(m));
+    if (this.hover) { const [x, y] = this.hover; if (x > this.m.l && x < xR) this.line([[x, this.m.t], [x, yB]], t.muted, 1); if (y > this.m.t && y < yB) this.line([[this.m.l, y], [xR, y]], t.muted, 1); }
+    this.close();
+  }
+  at(m) { return this.mode === 'head' ? [this.X(m.now.Q * m.par), this.Y(m.now.Ht)] : this.mode === 'npsh' ? [this.X(m.now.Q), this.Y(clamp(m.avg.have, 0, 19.6))] : [this.X(m.now.Q), this.Y(m.now.P)]; }
+  xt() { return this.dom[1] > 180 ? [0, 50, 100, 150, 200] : this.w < 330 ? [0, 50, 100, 150] : [0, 25, 50, 75, 100, 125, 150]; }
+  curveEnd(m, n = m.n) { return CP.Q0 * n * m.d * viscous(m.nu, Math.max(n, .05), m.d).CQ * 1.55; }
+
+  head(m, snap) {
+    const two = m.set.line !== 'one', t = this.t, c = this.x, par = m.par, ser = m.ser; this.range(0, par > 1 ? 225 : 165, 0, ser > 1 ? 165 : 88, snap);
+    this.frame(this.xt(), steps(this.dom[2], this.dom[3], this.h < 260 ? 4 : 6), two ? 'Total flow, m³/h' : 'Flow, m³/h', 'Head, metres of liquid');
+    const yB = this.h - this.m.b, xR = this.w - this.m.r, pt = (Q, n) => { const k = m.curve(Q, n); return [this.X(Q * par), this.Y(k.H * ser)]; };
+    for (const n of [1.05, .9, .75, .6]) { const e = this.curveEnd(m, n), P = span(0, e, 30, Q => pt(Q, n)); this.line(P, t.faint, 1.2); if (Math.abs(n - m.n) > .05) this.text(Math.round(n * 100) + '%', this.X(0) + 5, P[0][1] - 7, { s: 12 }); }
+    if (m.n > .05) {
+      const e = this.curveEnd(m), b = e / 1.55; this.line(span(b * .7, b * 1.2, 24, Q => pt(Q)), CUT, 10);                       // the preferred region, highlighted
+      if (two) this.line(span(0, e, 40, Q => { const k = m.curve(Q); return [this.X(Q), this.Y(k.H)]; }), t.muted, 1.5, [3, 4]);
+      this.line(span(0, e, 50, Q => pt(Q)), t.ink, 2.5); const p = pt(b); this.line([[p[0], p[1] - 9], [p[0], p[1] + 9]], t.ink, 2); this.text('BEP', p[0] + 6, pt(b * 1.15)[1] + 15, { c: t.ink, w: 700, halo: true });
+      const o = pt(0); this.text(two ? 'Both pumps' : 'Pump curve', this.X(this.dom[1] * .045) + 30, o[1] - 11, { c: t.ink, w: 600, halo: true });
+    }
+    /* what the pipework asks for */
+    const sys = []; for (let i = 0; i <= 70; i++) { const Q = this.dom[1] * i / 70, H = m.system(Q); if (H > this.dom[3] * 1.3) break; sys.push([this.X(Q), this.Y(H)]); }
+    const y0 = this.Y(Math.max(0, m.climb)); if (sys.length > 1) this.line(sys, t.sys, 2.2); else this.line([[this.X(0) + 1, y0], [this.X(0) + 1, this.m.t]], t.sys, 2.2);
+    const i = Math.min(sys.length - 1, Math.round(sys.length * .34)); if (sys.length > 8) this.text('System', sys[i][0] + 4, sys[i][1] + 13, { c: t.sys, w: 600, halo: true });
+    if (m.climb > 3 && y0 < yB - 12) { this.line([[this.X(0), y0], [this.X(this.dom[1] * .5), y0]], t.sys, 1.2, [3, 4]); if (yB - y0 > 26) this.text(`Height to climb, ${fmt(m.climb)} m`, this.X(0) + 6, y0 + 12, { c: t.ink2, halo: true }); }
+    const T = this.trail; for (let j = 2; j < T.length; j += 2) { const a = j / T.length; if (Math.abs(T[j] - T[j - 2]) + Math.abs(T[j + 1] - T[j - 1]) < .15) continue; c.globalAlpha = a * a * .6; this.line([[this.X(T[j - 2]), this.Y(T[j - 1])], [this.X(T[j]), this.Y(T[j + 1])]], t.ink, 2.2); } c.globalAlpha = 1;
+  }
+  npsh(m, snap) {
+    const t = this.t, c = this.x; this.range(0, 165, 0, 20, snap); this.frame(this.xt(), [0, 5, 10, 15, 20], 'Flow through one pump, m³/h', 'NPSH, metres of liquid');
+    const yB = this.h - this.m.b, xR = this.w - this.m.r, have = Q => m.npshAvail(Q), need = Q => npshReq(Q, Math.max(m.n, .05));
+    let x = 0; while (x < 165 && have(x) > need(x)) x += .5; if (x < 165) { c.fillStyle = t.surgeWash; c.fillRect(this.X(x), this.m.t, xR - this.X(x), yB - this.m.t); if (xR - this.X(x) > 62) this.text('Cavitates', (this.X(x) + xR) / 2, yB - 13, { a: 'center', c: t.surge, w: 600 }); }
+    const A = span(0, 165, 70, Q => [this.X(Q), this.Y(Math.max(-1, have(Q)))]), R = span(0, 165, 50, Q => [this.X(Q), this.Y(need(Q))]); this.line(A, t.sys, 2.4); this.line(R, t.surge, 2.4);
+    const a0 = A[16], hy = clamp(a0[1] - 12, this.m.t + 12, yB - 40); this.text('Available', a0[0], hy, { c: t.sys, w: 600, halo: true }); const near = Math.abs(a0[1] - R[11][1]) < 34; this.text('Required', R[near ? 40 : 11][0], R[near ? 40 : 11][1] + (near ? -14 : 13), { c: t.surge, w: 600, halo: true, a: near ? 'right' : 'left' });
+    const qx = this.X(m.now.Q); if (m.n > .05) { this.line([[qx, this.Y(clamp(m.avg.have, 0, 19.6))], [qx, this.Y(m.now.need)]], t.ink, 1.6, [3, 4]); const mid = this.Y((clamp(m.avg.have, 0, 20) + m.now.need) / 2); if (m.margin > 2.2) this.text(`${fmt(m.margin, 1)} m margin`, qx + (qx > xR - 90 ? -7 : 7), mid, { c: t.ink, w: 600, halo: true, a: qx > xR - 90 ? 'right' : 'left' }); }
+  }
+  power(m, snap) {
+    const t = this.t, c = this.x, e = Math.min(165, this.curveEnd(m)), hi = Math.max(38, m.curve(e).P * 1.08, m.curve(0).P * 1.2); this.range(0, 165, 0, hi, snap); this.frame(this.xt(), steps(0, this.dom[3], this.h < 260 ? 4 : 6), 'Flow through one pump, m³/h', 'Power, kW');
+    const yB = this.h - this.m.b, xR = this.w - this.m.r;
+    if (m.n > .05) {
+      const S = span(0, e, 50, Q => [this.X(Q), this.Y(m.curve(Q).P)]), U = span(0, e, 50, Q => { const k = m.curve(Q); return [this.X(Q), this.Y(m.rho * G * Q * k.H / 3.6e6)]; });
+      c.beginPath(); S.forEach((p, i) => i ? c.lineTo(...p) : c.moveTo(...p)); [...U].reverse().forEach(p => c.lineTo(...p)); c.closePath(); c.fillStyle = t.work; c.fill(); this.line(S, t.ink, 2.5); this.line(U, t.sys, 2.4);
+      const s = S[21], v = U[30]; this.text('Shaft power', s[0], s[1] - 12, { a: 'right', c: t.ink, w: 600, halo: true }); this.text('Given to the liquid', v[0] + 2, v[1] + 15, { c: t.sys, w: 600, halo: true }); if (yB - s[1] > 46) this.text('Lost as heat', S[9][0], lerp(S[9][1], U[9][1], .42), { c: t.ink2, a: 'center' });
+    }
+    const y = this.Y(CP.motor); this.line([[this.m.l, y], [xR, y]], t.surge, 1.6, [7, 4]); this.text(`Motor rating, ${CP.motor} kW`, this.m.l + 6, y - 9, { c: t.surge, w: 600, halo: true });
+  }
+  probe(px, py, m) {
+    if (px < this.m.l || px > this.w - this.m.r || py > this.h - this.m.b || py < this.m.t || m.n < .05) return null; const Q = this.iX(px), one = this.mode === 'head' ? Q / m.par : Q, k = m.curve(one), at = `${fmt(Q)} m³/h`;
+    if (this.mode === 'npsh') { const a = m.npshAvail(Q), r = npshReq(Q, m.n); return [at, `${fmt(Math.max(0, a), 1)} m available, ${fmt(r, 1)} m required. ${a > r + 1 ? 'Safe.' : a > r ? 'Too close for comfort.' : 'It would cavitate.'}`]; }
+    if (one > this.curveEnd(m)) return [at, 'Off the end of the curve. No pump maker would let you run here.'];
+    if (this.mode === 'power') return [at, `${fmt(k.P, 1)} kW at the shaft, ${fmt(m.rho * G * one * k.H / 3.6e6, 1)} kW reaches the liquid. Efficiency ${fmt(k.eta * 100)}%.`];
+    return [at, `The pump gives ${fmt(k.H * m.ser)} m at ${fmt(k.eta * 100)}% efficiency. The system asks for ${m.system(Q) > 999 ? 'far more' : fmt(m.system(Q)) + ' m'}.`];
+  }
+}
+
+/* -------------------------------- gear pump ------------------------------- */
+class GearChart extends Plot {
+  constructor(c) { super(c); this.mode = 'curve'; this.trail = []; }
+  push() {}
+  draw(m, t, snap) {
+    this.t = t; if (this.wasMode !== this.mode) { snap = true; this.wasMode = this.mode; } this[this.mode](m, snap); const yB = this.h - this.m.b, xR = this.w - this.m.r;
+    this.dot(...(this.mode === 'curve' ? [this.X(m.now.Q), this.Y(m.Pd)] : [this.lx(m.nu), this.Y(GearPump.etaAt(m.nu, m.rho) * 100)]));
+    if (this.hover) { const [x, y] = this.hover; if (x > this.m.l && x < xR) this.line([[x, this.m.t], [x, yB]], t.muted, 1); if (this.mode === 'curve' && y > this.m.t && y < yB) this.line([[this.m.l, y], [xR, y]], t.muted, 1); }
+    this.close();
+  }
+  curve(m, snap) {
+    const t = this.t; this.range(0, 34, 0, 23, snap); this.frame([0, 5, 10, 15, 20, 25, 30], [0, 5, 10, 15, 20], 'Flow, m³/h', 'Outlet pressure, barg'); const yB = this.h - this.m.b, xR = this.w - this.m.r, pts = rpm => span(0, 22, 24, P => [this.X(Math.max(0, m.deliver(P, rpm))), this.Y(P)]);
+    this.line(span(0, 32, 40, Q => [this.X(Q), this.Y(m.back + 1.2 + 1.8 * (headShape(Q / 21.6) - 1) / .2 * 1.1)]), t.muted, 1.5, [3, 4]);
+    for (const r of [1000, 500, 250]) if (Math.abs(r - m.rpm) > 60) { const P = pts(r); this.line(P, t.faint, 1.3); this.text(fmt(r) + ' rpm', P[0][0] - 4, yB - 10, { a: 'right', s: 12 }); }
+    if (m.rpm > 20) { const P = pts(m.rpm); this.line(P, t.ink, 2.6); this.text('Gear pump', P[20][0] - 7, this.m.t + 34, { a: 'right', c: t.ink, w: 600, halo: true }); }
+    const sys = []; for (let i = 0; i <= 60; i++) { const Q = 34 * i / 60, P = m.systemP(Q); if (P > 26) break; sys.push([this.X(Q), this.Y(P)]); } if (sys.length > 1) { this.line(sys, t.sys, 2.2); const q = sys[Math.min(sys.length - 1, 7)]; this.text('System', q[0], q[1] + 13, { c: t.sys, w: 600, halo: true }); } else this.line([[this.X(0) + 1, this.Y(m.back)], [this.X(0) + 1, this.m.t]], t.sys, 2.2);
+    const y = this.Y(GP.psv); this.line([[this.m.l, y], [xR, y]], t.surge, 1.6, [7, 4]); this.text(`Relief valve, ${GP.psv} barg`, this.m.l + 6, y - 9, { c: t.surge, w: 600, halo: true });
+    const s = this.Y(m.back + 1.2 + 1.8 * (headShape(.12) - 1) / .2 * 1.1); if (s > y + 26) this.text('A centrifugal, for contrast', this.X(1), s - 10, { halo: true });
+  }
+  lx(nu) { return this.X(log10(clamp(nu, 1, 3000))); }
+  visc(m, snap) {
+    const t = this.t; this.range(0, log10(3000), 0, 92, snap); this.frame([], [0, 20, 40, 60, 80], 'Viscosity, cSt', 'Efficiency, %'); const c = this.x; c.restore(); let e = -99; for (const v of [1, 3, 10, 30, 100, 300, 1000, 3000]) { const x = this.lx(v); if (x - e < 34) continue; e = x; this.text(fmt(v), Math.min(x, this.w - 16), this.h - this.m.b + 12, { a: 'center' }); } c.save();
+    const g = span(0, log10(3000), 60, v => [this.X(v), this.Y(GearPump.etaAt(10 ** v) * 100)]), k = span(0, log10(3000), 60, v => [this.X(v), this.Y(CP.eta0 * viscous(10 ** v, 1, 1).CE * 100)]); this.line(k, t.sys, 2.4); this.line(g, t.ink, 2.6);
+    this.text('Gear pump', g[47][0], g[47][1] - 13, { a: 'center', c: t.ink, w: 600, halo: true }); this.text('Centrifugal', k[44][0] - 6, k[44][1] + 16, { a: 'right', c: t.sys, w: 600, halo: true });
+    e = -99; for (const [v, n] of [[1, 'water'], [2.5, 'diesel'], [46, 'lube oil'], [1270, 'cold fuel oil']]) { const x = this.lx(v), y = this.h - this.m.b - 9; this.line([[x, y + 4], [x, y + 9]], t.muted, 1.4); if (x > e) { const s = v === 1 ? 'left' : 'center'; this.text(n, clamp(x, this.m.l + 3, this.w - 48), y - 5, { a: s, s: 12 }); e = x + 46; } }
+  }
+  probe(px, py, m) {
+    if (px < this.m.l || px > this.w - this.m.r || py > this.h - this.m.b || py < this.m.t) return null;
+    if (this.mode === 'visc') { const nu = 10 ** this.iX(px); return [`${fmt(nu)} cSt`, `Gear pump ${fmt(GearPump.etaAt(nu) * 100)}%, centrifugal ${fmt(CP.eta0 * viscous(nu, 1, 1).CE * 100)}%.`]; }
+    const P = this.iY(py), Q = Math.max(0, m.deliver(P)); return [`At ${fmt(P, 1)} barg`, `This pump delivers ${fmt(Q, 1)} m³/h. ${fmt(Math.max(0, gearSlip(P + ATM - m.now.pS, m.mu)), 1)} m³/h slips back inside it.`];
+  }
+}
+</script>
+<script>
+/* ==========================================================================
+   WHAT IT TEACHES. Experiments, part notes and the live maths.
+   Each experiment: predict, try, then see why. done() watches the model, so
+   the answer comes from the simulation and not from a script.
+   ========================================================================== */
+const pct = x => fmt(x * 100) + '%', barg = (p, d = 1) => `${fmt(p - ATM, d)} barg`, flow = (q, d = 0) => `${fmt(q, d)} m³/h`;
+
+const EXPERIMENTS = {
+  cf: [
+    { id: 'throttle', chart: 'head', title: 'Close the valve a little', ask: 'You close the control valve from 60% to 35%. What happens to the pressure at the pump outlet?', opts: ['It falls', 'It rises', 'It stays the same'], right: 1,
+      task: 'Set <b>Control valve</b> to 35%. Watch the dot on the chart.', use: ['valve'], auto: [['valve', 35]],
+      done: m => m.xv < .36 && m.xv > .2 && m.settled,
+      why: (m, b) => `It rose from ${barg(b.pD)} to ${barg(m.avg.pD)}, while flow fell from ${fmt(b.Q)} to ${flow(m.avg.Qp)}. Less flow means the dot slides left along the pump curve, and the curve is higher there. The valve did not touch the pump. It changed what the pipework asks for.`,
+      job: 'A pump runs where its curve crosses the system curve, and nowhere else. When a pump “isn’t giving its flow”, check the system before you blame the pump.' },
+    { id: 'dead', chart: 'head', title: 'Shut it completely', ask: 'Now the valve goes fully shut and nothing can flow. What does the pressure do?', opts: ['Climbs until something bursts', 'Levels off about 20% higher', 'Drops to zero'], right: 1,
+      task: 'Set <b>Minimum-flow valve</b> to Shut. Then close the <b>Control valve</b> to 0% and wait.', use: ['recycle', 'valve'], auto: [['recycle', false], ['valve', 0]], hold: .4,
+      done: m => m.xv < .01 && !m.set.recycle && m.Qp + m.Qr < .5 && m.Tc > m.T + 30,
+      why: (m, b) => `Head stopped at ${fmt(m.now.clean)} m against ${fmt(b.H)} m before. That is the shut-off head, and this pump can’t make more. But look at the casing: ${fmt(m.Tc)} °C and rising. About 13 kW still goes in and no liquid carries it away. Leave it longer and the liquid boils inside the pump. (Heating is shown 30 times faster than life.)`,
+      job: 'This is why the discharge line is designed for shut-off pressure plus maximum suction pressure, and why pumps get a minimum-flow line. Set the valve back to Auto and shut the control valve again to see it work.' },
+    { id: 'wide', chart: 'power', title: 'Open it wide', ask: 'You open the control valve fully, so there is less resistance. What happens to the load on the motor?', opts: ['It falls, the job is easier', 'It rises', 'No change'], right: 1,
+      task: 'Open the <b>Control valve</b> to 100%.', use: ['valve'], auto: [['valve', 100]],
+      done: m => m.xv > .985 && m.settled,
+      why: (m, b) => `Shaft power rose from ${fmt(b.P, 1)} to ${fmt(m.avg.P, 1)} kW. Less resistance lets much more liquid through, ${flow(m.avg.Qp)}, and moving more liquid takes more power. It is also ${pct(m.now.q)} of best-efficiency flow, past the preferred region, and it now needs ${fmt(m.now.need, 1)} m of NPSH instead of ${fmt(b.need, 1)}.`,
+      job: 'Start a pump like this with the discharge valve nearly shut. Filling an empty line runs it out to the right, which overloads motors and starves the suction.' },
+    { id: 'slow', chart: 'head', title: 'Slow the pump down', ask: 'Speed drops from 100% to 80%. The affinity laws say flow follows speed. How much flow is left in this pipe?', opts: ['About 80%', 'About two thirds', 'About half'], right: 1,
+      task: 'Set <b>Speed</b> to 80%.', use: ['speed'], auto: [['speed', 80]],
+      done: m => Math.abs(m.n - .8) < .006 && m.settled,
+      why: (m, b) => `You kept ${pct(m.avg.Qp / b.Q)}. The affinity laws move the whole <b>curve</b>: flow by 0.8, head by 0.8² = 0.64. They don’t tell you where the new curve meets the system. Here ${fmt(m.climb)} m of the head is pure height, and that part doesn’t shrink when the pump slows. Power still fell to ${pct(m.avg.P / b.P)}.`,
+      job: 'With a lot of height to climb, a small speed cut can stop flow entirely. With all friction and no height, the affinity laws do predict the flow. Always sketch the system curve first.' },
+    { id: 'trim', chart: 'power', title: 'Trim the impeller', ask: 'At 60% open the valve burns 20 m of head. You cut the impeller from 220 to 200 mm and open the valve to get the same flow back. How much power do you save?', opts: ['Almost nothing', 'About a fifth', 'About half'], right: 1,
+      task: 'Set <b>Impeller</b> to 200 mm. Then open the <b>Control valve</b> until flow is back to 98 to 103 m³/h.', use: ['dia', 'valve'], auto: [['dia', 200], ['valve', 75]], hold: 1,
+      done: m => Math.abs(m.set.dia - 200) <= 2 && m.settled && m.avg.Qp > 97.6 && m.avg.Qp < 103.5,
+      why: (m, b) => `Same flow, ${fmt(m.avg.P, 1)} kW instead of ${fmt(b.P, 1)}: a saving of ${pct(1 - m.avg.P / b.P)}. The valve now wastes ${fmt(m.valveLoss(m.Qp))} m instead of 20. Head follows diameter squared, so a small cut goes a long way.`,
+      job: 'Oversized pumps are everywhere, because everyone adds a margin. Trimming is cheap and permanent. Leave the control valve enough pressure drop to still control, and check the maker’s minimum diameter.' },
+    { id: 'heavy', chart: 'power', title: 'Pump something heavier', ask: 'Same pump, but brine that is 20% denser than water. What changes?', opts: ['Head falls by 20%', 'Pressure and power rise by 20%', 'Flow falls by 20%'], right: 1,
+      task: 'Under <b>Liquid</b>, choose Brine.', use: ['liquid'], auto: [['liquid', 'brine']], hold: 1.2,
+      done: m => m.set.liquid === 'brine' && m.rho > 1190 && m.settled,
+      why: (m, b) => `Head is still ${fmt(m.avg.H)} m and flow has hardly moved. The pump throws any liquid to the same height. A taller-weighing column pushes harder, so the gauge went from ${barg(b.pD)} to ${barg(m.avg.pD)} and power from ${fmt(b.P, 1)} to ${fmt(m.avg.P, 1)} kW. Now open the valve to 100% and watch the motor overload.`,
+      job: 'Pump curves are drawn in metres because metres don’t depend on density. Size the motor for the heaviest liquid it will see. Water flushing of a light-hydrocarbon pump is the classic trap.' },
+    { id: 'spare', chart: 'head', title: 'Start the spare', ask: 'One pump gives 100 m³/h. You start an identical pump beside it. What flow do you get?', opts: ['200 m³/h', 'About 150 m³/h', 'About 110 m³/h'], right: 2,
+      task: 'Set <b>Pumps running</b> to Two, parallel.', use: ['line'], auto: [['line', 'par']], hold: 1.2,
+      done: m => m.set.line === 'par' && m.settled,
+      why: (m, b) => `Only ${flow(m.avg.Qp)}. The two pumps together could give double at the same head, but more flow means far more friction in the same pipe and valve. Each pump is now doing just ${fmt(m.avg.Q)} m³/h at ${pct(m.avg.eta)} efficiency. Open the valve to 100% and you still only reach about 160.`,
+      job: 'If someone wants more flow and asks for the standby to be started, look at the system curve first. A steep one means you need a bigger pipe or valve, not another pump.' },
+    { id: 'strainer', chart: 'npsh', title: 'Blind the strainer', ask: 'Dirt slowly blocks the suction strainer. Which reading warns you first?', opts: ['Discharge pressure drops', 'Suction pressure drops', 'Motor load climbs'], right: 1,
+      task: 'Raise <b>Strainer blocked</b> slowly to 92%. Watch the suction gauge, then the bubbles.', use: ['block'], auto: [['block', 92]], hold: 1.4,
+      done: m => m.b > .895 && m.fc < .9 && m.cavitating,
+      why: (m, b) => `Suction pressure slid from ${barg(b.pS, 2)} to about −0.5 while flow stayed at 100 m³/h. Only when NPSH available got down to what the pump requires did anything else move. Then, at ${barg(m.avg.pS, 2)}, liquid boiled at the impeller eye, vapour filled the passages, and head and flow went together. The bubbles collapse further out, and that hammering eats metal.`,
+      job: 'It sounds like pumping gravel. Put a pressure gauge between the strainer and the pump, or a differential gauge across the strainer. Without one you only find out when flow is already gone.' },
+    { id: 'boil', chart: 'npsh', title: 'A drum of boiling liquid', ask: 'The suction drum holds water at its boiling point, like a column bottom. What keeps it from boiling in the pump?', opts: ['The pressure in the drum', 'The height of liquid above the pump', 'The speed of the pump'], right: 1,
+      task: 'Set <b>Suction vessel</b> to Boiling drum and <b>Temperature</b> to 100 °C. It cavitates. Raise <b>Liquid level</b> until NPSH margin is above 1 m.', use: ['vessel', 'temp', 'level'], auto: [['vessel', 'boil'], ['temp', 100], ['wait', 3], ['level', 5.5]], hold: 1.6,
+      done: m => m.set.vessel === 'boil' && m.T > 95 && m.margin > 1 && !m.cavitating,
+      why: m => `Drum pressure is no help, because the liquid is already at its boiling pressure. The two cancel. NPSH available is just height minus friction: ${fmt(m.z, 1)} − ${fmt(m.sucLoss(m.now.Q), 1)} = ${fmt(m.avg.have, 1)} m, against ${fmt(m.avg.need, 1)} m required. Every metre you lift the drum is a metre of NPSH.`,
+      job: 'This is why columns and reflux drums stand on tall skirts and platforms. It is settled early in a project, because raising a vessel later costs steel, piping and time.' },
+    { id: 'thick', chart: 'head', title: 'Cold fuel oil', ask: 'Fuel oil at 20 °C is over a thousand times thicker than water. How much gets to the delivery tank?', opts: ['About the same as water', 'About half', 'About a tenth'], right: 2,
+      task: 'Choose <b>Liquid</b>: Fuel oil. Leave it at 20 °C.', use: ['liquid'], auto: [['liquid', 'oil']], hold: 2.2,
+      done: m => m.set.liquid === 'oil' && m.T < 30 && m.nu > 700 && m.settled,
+      why: m => `Only ${flow(m.avg.Qp)}. Two things went wrong at once. Friction in the pipe turned laminar and shot up, and drag on the impeller cut efficiency to ${pct(m.avg.eta)}. The motor is at ${pct(m.avg.P / CP.motor)} of its rating for almost no work. Now warm the oil to 90 °C and watch it recover.`,
+      job: 'Heavy oil lines are steam-traced and tanks are heated. Above a few hundred cSt a centrifugal is usually the wrong pump. The next machine, the gear pump, likes thick liquid.' },
+  ],
+  pd: [
+    { id: 'path', chart: 'curve', title: 'Which way does it go?', ask: 'Liquid enters on the left and leaves on the right. Which path does it take?', opts: ['Between the gears, through the middle', 'Round the outside, in the tooth gaps', 'Both'], right: 1,
+      task: 'Press <b>Slow motion</b> and follow one tooth gap from left to right.', use: ['slow'], auto: [['slow', true]],
+      done: (m, b, a) => a.slow && a.slowTurn > 2.6,
+      why: () => 'It rides round the outside, trapped between teeth and casing. In the middle the teeth mesh and squeeze the gaps shut, so liquid can’t come back that way. On the left, teeth pulling apart open up space and draw liquid in. Each turn moves 0.5 litres, whatever the pressure.',
+      job: 'The clearances are a few hundredths of a millimetre. Grit scores the casing and the pump loses flow for good, so a suction strainer is a must.' },
+    { id: 'pinch', chart: 'curve', title: 'Try to throttle it', ask: 'You close the outlet valve from 60% to 30%. On a centrifugal, flow would fall sharply. Here?', opts: ['It falls by half', 'It hardly changes', 'It stops'], right: 1,
+      task: 'Set <b>Outlet valve</b> to 30%.', use: ['valve'], auto: [['valve', 30]],
+      done: m => m.xv < .31 && m.xv > .2 && m.settled,
+      why: (m, b) => `Flow went from ${fmt(b.Q, 1)} to ${flow(m.avg.Q, 1)}. Pressure went from ${fmt(b.Pd, 1)} to ${fmt(m.avg.Pd, 1)} barg and shaft power from ${fmt(b.P, 1)} to ${fmt(m.avg.P, 1)} kW. The gears push the same volume out every turn, so the pressure rises to whatever forces it through the smaller opening.`,
+      job: 'Never put a throttling valve in line to control a positive displacement pump. Change its speed, or send the extra back to the tank through a spillback line.' },
+    { id: 'half', chart: 'curve', title: 'Halve the speed', ask: 'Speed goes from 750 to 375 rpm. What happens to flow and pressure?', opts: ['Both fall to a quarter', 'Flow halves, pressure barely moves', 'Flow stays, pressure halves'], right: 1,
+      task: 'Set <b>Speed</b> to about 375 rpm.', use: ['speed'], auto: [['speed', 375]],
+      done: m => m.set.speed <= 400 && m.set.speed >= 300 && m.settled,
+      why: (m, b) => `Flow fell from ${fmt(b.Q, 1)} to ${flow(m.avg.Q, 1)}, and outlet pressure only from ${fmt(b.Pd, 1)} to ${fmt(m.avg.Pd, 1)} barg. Flow comes from the gears. Pressure comes from the burner header at the other end. Slip hardly changed either, so it is now a bigger share of the flow.`,
+      job: 'That is why these pumps are used for metering and for burner feeds: turn the speed and you turn the flow.' },
+    { id: 'slip', chart: 'curve', title: 'Switch to a thin liquid', ask: 'Same speed, same header pressure, but diesel in place of fuel oil. It is about 70 times thinner. What happens to flow?', opts: ['It rises, thin liquid moves easily', 'It drops by over a quarter', 'No change'], right: 1,
+      task: 'Under <b>Liquid</b>, choose Diesel.', use: ['liquid'], auto: [['liquid', 'diesel']], hold: 1.4,
+      done: m => m.set.liquid === 'diesel' && m.settled,
+      why: (m, b) => `Flow fell from ${fmt(b.Q, 1)} to ${flow(m.avg.Q, 1)}. Diesel at ${fmt(m.nu, 1)} cSt leaks back through the clearances: ${fmt(m.avg.slip, 1)} m³/h of slip against ${fmt(b.slip, 1)} with fuel oil. Thick liquid seals its own gaps. Open the <b>Viscosity</b> chart to see the two kinds of pump go opposite ways.`,
+      job: 'When a gear pump runs on a lighter fuel than it was bought for, check the flow. Thin liquids also lubricate the gears poorly, so it wears faster.' },
+    { id: 'cold', chart: 'curve', title: 'Cold morning start', ask: 'Overnight the oil has cooled from 50 °C to 10 °C. You start at full speed. What limits the pump?', opts: ['The motor', 'It can’t suck the oil in fast enough', 'The relief valve'], right: 1,
+      task: 'Set <b>Temperature</b> to 10 °C. When it starves, cut <b>Speed</b> to 300 rpm or less.', use: ['temp', 'speed'], auto: [['temp', 10], ['wait', 5], ['speed', 300]], hold: 1.6,
+      done: (m, b, a) => m.T < 13 && m.rpm <= 420 && m.fill > .97 && a.sawStarve,
+      why: m => `At 750 rpm the oil was too thick to flow down the suction pipe in time. Pressure at the inlet fell, the tooth gaps came round half empty, and flow dropped to under 10 m³/h. At ${fmt(m.rpm)} rpm the gaps fill again and you get ${flow(m.avg.Q, 1)}, about the same flow with far less noise and wear.`,
+      job: 'High-viscosity pumps are bought slow and large, with short, fat, heated suction lines. For these pumps the maker quotes the inlet pressure needed (NPIP) at your viscosity.' },
+    { id: 'block', chart: 'curve', title: 'Block the outlet', ask: 'Someone shuts the outlet valve while it runs. A centrifugal would level off at shut-off head. This one?', opts: ['Levels off too', 'Climbs until the relief valve lifts', 'Stops pumping'], right: 1,
+      task: 'Close the <b>Outlet valve</b> to 0%. Watch the big gauge.', use: ['valve'], auto: [['valve', 0]], hold: 1.2,
+      done: m => m.xv < .01 && m.lifts >= 1 && m.now.Qs > 12,
+      why: m => `Each turn pushed another half litre into a closed pipe. Pressure shot up to ${fmt(m.avg.Pd, 1)} barg and only stopped because the relief valve opened at ${GP.psv} and sent ${flow(m.avg.Qs)} back to the tank. Without it, the pipe, the casing or the shaft would have to give.`,
+      job: 'Every positive displacement pump needs a relief valve before the first block valve, sized for full pump flow. Send it back to the tank rather than the pump inlet, or the same oil goes round and overheats.' },
+  ],
+};
+
+const PARTS = {
+  cf: {
+    level: ['Suction vessel', 'Liquid above the pump pushes itself in. The height from its surface to the pump centre line counts directly towards NPSH.', m => [['Height', fmt(m.z, 1) + ' m'], ['Pressure in vessel', fmt(m.pVes, 2) + ' bara'], ['Vapour pressure', fmt(LIQ[m.set.liquid].pv(m.T), 3) + ' bara'], ['Temperature', fmt(m.T) + ' °C']]],
+    strainer: ['Suction strainer', 'Keeps welding slag and scale out of the impeller. As it blocks, it eats suction pressure.', m => [['Blocked', pct(m.b)], ['Suction line loss', fmt(m.sucLoss(m.now.Q), 1) + ' m']]],
+    suction: ['Suction pressure', 'What the gauge at the pump inlet reads. Below zero means below the air outside, which is allowed as long as NPSH is enough.', m => [['Gauge', barg(m.avg.pS, 2)], ['NPSH available', fmt(m.avg.have, 1) + ' m'], ['NPSH required', fmt(m.avg.need, 1) + ' m']]],
+    impeller: ['Impeller', 'The only thing that adds energy. Liquid enters at the eye and is flung out along swept-back vanes. It leaves faster and at higher pressure.', m => [['Speed', fmt(CP.N0 * m.n) + ' rpm'], ['Diameter', fmt(m.d * CP.D0) + ' mm'], ['Rim speed', fmt(Math.PI * m.d * CP.D0 / 1000 * CP.N0 * m.n / 60) + ' m/s']]],
+    volute: ['Volute casing', 'A snail shell that collects liquid from the rim. It widens towards the outlet, so liquid slows down and its speed becomes pressure.', m => [['Casing temperature', fmt(m.Tc) + ' °C'], ['Flow, share of BEP', pct(m.now.q)]]],
+    discharge: ['Discharge pressure', 'Suction pressure plus what the pump adds. Head in metres times density gives pressure.', m => [['Gauge', barg(m.avg.pD)], ['Pump adds', fmt(m.metre * m.avg.Ht, 1) + ' bar']]],
+    check: ['Check valve', 'Stops liquid running backwards when the pump stops. Otherwise the pump would spin in reverse like a turbine.', m => [['Right now', m.Qp > .5 ? 'open' : 'shut']]],
+    valve: ['Control valve', 'Controls flow by burning head. What it burns is energy the pump paid for.', m => [['Open', pct(m.xv)], ['Head lost in it', m.xv < .01 ? 'no flow' : fmt(m.valveLoss(m.Qp), 1) + ' m']]],
+    lift: ['Delivery tank', 'The liquid has to be raised to this level whatever the flow. That part of the system curve never goes away.', m => [['Above pump', fmt(m.lift) + ' m'], ['Above suction level', fmt(m.lift - m.z) + ' m'], ['Pipe friction', fmt(m.fric(m.Qp), 1) + ' m']]],
+    recycle: ['Minimum-flow valve', 'Opens when flow through the pump drops below 35 m³/h at full speed, and sends some back to the vessel to keep the pump cool and steady.', m => [['Open', pct(m.xr)], ['Going back', flow(m.avg.Qr)]]],
+    lineup: ['Pump line-up', 'Plants usually install two pumps, one running and one spare. Side by side adds flow. One after the other adds head. This model gives each side-by-side pump its own suction line.', m => [['Running', m.pumps === 1 ? 'A only' : 'A and B'], ['Flow through each', flow(m.avg.Q)], ['Head from each', fmt(m.avg.H) + ' m']]],
+  },
+  pd: {
+    level: ['Oil tank', 'Heated fuel oil, open to the air. Pressure in the tank plus height pushes oil towards the pump.', m => [['Height', fmt(m.z, 1) + ' m'], ['Temperature', fmt(m.T) + ' °C'], ['Viscosity', fmt(m.nu, m.nu < 10 ? 1 : 0) + ' cSt']]],
+    suction: ['Inlet pressure', 'Oil has to be pushed into the tooth gaps in the short time they are open. Thick oil and high speed both need more pressure here.', m => [['Gauge', barg(m.avg.pS, 2)], ['Needed', barg(m.now.need, 2)], ['Gaps filled', pct(m.fill)]]],
+    pocket: ['Tooth gap', 'A sealed parcel of liquid between two teeth and the casing. Gear pumps move liquid one parcel at a time.', m => [['Moved each turn', GP.disp + ' litres'], ['Slipping back', flow(m.avg.slip, 1)]]],
+    mesh: ['Teeth in mesh', 'Where the gears bite, the gap is filled with metal. That seals high pressure from low. The top gear is driven by the motor and turns the bottom one.', m => [['Speed', fmt(m.rpm) + ' rpm'], ['Pressure held back', fmt(m.avg.dp, 1) + ' bar']]],
+    psv: ['Relief valve', `Set at ${GP.psv} barg. It is the only thing that limits pressure, because the gears never will.`, m => [['Right now', m.now.Qs > .2 ? 'lifting' : 'shut'], ['Passing', flow(m.avg.Qs, 1)], ['Times lifted', fmt(m.lifts)]]],
+    discharge: ['Outlet pressure', 'Whatever the header and the valve ask for. The pump supplies flow and the system decides pressure.', m => [['Gauge', fmt(m.avg.Pd, 1) + ' barg'], ['Header', fmt(m.back, 1) + ' barg'], ['Lost in the valve', fmt(Math.max(0, m.avg.Pd - m.back), 1) + ' bar']]],
+    valve: ['Outlet valve', 'On this kind of pump a valve in line doesn’t control flow. It only raises pressure and wastes power.', m => [['Open', pct(m.xv)], ['Flow through it', flow(m.avg.Qv, 1)]]],
+    back: ['Burner header', 'The place the oil goes. It holds its own pressure, and the pump has to match it.', m => [['Pressure', fmt(m.back, 1) + ' barg']]],
+  },
+};
+
+/* formula, then the same line with this moment's numbers in it */
+const MATHS = {
+  cf: [
+    ['NPSH available', 'NPSH<sub>a</sub> = (P<sub>vessel</sub> − P<sub>vapour</sub>) ÷ (ρ g) + z − h<sub>suction</sub>', m => `(${fmt(m.pVes * 100, 1)} − ${fmt(LIQ[m.set.liquid].pv(m.T) * 100, 1)}) × 1000 ÷ (${fmt(m.rho)} × 9.81) + ${fmt(m.z, 1)} − ${fmt(m.sucLoss(m.now.Q), 1)}`, m => fmt(m.npshAvail(m.now.Q), 1) + ' m'],
+    ['Head the system asks for', 'H = height + pipe friction + valve', m => `${fmt(m.climb, 1)} + ${fmt(m.fric(m.Qp), 1)} + ${fmt(Math.min(999, m.valveLoss(m.Qp)), 1)}`, m => m.xv < .01 ? 'no flow' : fmt(m.system(m.Qp), 1) + ' m'],
+    ['Head from affinity laws', 'H = H<sub>curve</sub>(Q ÷ (n d)) × n<sup>2</sup> × d<sup>2</sup>', m => { const k = m.n * m.d, h = CP.H0 * headShape(m.now.q); return `${fmt(h, 1)} × ${fmt(m.n, 2)}<sup>2</sup> × ${fmt(m.d, 3)}<sup>2</sup>${m.now.v?.CQ < .995 ? ', less viscosity' : ''}`; }, m => fmt(m.now.clean, 1) + ' m'],
+    ['Discharge pressure', 'P<sub>d</sub> = P<sub>s</sub> + ρ g H', m => `${fmt(m.now.pS - ATM, 2)} + ${fmt(m.rho)} × 9.81 × ${fmt(m.now.Ht, 1)} ÷ 100,000`, m => fmt(m.now.pD - ATM, 2) + ' barg'],
+    ['Power into the liquid', 'P = ρ g Q H ÷ 3,600,000', m => `${fmt(m.rho)} × 9.81 × ${fmt(m.now.Q, 1)} × ${fmt(m.now.H, 1)} ÷ 3,600,000`, m => fmt(m.now.useful, 1) + ' kW'],
+    ['Shaft power', 'P<sub>shaft</sub> = P ÷ η', m => m.now.eta > .02 ? `${fmt(m.now.useful, 1)} ÷ ${fmt(m.now.eta, 3)}` : 'all of it heats the liquid', m => fmt(m.now.P, 1) + ' kW'],
+    ['Viscosity number (HI 9.6.7)', 'B = 16.5 × ν<sup>0.5</sup> H<sup>0.0625</sup> ÷ (Q<sup>0.375</sup> N<sup>0.25</sup>)', m => { const k = Math.max(m.n, .05) * m.d; return `16.5 × ${fmt(m.nu, m.nu < 10 ? 2 : 0)}<sup>0.5</sup> × ${fmt(CP.H0 * k * k, 1)}<sup>0.0625</sup> ÷ (${fmt(CP.Q0 * k)}<sup>0.375</sup> × ${fmt(CP.N0 * Math.max(m.n, .05))}<sup>0.25</sup>)`; }, m => { const b = viscous(m.nu, Math.max(m.n, .05), m.d).B; return fmt(b, 1) + (b <= 1 ? ', no effect' : ''); }],
+  ],
+  pd: [
+    ['Flow the gears sweep', 'Q<sub>t</sub> = volume a turn × speed', m => `${GP.disp} L × ${fmt(m.rpm)} rpm × 60 ÷ 1000`, m => fmt(m.theo(), 1) + ' m³/h'],
+    ['Slip', 'ΔP = a μ Q<sub>s</sub> + b Q<sub>s</sub><sup>2</sup>, solved for Q<sub>s</sub>', m => `${fmt(m.now.dp, 1)} = ${GP.a} × ${fmt(m.mu, m.mu < 10 ? 1 : 0)} × Q<sub>s</sub> + ${GP.b} × Q<sub>s</sub><sup>2</sup>`, m => fmt(m.now.slip, 2) + ' m³/h'],
+    ['Flow delivered', 'Q = Q<sub>t</sub> × filling − Q<sub>s</sub>', m => `${fmt(m.theo(), 1)} × ${fmt(m.fill, 2)} − ${fmt(m.now.slip, 2)}`, m => fmt(m.now.Q, 1) + ' m³/h'],
+    ['Volumetric efficiency', 'η<sub>v</sub> = Q ÷ Q<sub>t</sub>', m => `${fmt(m.now.Q, 1)} ÷ ${fmt(m.theo(), 1)}`, m => pct(m.now.ve)],
+    ['Shaft power', 'P = Q<sub>t</sub> × ΔP ÷ (36 × η<sub>mech</sub>) + drag', m => `${fmt(m.theo(), 1)} × ${fmt(m.now.dp, 1)} ÷ (36 × ${GP.mech}) + ${fmt(gearDrag(m.rpm, m.mu), 1)}`, m => fmt(m.now.P, 1) + ' kW'],
+  ],
+};
+</script>
+<script>
+/* ==========================================================================
+   THE PAGE. Wires the models, drawings and lessons to the controls.
+   ========================================================================== */
+{
+  const $ = id => document.getElementById(id), root = document.documentElement;
+  const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, phone = matchMedia('(max-width:639px)'), night = matchMedia('(prefers-color-scheme:dark)'), hovers = matchMedia('(hover:hover)').matches;
+  const DEFAULTS = { cf: CP_DEFAULT, pd: GP_DEFAULT }, KINDS = { cf: 'centrifugal', pd: 'gear' };
+  const models = { cf: new CentrifugalPump(), pd: new GearPump() }, scenes = { cf: new CentrifugalScene(), pd: new GearScene() };
+  const charts = { cf: new PumpChart($('chart')), pd: new GearChart($('chart')) };
+  const app = { kind: 'cf', paused: calm, slow: false, slowTurn: 0, exp: { cf: 0, pd: 0 }, guess: {}, said: {}, done: {}, base: null, held: 0, from: null, demo: null, part: null };
+  const M = () => models[app.kind], SC = () => scenes[app.kind], CH = () => charts[app.kind], EX = () => EXPERIMENTS[app.kind][app.exp[app.kind]], key = (e = EX()) => app.kind + ':' + e.id;
+  try { app.done = JSON.parse(localStorage.getItem('pump-sim') || '{}').done || {}; } catch { }
+  const remember = () => { try { localStorage.setItem('pump-sim', JSON.stringify({ done: app.done })); } catch { } };
+
+  /* ------------------------------ controls -------------------------------- */
+  const liquids = ks => ks.map(k => [k, LIQ[k].name]), nuText = m => `${fmt(LIQ[m.set.liquid].nu(m.feedT ? m.feedT() : m.set.temp), LIQ[m.set.liquid].nu(m.set.temp) < 10 ? 1 : 0)} cSt`;
+  const CONTROLS = {
+    cf: [
+      { h: 'Pump' },
+      { id: 'speed', label: 'Speed', min: 50, max: 105, step: 1, show: v => `${v}%`, sub: v => fmt(CP.N0 * v / 100) + ' rpm' },
+      { id: 'dia', label: 'Impeller', min: 180, max: 230, step: 1, show: v => `${v} mm` },
+      { id: 'line', label: 'Pumps running', seg: [['one', 'One'], ['par', 'Two, parallel'], ['ser', 'Two, series']] },
+      { h: 'Discharge side' },
+      { id: 'valve', label: 'Control valve', min: 0, max: 100, step: 1, show: v => `${v}% open` },
+      { id: 'recycle', label: 'Minimum-flow valve', seg: [[true, 'Auto'], [false, 'Shut']] },
+      { id: 'lift', label: 'Delivery height', min: 5, max: 50, step: 1, show: v => `${v} m` },
+      { h: 'Suction side' },
+      { id: 'liquid', label: 'Liquid', seg: liquids(['water', 'pentane', 'brine', 'oil']), sub: s => `${fmt(LIQ[s.liquid].rho(s.temp))} kg/m³` },
+      { id: 'temp', label: 'Temperature', min: 10, max: 120, step: 1, show: (v, m) => `${fmt(m.feedT())} °C`, sub: (v, s, m) => m.feedT() < v ? 'boils above this' : nuText(m) },
+      { id: 'vessel', label: 'Suction vessel', seg: [['open', 'Open tank'], ['boil', 'Boiling drum']] },
+      { id: 'level', label: 'Liquid level', min: .5, max: 8, step: .1, show: v => `${fmt(v, 1)} m`, sub: () => 'above pump' },
+      { id: 'block', label: 'Strainer blocked', min: 0, max: 95, step: 1, show: v => `${v}%` },
+    ],
+    pd: [
+      { h: 'Pump' },
+      { id: 'speed', label: 'Speed', min: 150, max: 1000, step: 5, show: v => v + ' rpm' },
+      { h: 'Discharge side' },
+      { id: 'valve', label: 'Outlet valve', min: 0, max: 100, step: 1, show: v => `${v}% open` },
+      { id: 'back', label: 'Header pressure', min: 1, max: 16, step: .5, show: v => fmt(v, 1) + ' barg' },
+      { h: 'Suction side' },
+      { id: 'liquid', label: 'Liquid', seg: liquids(['oil', 'lube', 'diesel']), sub: s => `${fmt(LIQ[s.liquid].rho(s.temp))} kg/m³` },
+      { id: 'temp', label: 'Temperature', min: 10, max: 100, step: 1, show: v => v + ' °C', sub: (v, s, m) => nuText(m) },
+      { id: 'level', label: 'Liquid level', min: .5, max: 8, step: .1, show: v => `${fmt(v, 1)} m`, sub: () => 'above pump' },
+    ],
+  };
+  const pos = (c, v) => (v - c.min) / (c.max - c.min);
+  function renderControls() {
+    const D = DEFAULTS[app.kind];
+    $('controls').innerHTML = '<h2>Controls</h2>' + CONTROLS[app.kind].map(c => c.h ? `<h3>${c.h}</h3>` : c.seg
+      ? `<div class="c" id="row-${c.id}"><div><span class="lb" id="l-${c.id}">${c.label}</span>${c.sub ? `<em id="s-${c.id}"></em>` : ''}</div><div class="seg" role="radiogroup" aria-labelledby="l-${c.id}">${c.seg.map(([v, t]) => `<button role="radio" data-set="${c.id}" data-v="${v}">${t}</button>`).join('')}</div></div>`
+      : `<div class="c" id="row-${c.id}"><div><label for="c-${c.id}">${c.label}</label><span><output id="o-${c.id}" for="c-${c.id}"></output>${c.sub ? `<em id="s-${c.id}"></em>` : ''}</span></div><div class="sl" style="--d:${pos(c, D[c.id])}"><input type="range" id="c-${c.id}" min="${c.min}" max="${c.max}" step="${c.step}"></div></div>`).join('')
+      + '<button class="trip" id="row-trip">Stop the pump</button>';
+    syncControls();
+  }
+  function syncControls() {
+    const m = M(), s = m.set;
+    for (const c of CONTROLS[app.kind]) {
+      if (c.h) continue;
+      if (c.seg) { for (const b of document.querySelectorAll(`[data-set="${c.id}"]`)) b.setAttribute('aria-checked', b.dataset.v === String(s[c.id])); if (c.sub) $('s-' + c.id).textContent = c.sub(s); continue; }
+      const off = c.off?.(s), v = s[c.id], el = $('c-' + c.id), txt = c.show(v, m);
+      el.disabled = !!off; if (+el.value !== v) el.value = v; el.style.setProperty('--v', pos(c, v)); el.setAttribute('aria-valuetext', txt);
+      const o = $('o-' + c.id); if (o.textContent !== txt) o.textContent = txt; if (c.sub) $('s-' + c.id).textContent = c.sub(v, s, m);
+    }
+    const t = $('row-trip'); if (t) t.textContent = m.stopped ? 'Start the pump' : 'Stop the pump';
+    const e = EX(), use = app.said[key(e)] ? [] : e.use;
+    for (const r of document.querySelectorAll('[id^="row-"]')) r.classList.toggle('use', use.includes(r.id.slice(4)));
+    $('slow').classList.toggle('use', use.includes('slow') && !app.slow);
+  }
+  function put(id, v) {
+    const m = M(); if (id === 'slow') return setSlow(v); if (id === 'trip') return v ? m.stop() : m.start(); if (id === 'wait') return;
+    m.set[id] = v; if (id === 'liquid' && app.kind === 'cf') charts.cf.trail.length = 0;
+  }
+
+  /* ------------------------------ readouts -------------------------------- */
+  const KPI = {
+    cf: [
+      ['Delivered', m => [fmt(m.avg.Qp, m.avg.Qp < 10 ? 1 : 0), 'm³/h', undefined, false, m.avg.Qr > 1 ? `+${fmt(m.avg.Qr)} recycled` : 'Delivered']],
+      ['Head', m => [fmt(m.avg.Ht), 'm']],
+      ['Discharge press.', m => [fmt(m.avg.pD - ATM, 1), 'barg']],
+      ['Efficiency', m => [fmt(m.avg.eta * 100), '%', m.avg.eta / CP.eta0]],
+      ['Shaft power', m => [fmt(m.avg.P, 1), 'kW', m.avg.P / CP.motor, m.avg.P > CP.motor * 1.005, `Motor ${fmt(m.avg.P / CP.motor * 100)}%`]],
+      ['NPSH margin', m => m.n < .1 ? ['–', '', 0] : [fmt(m.margin, 1), 'm', m.margin / 10, m.cavitating]],
+    ],
+    pd: [
+      ['Delivered', m => [fmt(m.avg.Qv, 1), 'm³/h', undefined, false, m.avg.Qs > .5 ? `+${fmt(m.avg.Qs)} relieved` : 'Delivered']],
+      ['Outlet press.', m => [fmt(m.avg.Pd, 1), 'barg', m.avg.Pd / GP.psv, m.lift > .02]],
+      ['Slip', m => [fmt(m.avg.slip, 1), 'm³/h', undefined]],
+      ['Vol. efficiency', m => [fmt(m.avg.ve * 100), '%', m.avg.ve]],
+      ['Shaft power', m => [fmt(m.avg.P, 1), 'kW', m.avg.P / GP.motor, m.avg.P > GP.motor * 1.005, `Motor ${fmt(m.avg.P / GP.motor * 100)}%`]],
+      ['Gaps filled', m => [fmt(m.fill * 100), '%', m.fill, m.starved]],
+    ],
+  };
+  function renderKpi() { $('kpi').innerHTML = KPI[app.kind].map(([l, f]) => `<div class="k"><b></b><small></small><u class="${f(M())[2] !== undefined ? '' : 'no'}"><i></i></u><span>${l}</span></div>`).join(''); }
+  function updateKpi() {
+    const m = M(); KPI[app.kind].forEach(([, f], i) => { const [v, u, bar, bad, name] = f(m), el = $('kpi').children[i]; el.children[0].textContent = v; el.children[1].textContent = u; if (bar !== undefined) el.querySelector('i').style.width = clamp(bar, 0, 1) * 100 + '%'; if (name) el.children[3].textContent = name; el.classList.toggle('bad', !!bad); });
+  }
+  function condition(m) {
+    if (m.stopped) return [1, (app.kind === 'cf' ? m.n > .03 : m.rpm > 15) ? 'Stopping. The shaft is running down' : 'Stopped. Check valve is holding the line'];
+    if (app.kind === 'cf') {
+      const q = m.now.q, none = m.Qp + m.Qr < .5;
+      if (m.locked) return [2, 'Full of vapour. It has lost its prime'];
+      if (m.Tc > m.T + 12) return [2, `No flow. Casing heating up, ${fmt(m.Tc)} °C`];
+      if (m.cavitating) return [2, m.fc < .9 ? 'Cavitating. Vapour chokes the impeller' : 'Cavitating. Bubbles are collapsing'];
+      if (m.avg.P > CP.motor * 1.005) return [2, `Motor overloaded, ${fmt(m.avg.P / CP.motor * 100)}%`];
+      if (none && m.n > .3) return [2, 'Dead-headed. Nothing can leave the pump'];
+      if (m.xr > .02) return [1, 'Minimum-flow valve is open'];
+      if (m.now.r < 1.35) return [1, 'Thin NPSH margin. Bubbles forming'];
+      if (q > 1.2) return [1, `Running out, ${fmt(q * 100)}% of BEP flow`];
+      if (q < .7) return [1, `Left of preferred, ${fmt(q * 100)}% of BEP flow`];
+      return [0, 'Running in its preferred region'];
+    }
+    if (m.lift > .02) return [2, 'Relief valve is lifting'];
+    if (m.starved) return [2, `Starved. Gaps only ${fmt(m.fill * 100)}% full`];
+    if (m.avg.P > GP.motor * 1.005) return [2, 'Motor overloaded'];
+    if (m.Pd > GP.psv * .9) return [1, 'Close to the relief valve setting'];
+    if (m.avg.ve < .8) return [1, `Thin liquid. ${fmt((1 - m.avg.ve) * 100)}% slips back`];
+    return [0, 'Running normally'];
+  }
+
+  /* ----------------------------- experiments ------------------------------ */
+  const snap = () => { const m = M(), v = m.avg; return app.kind === 'cf' ? { Q: v.Qp, H: v.Ht, P: v.P, pD: v.pD, pS: v.pS, need: v.need, eta: v.eta } : { Q: v.Q, Pd: v.Pd, P: v.P, slip: v.slip }; };
+  function toDesign() {
+    const m = M(); m.set = { ...DEFAULTS[app.kind] }; m.reset(); charts.cf.trail.length = 0; setSlow(false); app.demo = null; app.held = 0; app.sawStarve = false;
+    if (SC().L) SC().settle(m); placeTags(); app.base = snap(); syncControls(); if (app.paused) paint(true);
+  }
+  function openExperiment(i) { app.exp[app.kind] = i; delete app.said[key()]; toDesign(); CH().mode = EX().chart; renderChartHead(); capLast = ''; renderGuide(); syncControls(); }
+  function finish() {
+    const e = EX(), k = key(); app.said[k] = e.why(M(), app.base); app.done[k] = 1; app.demo = null; remember(); renderGuide(); syncControls();
+  }
+  function watch(dt) {
+    const e = EX(), m = M(); if (app.said[key()]) return; if (app.kind === 'pd' && m.starved) app.sawStarve = true;
+    if (!e.done(m, app.base, app)) { app.held = 0; return; }
+    if ((app.held += dt) > (e.hold ?? .7)) finish();
+  }
+  function renderGuide() {
+    const list = EXPERIMENTS[app.kind], i = app.exp[app.kind], e = list[i], k = key(e), g = app.guess[k], why = app.said[k], more = i < list.length - 1;
+    $('guide').innerHTML = `<div class="gh"><h2>Experiment ${i + 1}. ${e.title}</h2><div class="dots" role="group" aria-label="Choose an experiment">${list.map((q, j) => { const ok = app.done[app.kind + ':' + q.id]; return `<button data-exp="${j}" class="${ok ? 'ok' : ''}" aria-current="${j === i}" aria-label="Experiment ${j + 1}, ${q.title}${ok ? ', done' : ''}" title="${q.title}">${j + 1}</button>`; }).join('')}</div></div>
+      <div class="gb${why ? ' done' : ''}"><div><h3>Predict first</h3><p class="ask">${e.ask}</p><div class="opts">${e.opts.map((o, j) => `<button data-opt="${j}" ${why ? 'disabled' : `aria-pressed="${g === j}"`} class="${why ? (j === e.right ? 'hit' : j === g ? 'miss' : '') : ''}">${o}</button>`).join('')}</div></div>
+      <div role="status">${why ? `<h3>${g === undefined ? 'What happened' : g === e.right ? 'You called it' : 'Not what you predicted'}</h3><p>${why}</p><p class="job"><b>On the job.</b> ${e.job}</p><div class="act">${more ? `<button class="go" data-exp="${i + 1}">Next: ${list[i + 1].title}</button>` : app.kind === 'cf' ? '<button class="go" data-kind="pd">Next: the gear pump</button>' : '<button class="go" data-kind="cf">Back to the centrifugal</button>'}<button data-exp="${i}">Run it again</button></div>`
+      : `<h3>Then try it</h3><p>${e.task}</p><div class="act"><button data-auto>Do it for me</button></div>`}</div></div>`;
+  }
+  /* plays the moves for people who want to watch, at a pace the eye can follow */
+  function startDemo() { if (app.paused) setPaused(false); if ($('stage').getBoundingClientRect().top < 0) scrollTo({ top: 0, behavior: 'smooth' }); toDesign(); app.demo = { q: EX().auto.map(a => [...a]), wait: .5 }; }
+  function runDemo(dt) {
+    const d = app.demo; if (!d) return; if ((d.wait -= dt) > 0) return; const step = d.q[0]; if (!step) { app.demo = null; return; }
+    const [id, v] = step, c = CONTROLS[app.kind].find(c => c.id === id);
+    if (id === 'wait') { d.q.shift(); d.wait = v; return; }
+    if (typeof v !== 'number' || !c) { put(id, v); d.q.shift(); d.wait = .9; } else {
+      const s = M().set, rate = (c.max - c.min) / 3.4 * dt; d.at ??= s[id]; d.at = Math.abs(v - d.at) <= rate ? v : d.at + Math.sign(v - d.at) * rate;
+      s[id] = Math.round(d.at / c.step) * c.step; if (d.at === v) { s[id] = v; d.at = undefined; d.q.shift(); d.wait = .6; }
+    }
+    syncControls();
+  }
+
+  /* paused, or motion switched off: jump to where the machine would settle */
+  let jump; function settleSoon() { if (app.paused) { clearTimeout(jump); jump = setTimeout(settleNow, 140); } }
+  function settleNow() {
+    if (!app.paused) return; const m = M(), sc = SC(); app.held = 0;
+    for (let i = 0; i < 400; i++) { m.run(.05); if (app.kind === 'cf') charts.cf.push(m); if (app.kind === 'pd' && m.starved) app.sawStarve = true; watch(.05); }      // 20 seconds of plant time
+    sc.settle(m); if (app.slow) { app.slowTurn = TAU; watch(9); } syncControls(); placeTags(); paint(true); refresh();
+  }
+
+  /* ----------------------------- part labels ------------------------------ */
+  let tags = [];
+  function placeTags() {
+    const sc = SC(); if (!sc.L) return; const box = $('tags'), W = sc.L.w, H = sc.L.h, m = M(); box.innerHTML = ''; sc.leaders = [];
+    tags = sc.tags(m).map(t => {
+      const b = document.createElement('button'); b.className = 'tag' + (t.wrap ? ' wrap' : ''); b.dataset.part = t.id; b.setAttribute('aria-expanded', app.part === t.id); if (t.wrap) b.style.maxWidth = t.wrap + 'px';
+      b.textContent = t.text ?? t.live(m); if (t.live) b.setAttribute('aria-label', PARTS[app.kind][t.id][0]); box.append(b);
+      const w = b.offsetWidth, h = b.offsetHeight, X = clamp(t.x - (t.ax ?? 0) * w, 2, W - w - 2), Y = clamp(t.y - (t.ay ?? 0) * h, 1, H - h - 1); b.style.transform = `translate(${Math.round(X)}px,${Math.round(Y)}px)`;
+      if (t.to) { const p = { l: [X, Y + h / 2], r: [X + w, Y + h / 2], t: [X + w / 2, Y], b: [X + w / 2, Y + h] }[t.from]; sc.leaders.push(typeof t.to === 'function' ? () => [p, t.to()] : [p, t.to]); }
+      return { ...t, b, X, Y, w, h };
+    });
+  }
+  function showPart(id) {
+    const p = $('pop'); app.part = id; for (const t of tags) t.b.setAttribute('aria-expanded', t.id === id); p.hidden = !id; if (!id) return;
+    const [name, text] = PARTS[app.kind][id], t = tags.find(t => t.id === id); p.setAttribute('aria-label', name);
+    p.innerHTML = `<h3>${name}</h3><button aria-label="Close" data-close>×</button><p>${text}</p><dl></dl>`; fillPart();
+    /* sit in whichever corner hides least of the part it talks about */
+    const W = $('stage').clientWidth, H = $('stage').clientHeight, w = p.offsetWidth, h = p.offsetHeight, L = SC().L, on = t?.to ? (typeof t.to === 'function' ? t.to() : t.to) : [t.X + t.w / 2, t.Y + t.h / 2];
+    const keep = ['impeller', 'volute', 'pocket', 'mesh'].includes(id) ? [L.cx - 80 * L.u, L.cy - 90 * L.u, L.cx + 80 * L.u, L.cy + 90 * L.u] : [on[0] - 60, on[1] - 45, on[0] + 60, on[1] + 45];
+    const hide = (x, y, b) => Math.max(0, Math.min(x + w, b[2]) - Math.max(x, b[0])) * Math.max(0, Math.min(y + h, b[3]) - Math.max(y, b[1])), tag = [t.X, t.Y, t.X + t.w, t.Y + t.h];
+    const [x, y] = [[W - w - 8, H - h - 6], [W - w - 8, 6], [8, 6], [8, H - h - 6]].map(c => [...c, hide(...c, keep) + 3 * hide(...c, tag)]).reduce((a, b) => b[2] < a[2] - 1 ? b : a);
+    p.style.left = x + 'px'; p.style.top = Math.max(4, y) + 'px'; p.querySelector('button').focus({ preventScroll: true });
+  }
+  function fillPart() { const dl = $('pop').querySelector('dl'); if (app.part && dl) dl.innerHTML = PARTS[app.kind][app.part][2](M()).map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join(''); }
+
+  /* -------------------------------- chart --------------------------------- */
+  const MODES = { cf: [['head', 'Head'], ['npsh', 'NPSH'], ['power', 'Power']], pd: [['curve', 'Curve'], ['visc', 'Viscosity']] };
+  const CAPTION = {
+    head: m => m.stopped ? 'The curve sinks as the pump slows. Once it can’t reach the height, flow stops.' : m.fc < .96 && m.n > .2 ? '<b>The dot has dropped below the curve.</b> Vapour in the impeller is stealing head.' : 'The dot is the pump right now, where its curve crosses the system. Yellow marks 70 to 120% of best-efficiency flow.',
+    npsh: () => 'What the suction side offers (blue) must stay above what the pump needs (red). Required is measured where head has already dropped 3%.',
+    power: () => 'The gap between the lines is wasted as heat. Efficiency is the lower line divided by the upper one.',
+    curve: () => 'Almost upright: flow barely depends on pressure. Compare the dotted shape of a centrifugal.',
+    visc: () => 'Each pump at its rated duty. Thick liquid seals a gear pump and drags on a centrifugal.',
+  };
+  function renderChartHead() {
+    $('ctitle').textContent = 'Live chart';
+    $('cmode').innerHTML = MODES[app.kind].map(([v, t]) => `<button role="radio" data-mode="${v}" aria-checked="${CH().mode === v}">${t}</button>`).join('');
+    $('chart').setAttribute('aria-label', app.kind === 'cf' ? 'Pump curve, system curve and the live operating point' : 'Flow against outlet pressure for the gear pump, with the live operating point');
+  }
+  let capLast = '';
+  function caption() { const h = CH().hover, p = h && CH().probe(h[0], h[1], M()), s = p ? `<b>${p[0]}</b><br>${p[1]}` : phone.matches ? '' : CAPTION[CH().mode](M()) + (hovers ? ' Point at the chart to read any spot.' : ' Touch the chart to read any spot.'); if (s !== capLast) { $('tip').innerHTML = capLast = s; $('tip').classList.toggle('on', !!p); } }
+  { const c = $('chart'); let t; const at = e => { clearTimeout(t); const r = c.getBoundingClientRect(); CH().hover = [e.clientX - r.left, e.clientY - r.top]; if (app.paused) paint(true); caption(); }, out = () => { CH().hover = null; caption(); if (app.paused) paint(true); };
+    c.addEventListener('pointerdown', at); c.addEventListener('pointermove', at); c.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') out(); else t = setTimeout(out, 2600); }); }
+
+  function renderMaths() {
+    $('eq').innerHTML = `<div class="hd"><span></span><span class="f">Formula</span><span class="n">With the numbers in</span><span class="r">Result</span></div>` + MATHS[app.kind].map(([n, f]) => `<div><span>${n}</span><span class="f">${f}</span><span class="n"></span><span class="r"></span></div>`).join('');
+    $('mlead').textContent = app.kind === 'cf' ? 'The readings above come from these lines. Move a slider and follow the change down the page. The curves for head, efficiency and NPSH required are this pump’s own, as a maker would supply them.' : 'The readings above come from these lines. Flow comes from the gears first. Pressure follows from the header and the valve.';
+  }
+  function updateMaths() { const m = M(); $('eq').classList.toggle('off', m.stopped); if (m.stopped) return; MATHS[app.kind].forEach(([, , n, r], i) => { const c = $('eq').children[i + 1].children, a = n(m), b = r(m); if (c[2].innerHTML !== a) c[2].innerHTML = a; if (c[3].textContent !== b) c[3].textContent = b; }); }
+  $('vs').innerHTML = [
+    ['How it moves liquid', 'Throws it outwards, then slows it down to make pressure', 'Carries fixed parcels round in the tooth gaps'],
+    ['Close the outlet valve', 'Flow falls, pressure rises a little and levels off', 'Flow barely changes, pressure climbs without limit'],
+    ['What protects it', 'A minimum-flow line', 'A relief valve'],
+    ['Thicker liquid', 'Loses head, flow and efficiency', 'Slips less, but needs lower speed and a bigger suction line'],
+    ['How you control flow', 'Control valve or speed', 'Speed or a spillback to the tank'],
+    ['Halve the speed', 'Half the flow and a quarter of the head on its own curve', 'About half the flow at nearly the same pressure'],
+    ['Where you meet it', 'Most services: water, hydrocarbons, large flows', 'Fuel oil, lube oil, bitumen, polymers, metering'],
+  ].map(([a, b, c]) => `<tr><th scope="row">${a}</th><td data-l="Centrifugal">${b}</td><td data-l="Gear pump">${c}</td></tr>`).join('');
+
+  /* ----------------------------- switches --------------------------------- */
+  function setPaused(v) { app.paused = v; $('play').querySelector('span').textContent = v ? 'Play' : 'Pause'; $('playi').setAttribute('d', v ? 'M4 1.500 16 9 4 16.500z' : 'M4 2h3.600v14H4zM10.400 2H14v14h-3.600z'); $('play').setAttribute('aria-pressed', v); }
+  function setSlow(v) { app.slow = v; app.slowTurn = 0; $('slow').setAttribute('aria-pressed', v); syncControls(); }
+  function setKind(k, quiet) {
+    app.kind = k; app.demo = null; showPart(null); app.held = 0; for (const q of ['cf', 'pd']) { $('k-' + q).setAttribute('aria-selected', q === k); $('k-' + q).tabIndex = q === k ? 0 : -1; }
+    renderControls(); renderKpi(); renderChartHead(); renderMaths(); renderGuide(); capLast = ''; CH().hover = null; app.slow = false; $('slow').setAttribute('aria-pressed', false); fit(true); app.base = snap(); refresh(); if (!quiet && location.hash !== '#' + KINDS[k]) try { location.hash = KINDS[k]; } catch { }
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) { if (!e.target.closest('.pop')) showPart(null); return; } const d = b.dataset;
+    if (b.id === 'k-cf' || b.id === 'k-pd') { const k = b.id.slice(2); if (k !== app.kind) setKind(k); }
+    else if (d.kind) { setKind(d.kind); openExperiment(0); $('rig').scrollIntoView({ block: 'nearest' }); }
+    else if (b.id === 'play') setPaused(!app.paused); else if (b.id === 'slow') { setSlow(!app.slow); settleSoon(); } else if (b.id === 'sound') setSound(!sound.on); else if (b.id === 'reset') { toDesign(); refresh(); }
+    else if (b.id === 'row-trip') { app.demo = null; put('trip', !M().stopped); syncControls(); settleSoon(); }
+    else if (d.set) { app.demo = null; put(d.set, d.v === 'true' ? true : d.v === 'false' ? false : d.v); syncControls(); settleSoon(); if (app.paused) { paint(true); refresh(); } }
+    else if (d.opt) { app.guess[key()] = +d.opt; renderGuide(); $('guide').querySelector(`[data-opt="${d.opt}"]`)?.focus({ preventScroll: true }); }
+    else if (d.exp) { openExperiment(+d.exp); refresh(); $('guide').querySelector(`.dots [data-exp="${d.exp}"]`)?.focus({ preventScroll: true }); }
+    else if (d.auto !== undefined) startDemo(); else if (d.mode) { CH().mode = d.mode; renderChartHead(); capLast = ''; caption(); if (app.paused) paint(true); }
+    else if (d.view) { document.querySelector('.view').dataset.v = d.view; for (const q of document.querySelectorAll('[data-view]')) q.setAttribute('aria-checked', q === b); showPart(null); fit(true); }
+    else if (d.part) showPart(app.part === d.part ? null : d.part); else if (d.close !== undefined) { const id = app.part; showPart(null); tags.find(t => t.id === id)?.b.focus({ preventScroll: true }); }
+  });
+  $('controls').addEventListener('input', e => { if (e.target.type !== 'range') return; app.demo = null; M().set[e.target.id.slice(2)] = +e.target.value; syncControls(); settleSoon(); });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && app.part) showPart(null); const t = e.target, step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (step && t.matches?.('[role=radio],[role=tab]')) { const all = [...t.parentElement.children], n = all[(all.indexOf(t) + step + all.length) % all.length], q = `[data-set="${n.dataset.set}"][data-v="${n.dataset.v}"]`; e.preventDefault(); const mode = n.dataset.mode; n.click(); (n.isConnected ? n : mode ? document.querySelector(`[data-mode="${mode}"]`) : document.querySelector(q))?.focus(); }
+  });
+
+  /* ------------------------------ painting -------------------------------- */
+  let theme = {};
+  function readTheme() { const s = getComputedStyle(root), v = n => s.getPropertyValue('--' + n).trim(); theme = { paper: v('paper'), ink: v('ink'), ink2: v('ink2'), muted: v('muted'), grid: v('grid'), axis: v('axis'), faint: v('faint'), sys: v('sys'), surge: v('surge'), surgeWash: v('surgewash'), wallWash: v('wallwash'), work: v('work') }; }
+  function fit(force) {
+    const d = Math.min(window.devicePixelRatio || 1, 2.5), st = $('stage'), pl = $('plot'), w = st.clientWidth, h = st.clientHeight, sc = SC();
+    if (w && h && (force || !sc.L || sc.L.w !== w || sc.L.h !== h)) { const c = $('rigc'); c.width = w * d; c.height = h * d; c.getContext('2d').setTransform(d, 0, 0, d, 0, 0); sc.resize(w, h, d); sc.settle(M()); placeTags(); if (app.part) showPart(null); }
+    if (pl.clientWidth && pl.clientHeight) CH().resize(pl.clientWidth, pl.clientHeight, d); paint(true);
+  }
+  function paint(snapAxes) { const m = M(); if (SC().L && $('stage').clientWidth) SC().draw($('rigc').getContext('2d'), m, app.paused); if (CH().w && $('plot').clientWidth) CH().draw(m, theme, snapAxes === true); }
+  let shape = '';
+  function refresh() {
+    const m = M(), [l, t] = condition(m), st = $('state'); if (st.textContent !== t) st.textContent = t; st.dataset.l = l;
+    updateKpi(); caption(); updateMaths(); fillPart(); hum();
+    const k = app.kind === 'cf' ? [m.set.line, Math.round(m.lift)].join() : 'pd'; if (k !== shape) { shape = k; if (SC().bg) SC().still(m); placeTags(); }      // the drawing has moved, so move its labels
+    for (const t of tags) if (t.live) { const s = t.live(m); if (t.b.textContent !== s) t.b.textContent = s; }
+  }
+  /* ------------------------------- sound ----------------------------------
+     A hum from shaft and vanes, a rush from flow, and crackle when it cavitates.
+     Off until asked for.                                                     */
+  const sound = { on: false };
+  function setSound(v) {
+    if (v && !sound.ctx) try {
+      const c = sound.ctx = new (window.AudioContext || window.webkitAudioContext)(), out = sound.out = c.createGain(), osc = (type, g) => { const o = c.createOscillator(), a = c.createGain(); o.type = type; a.gain.value = 0; o.connect(a).connect(out); o.start(); return [o, a, g]; };
+      out.gain.value = 0; out.connect(c.destination);
+      const noise = (fill, type, f, q) => { const b = c.createBuffer(1, c.sampleRate * 3, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = fill(i, d); const s = c.createBufferSource(), n = c.createBiquadFilter(), a = c.createGain(); s.buffer = b; s.loop = true; n.type = type; n.frequency.value = f; n.Q.value = q; a.gain.value = 0; s.connect(n).connect(a).connect(out); s.start(); return a; };
+      sound.a = osc('sine', .16); sound.b = osc('triangle', .05); sound.rush = noise(() => rnd(-1, 1), 'lowpass', 520, .4); sound.gravel = noise((i, d) => Math.random() < .0011 ? rnd(-1, 1) : (d[i - 1] || 0) * .93, 'bandpass', 1700, .7);
+    } catch { return; }
+    if (!sound.ctx) return; sound.on = v; if (v) sound.ctx.resume?.(); $('sound').setAttribute('aria-pressed', v); hum();
+  }
+  function hum() {
+    const s = sound; if (!s.ctx) return; const m = M(), t = s.ctx.currentTime, to = (p, v) => p.setTargetAtTime(v, t, .09), cf = app.kind === 'cf', n = cf ? m.n : m.rpm / GP.N0, hz = cf ? 49.2 * n : 12.5 * n;
+    to(s.out.gain, s.on && !app.paused ? .8 : 0); to(s.a[0].frequency, Math.max(20, cf ? hz * 2 : hz * 11)); to(s.a[1].gain, s.a[2] * Math.min(1, n * 1.4)); to(s.b[0].frequency, Math.max(30, cf ? hz * 6 : hz * 22)); to(s.b[1].gain, s.b[2] * Math.min(1, n * 1.2));
+    to(s.rush.gain, cf ? .12 * clamp(m.now.Q / 120, 0, 1.3) : .1 * clamp(m.now.Q / 25 + m.lift * 2, 0, 2)); to(s.gravel.gain, 2.4 * (cf ? (SC().sev ?? 0) * (m.n > .15 ? 1 : 0) : clamp((1 - m.fill) * 1.6, 0, 1) * Math.min(1, n)));
+  }
+  let last = 0, slowTick = 0;
+  function frame(now) {
+    requestAnimationFrame(frame); const real = Math.min(.05, (now - last) / 1000 || 0); last = now; if (app.paused) return;
+    const dt = real * (app.slow ? .2 : 1), m = M(); runDemo(real);
+    if (dt > 0) { const n = Math.max(1, Math.ceil(dt / (app.kind === 'cf' ? .005 : .002))); m.run(dt, dt / n); if (app.kind === 'cf') charts.cf.push(m); SC().advance(dt, m); if (app.slow) app.slowTurn += app.kind === 'pd' ? 2.9 * m.rpm / GP.N0 * dt : 0; }
+    watch(dt); paint(); if ((slowTick += real) > .14) { slowTick = 0; refresh(); }
+  }
+
+  /* ------------------------------ start up -------------------------------- */
+  const home = () => { const small = phone.matches; (small ? $('cslot') : $('rig')).append($('chartcard')); if (small) $('hslot').append($('clock')); else $('state').after($('clock')); };
+  const route = () => { const k = Object.keys(KINDS).find(k => '#' + KINDS[k] === location.hash); if (k && k !== app.kind) setKind(k, true); };
+  function start(saved) {
+    if (saved?.kind) { Object.assign(app, { exp: saved.exp, guess: saved.guess, said: saved.said }); for (const k of ['cf', 'pd']) { models[k].set = { ...DEFAULTS[k], ...saved.set[k] }; models[k].reset(); } app.kind = saved.kind; }
+    else { const k = Object.keys(KINDS).find(k => '#' + KINDS[k] === location.hash); if (k) app.kind = k; }
+    readTheme(); home(); setKind(app.kind, true); setPaused(calm); refresh();
+    const sized = new ResizeObserver(() => fit()); sized.observe($('stage')); sized.observe($('plot'));
+    const retint = () => { readTheme(); paint(true); }, themed = new MutationObserver(retint); themed.observe(root, { attributes: true, attributeFilter: ['data-theme', 'class', 'style'] }); night.addEventListener('change', retint);
+    phone.addEventListener('change', () => { home(); capLast = ''; fit(true); }); addEventListener('hashchange', route); document.fonts?.ready.then(() => { for (const k in scenes) scenes[k].key = ''; placeTags(); paint(true); }); requestAnimationFrame(frame);
+  }
+  window.claude?.hot?.snapshot?.(() => ({ kind: app.kind, exp: app.exp, guess: app.guess, said: app.said, set: { cf: models.cf.set, pd: models.pd.set } }));
+  if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data);
+}
+</script>
+</body>
+</html>

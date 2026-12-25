@@ -26,7 +26,7 @@ page('training.html', 'screens/training.html', [...ENGINE, 'engine/tags.js', 'en
   { ...DATA, ...FAULTDATA, STARTUP: 'data/startup.json', FAULTTESTS: 'tests/fault-results.json', STARTTESTS: 'tests/startup-results.json', ALARMS: 'data/alarms.json', ROOM: 'data/control-room.json', MAP: 'data/plant-map.json', DRAWINGS: 'data/drawings.json', MISSIONS: 'data/missions.json', LOOPTESTS: 'tests/loop-results.json' },
   { map: boxed('screens/map.html'), drawings: boxed('screens/drawings.html'), control: boxed('screens/control-room.html'), machines: R('screens/machine-room.html') });
 
-// Your simulators, each on a page of its own that the training page opens in a frame. Four of them are private, so their source is not in git: see "The machine room" in the README
+// Your simulators, each on a page of its own that the training page opens in a frame. Their sources are listed in machines/manifest.mjs
 export function buildMachine(name) {
   const m = MACHINES[name], from = new URL(m.file, import.meta.url); if (!fs.existsSync(from)) { console.log(`SKIPPED  ${name}: ${m.file} is not here. Save it from ${m.artifact}`); fs.rmSync(new URL(`machines/${name}.html`, import.meta.url), { force: true }); return ''; }
   let h = fs.readFileSync(from, 'utf8'); if (createHash('sha256').update(h).digest('hex') !== m.sha256) return `${name}: ${m.file} is not the version these changes were written for. Check them, then update sha256 in machines/manifest.mjs`;
