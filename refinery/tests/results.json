@@ -19,7 +19,7 @@
    "group": "Finish test",
    "name": "Mass balances to 0.1%",
    "ok": true,
-   "note": "-8.7e-12% after 24 hours"
+   "note": "1.2e-11% after 24 hours"
   },
   {
    "group": "Oil",
@@ -49,7 +49,7 @@
    "group": "Commands",
    "name": "The answer does not depend on simulation speed",
    "ok": true,
-   "note": "Half-second and ten-minute steps differ by at most 0.006% while the plant is moving"
+   "note": "Half-second and ten-minute steps differ by at most 0.007% while the plant is moving"
   },
   {
    "group": "Behaviour",
@@ -61,7 +61,7 @@
    "group": "Behaviour",
    "name": "Losing the condenser lifts the PSVs in about two minutes",
    "ok": true,
-   "note": "1.51 bar a minute from 1 to 3 barg, PSVs open after 2.3 minutes"
+   "note": "1.52 bar a minute from 1 to 3 barg, PSVs open after 2.2 minutes"
   },
   {
    "group": "Behaviour",
@@ -79,7 +79,7 @@
    "group": "Behaviour",
    "name": "Losing crude flow trips the furnace, and the trip cannot be reset early",
    "ok": true,
-   "note": "Tripped after 13 s on \"Low crude flow\", outlet reached 388 °C, reset refused"
+   "note": "Tripped after 13 s on \"Low crude flow\", outlet reached 387 °C, reset refused"
   },
   {
    "group": "Behaviour",
@@ -97,7 +97,7 @@
    "group": "Abuse",
    "name": "Random commands never break it or lose oil",
    "ok": true,
-   "note": "720 random commands in 60 runs. Worst mass balance error 4.2e-11%"
+   "note": "720 random commands in 60 runs. Worst mass balance error 4.3e-11%"
   },
   {
    "group": "Speed",

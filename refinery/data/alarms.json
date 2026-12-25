@@ -1,0 +1,73 @@
+{
+  "note": "Alarm list for the crude unit. Invented refinery, for training only. Every alarm says what it means and what to do.",
+  "priorities": {
+    "1": { "name": "High", "respond": "Act now, within minutes" },
+    "2": { "name": "Medium", "respond": "Act within about 15 minutes" },
+    "3": { "name": "Low", "respond": "Look into it this shift" }
+  },
+  "flood": { "count": 10, "window": 600, "note": "More than 10 alarms in 10 simulated minutes is a flood" },
+  "kinds": { "HH": "very high", "H": "high", "L": "low", "LL": "very low", "DEV": "away from setpoint", "ON": "on", "OFF": "off" },
+  "alarms": [
+    { "tag": "HS-100", "kind": "ON", "pri": 1, "text": "Emergency stop pressed", "act": "Make the unit safe. Release the stop only when the cause is understood." },
+    { "tag": "XA-120", "kind": "ON", "pri": 1, "text": "Furnace tripped, burners out", "act": "Find the cause in the alarm list. Restore crude flow before resetting the trip." },
+    { "tag": "PSV-130", "kind": "ON", "pri": 1, "text": "Column relief valves open to flare", "act": "Cut furnace firing, then feed. Find why the pressure rose." },
+    { "tag": "IA-100.AVAIL", "kind": "OFF", "pri": 1, "text": "Instrument air lost, valves going to their fail positions", "act": "Check each valve failed safe and shut the unit down in order." },
+
+    { "tag": "FC-101", "kind": "LL", "limit": 330, "db": 10, "delay": 3, "pri": 1, "text": "Crude feed very low, furnace trip near", "act": "Start the charge pump or restore suction. The furnace trips below 265 m³/h." },
+    { "tag": "FC-101", "kind": "L", "limit": 560, "db": 10, "delay": 10, "pri": 2, "text": "Crude feed low", "act": "Check the charge pump, its valve and the tank level." },
+    { "tag": "FC-101", "kind": "H", "limit": 720, "db": 5, "delay": 30, "pri": 3, "text": "Crude feed above what the pump can hold", "act": "The charge pump tops out near 715 m³/h. Lower the feed setpoint." },
+    { "tag": "PI-102", "kind": "L", "limit": 12, "db": 1, "delay": 3, "pri": 1, "text": "Charge pump not delivering", "act": "The pump has stopped or lost suction. Check it and the crude tank." },
+    { "tag": "LI-001", "kind": "L", "limit": 20, "db": 1, "delay": 0, "pri": 3, "text": "Crude tank getting low", "act": "Arrange the next tank of crude." },
+    { "tag": "LI-001", "kind": "LL", "limit": 8, "db": 1, "delay": 0, "pri": 2, "text": "Crude tank nearly empty", "act": "Cut feed. The pump loses suction at 3%." },
+
+    { "tag": "TI-120", "kind": "L", "limit": 258, "db": 1, "delay": 60, "pri": 3, "text": "Furnace inlet cold, preheat falling", "act": "Look for the exchanger that lost duty. Fouling is the usual cause." },
+    { "tag": "TC-120", "kind": "HH", "limit": 383, "db": 2, "delay": 3, "pri": 1, "text": "Furnace outlet very hot, trip at 390 °C", "act": "Cut firing now. Check crude flow through the tubes." },
+    { "tag": "TC-120", "kind": "H", "limit": 372, "db": 2, "delay": 15, "pri": 2, "text": "Furnace outlet hot", "act": "Check the setpoint and the crude flow. Hot tubes coke." },
+    { "tag": "TC-120", "kind": "DEV", "limit": 8, "db": 1, "delay": 120, "pri": 3, "text": "Furnace outlet away from its setpoint", "act": "The furnace may be at its firing limit, or the loop is in manual." },
+    { "tag": "QI-121", "kind": "H", "limit": 72, "db": 1, "delay": 60, "pri": 2, "text": "Furnace firing near its limit", "act": "Preheat may be lost. Lower feed or the outlet setpoint before firing runs out." },
+
+    { "tag": "LC-110", "kind": "HH", "limit": 90, "db": 2, "delay": 10, "pri": 1, "text": "Desalter water very high, carry-over", "act": "Cut wash water now. Water flashing in the hot train can damage it." },
+    { "tag": "LC-110", "kind": "H", "limit": 75, "db": 2, "delay": 30, "pri": 2, "text": "Desalter water level high", "act": "Cut wash water and bring the interface down." },
+    { "tag": "LC-110", "kind": "L", "limit": 25, "db": 2, "delay": 30, "pri": 3, "text": "Desalter water level low, oil may leave with the brine", "act": "Check the brine valve and the interface setpoint." },
+    { "tag": "AI-110", "kind": "H", "limit": 6, "db": 0.3, "delay": 120, "pri": 3, "text": "Salt left in crude high", "act": "Raise wash water back toward 33 m³/h." },
+
+    { "tag": "PC-130", "kind": "HH", "limit": 2.5, "db": 0.1, "delay": 2, "pri": 1, "text": "Column pressure very high, relief valves lift at 3.5 barg", "act": "Cut furnace firing, then feed. Check the condenser and the off-gas line." },
+    { "tag": "PC-130", "kind": "H", "limit": 1.1, "db": 0.05, "delay": 10, "pri": 2, "text": "Column pressure high", "act": "Check the condenser fans and the off-gas compressor." },
+    { "tag": "PC-130", "kind": "L", "limit": 0.3, "db": 0.05, "delay": 30, "pri": 3, "text": "Column pressure low", "act": "Check the pressure controller and its setpoint." },
+    { "tag": "TC-130", "kind": "HH", "limit": 140, "db": 1, "delay": 30, "pri": 2, "text": "Column top very hot, naphtha going heavy", "act": "Check reflux is flowing. Restart the reflux pump if it stopped." },
+    { "tag": "TC-130", "kind": "H", "limit": 131, "db": 1, "delay": 60, "pri": 3, "text": "Column top hot", "act": "Check the top temperature setpoint and reflux flow." },
+    { "tag": "TI-131", "kind": "H", "limit": 186, "db": 1, "delay": 120, "pri": 3, "text": "Kerosene tray hot, kerosene may miss its freezing point", "act": "Cut the kerosene draw back." },
+    { "tag": "LC-134", "kind": "HH", "limit": 92, "db": 2, "delay": 5, "pri": 1, "text": "Column bottom level very high, flooding", "act": "Do not trust one instrument. Check the residue pump and cut feed." },
+    { "tag": "LC-134", "kind": "H", "limit": 80, "db": 2, "delay": 20, "pri": 2, "text": "Column bottom level high", "act": "Check the residue pump and its level valve." },
+    { "tag": "LC-134", "kind": "L", "limit": 20, "db": 2, "delay": 20, "pri": 2, "text": "Column bottom level low", "act": "Check feed. The residue pump will lose suction." },
+    { "tag": "LC-134", "kind": "LL", "limit": 8, "db": 2, "delay": 5, "pri": 1, "text": "Column bottom level very low", "act": "Stop the residue pump before it runs dry." },
+    { "tag": "FC-136", "kind": "L", "limit": 2.5, "db": 0.1, "delay": 30, "pri": 2, "text": "Bottom stripping steam low, diesel left in the residue", "act": "Restore steam and check the residue flash point." },
+    { "tag": "FC-137", "kind": "L", "limit": 1.2, "db": 0.1, "delay": 60, "pri": 3, "text": "Diesel stripping steam low", "act": "Restore steam to the diesel stripper." },
+    { "tag": "FC-133", "kind": "L", "limit": 150, "db": 5, "delay": 20, "pri": 2, "text": "Kerosene pumparound low, less heat taken out", "act": "Check the pumparound pump. The top will run hot and the preheat will fall." },
+    { "tag": "FC-135", "kind": "L", "limit": 220, "db": 5, "delay": 20, "pri": 2, "text": "Diesel pumparound low, less heat taken out", "act": "Check the pumparound pump. The preheat will fall." },
+    { "tag": "FC-131", "kind": "L", "limit": 40, "db": 1, "delay": 60, "pri": 3, "text": "Kerosene draw low", "act": "Check the kerosene pump and the draw setpoint." },
+    { "tag": "FC-132", "kind": "L", "limit": 90, "db": 2, "delay": 60, "pri": 3, "text": "Diesel draw low", "act": "Check the diesel pump and the draw setpoint." },
+
+    { "tag": "LC-140", "kind": "HH", "limit": 90, "db": 2, "delay": 5, "pri": 1, "text": "Overhead drum very high, liquid toward the compressor", "act": "Check the naphtha pump. Cut furnace firing if the level keeps rising." },
+    { "tag": "LC-140", "kind": "H", "limit": 75, "db": 2, "delay": 20, "pri": 2, "text": "Overhead drum level high", "act": "Check the naphtha pump and its level valve." },
+    { "tag": "LC-140", "kind": "L", "limit": 20, "db": 2, "delay": 20, "pri": 2, "text": "Overhead drum level low, reflux pump may lose suction", "act": "Check the condenser and the naphtha valve." },
+    { "tag": "TI-140", "kind": "H", "limit": 55, "db": 1, "delay": 10, "pri": 2, "text": "Overhead drum hot, condenser not keeping up", "act": "Check the condenser fans. Column pressure will rise next." },
+    { "tag": "FI-130", "kind": "LL", "limit": 15, "db": 2, "delay": 5, "pri": 1, "text": "Reflux lost", "act": "Start the reflux pump. Cut furnace firing if it will not start." },
+    { "tag": "FI-130", "kind": "L", "limit": 55, "db": 2, "delay": 30, "pri": 2, "text": "Reflux low", "act": "Check the reflux pump and the top temperature controller." },
+    { "tag": "E-107.AVAIL", "kind": "L", "limit": 60, "db": 2, "delay": 0, "pri": 2, "text": "Condenser fans tripped", "act": "Restart the fans. Watch column pressure." },
+    { "tag": "C-101.RUN", "kind": "OFF", "pri": 2, "text": "Off-gas compressor stopped", "act": "Restart it. Column pressure will climb with nowhere for the gas to go." },
+
+    { "tag": "P-102.RUN", "kind": "OFF", "pri": 2, "text": "Reflux pump stopped", "act": "Start it again. The column top will heat up within minutes." },
+    { "tag": "P-103.RUN", "kind": "OFF", "pri": 3, "text": "Kerosene pumparound pump stopped", "act": "Start it again." },
+    { "tag": "P-104.RUN", "kind": "OFF", "pri": 3, "text": "Diesel pumparound pump stopped", "act": "Start it again." },
+    { "tag": "P-105.RUN", "kind": "OFF", "pri": 3, "text": "Kerosene product pump stopped", "act": "Start it again." },
+    { "tag": "P-106.RUN", "kind": "OFF", "pri": 3, "text": "Diesel product pump stopped", "act": "Start it again." },
+    { "tag": "P-107.RUN", "kind": "OFF", "pri": 2, "text": "Residue pump stopped", "act": "Start it again. The column bottom will fill." },
+    { "tag": "P-108.RUN", "kind": "OFF", "pri": 3, "text": "Naphtha pump stopped", "act": "Start it again. The overhead drum will fill." },
+
+    { "tag": "LI-161", "kind": "H", "limit": 90, "db": 1, "delay": 0, "pri": 3, "text": "Naphtha tank nearly full", "act": "Line up another tank." },
+    { "tag": "LI-162", "kind": "H", "limit": 90, "db": 1, "delay": 0, "pri": 3, "text": "Kerosene tank nearly full", "act": "Line up another tank." },
+    { "tag": "LI-163", "kind": "H", "limit": 90, "db": 1, "delay": 0, "pri": 3, "text": "Diesel tank nearly full", "act": "Line up another tank." },
+    { "tag": "LI-164", "kind": "H", "limit": 90, "db": 1, "delay": 0, "pri": 3, "text": "Residue tank nearly full", "act": "Line up another tank." }
+  ]
+}

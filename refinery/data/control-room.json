@@ -1,0 +1,25 @@
+{
+  "note": "What the control room shows. Display ranges are for the bar indicators only; the engine keeps its own controller ranges.",
+  "ranges": {
+    "FC-101": [0, 800], "PI-102": [0, 30], "LI-001": [0, 100], "TI-120": [220, 290], "TC-120": [320, 400], "QI-121": [0, 100],
+    "LC-110": [0, 100], "FC-110": [0, 66], "AI-110": [0, 12],
+    "PC-130": [0, 4], "TC-130": [100, 150], "TI-131": [150, 200], "TI-132": [240, 290], "LC-134": [0, 100], "FC-136": [0, 8], "FC-137": [0, 4],
+    "FC-131": [0, 100], "FC-132": [0, 200], "FC-133": [0, 600], "FC-135": [0, 860],
+    "LC-140": [0, 100], "TI-140": [20, 70], "FI-130": [0, 200], "QI-140": [0, 50], "FI-142": [0, 150], "FI-154": [0, 400]
+  },
+  "kpis": ["FC-101", "TI-120", "TC-120", "QI-121", "PC-130", "TC-130", "LC-134", "LC-140", "FI-130", "LC-110"],
+  "trends": [
+    { "name": "Feed and preheat", "tags": ["FC-101", "PI-102", "TI-120", "QI-100"] },
+    { "name": "Furnace", "tags": ["TC-120", "QI-121", "VI-120", "TI-133"] },
+    { "name": "Column", "tags": ["PC-130", "TC-130", "TI-131", "LC-134"] },
+    { "name": "Overhead", "tags": ["LC-140", "TI-140", "FI-130", "QI-140"] },
+    { "name": "Desalter", "tags": ["LC-110", "FC-110", "AI-110", "TI-110"] },
+    { "name": "Products", "tags": ["FI-142", "FC-131", "FC-132", "FI-154"] }
+  ],
+  "upsets": [
+    { "name": "Condenser fans trip", "tag": "E-107.AVAIL", "value": 0, "normal": 100 },
+    { "name": "Instrument air fails", "tag": "IA-100.AVAIL", "value": 0, "normal": 1 },
+    { "name": "Reflux pump trips", "tag": "P-102.RUN", "value": 0, "normal": 1 },
+    { "name": "Hot exchanger E-106 fouls", "tag": "E-106.FOUL", "value": 1.5, "normal": 0 }
+  ]
+}

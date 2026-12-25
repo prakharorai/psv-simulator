@@ -1,0 +1,92 @@
+{
+ "date": "2026-12-25",
+ "passed": 17,
+ "total": 17,
+ "tests": [
+  {
+   "name": "Every alarm reads a real tag and says what to do",
+   "ok": true,
+   "note": "54 alarms: 13 high, 20 medium, 21 low"
+  },
+  {
+   "name": "High limits sit above low limits, and normal running is inside them all",
+   "ok": true,
+   "note": "every limit has room either side of normal"
+  },
+  {
+   "name": "A day of normal running raises no alarm",
+   "ok": true,
+   "note": "24 simulated hours, none raised"
+  },
+  {
+   "name": "Delay, deadband and acknowledgement work as written",
+   "ok": true,
+   "note": "raised after 10 s, cleared 2 below the limit, kept until acknowledged"
+  },
+  {
+   "name": "Ten alarms in ten minutes is not a flood; eleven is",
+   "ok": true,
+   "note": "flood starts at the 11th alarm inside 10 minutes and ends when the count falls back to 10"
+  },
+  {
+   "name": "A single pump trip is not a flood",
+   "ok": true,
+   "note": "reflux pump trip: 6 alarms in 10 minutes at most, first \"Reflux pump stopped\""
+  },
+  {
+   "name": "Emergency stop raises a flood, with its own alarm first",
+   "ok": true,
+   "note": "16 alarms within 10 minutes; flood declared after 132 s; feed stopped and furnace tripped"
+  },
+  {
+   "name": "Instrument air failure is a flood",
+   "ok": true,
+   "note": "12 alarms within 10 minutes"
+  },
+  {
+   "name": "After an emergency stop the unit restarts and every alarm clears",
+   "ok": true,
+   "note": "back within 0.00% of normal a day later, no alarm still active"
+  },
+  {
+   "name": "Trends keep two hours by the second and two days by the minute",
+   "ok": true,
+   "note": "10 minutes: 601 samples a second apart; 3 hours: 181 samples a minute apart"
+  },
+  {
+   "name": "Fast enough for 600 times real time with alarms and trends",
+   "ok": true,
+   "note": "0.067 ms a simulated second with 54 alarms and 108 trended values: 4.0% of one core at 600×"
+  },
+  {
+   "name": "The control room changes the plant only through logged commands",
+   "ok": true,
+   "note": "two places change the plant (commands and trainer upsets), both logged"
+  },
+  {
+   "name": "Grey screens: colour only for alarms, trips, floods and failed tests",
+   "ok": true,
+   "note": "31 colours in the page, all grey; alarm colours used only by 7 alarm, trip and flood elements"
+  },
+  {
+   "name": "Every loop is on the overview and has a faceplate",
+   "ok": true,
+   "note": "14 loops, each with a value box and a valve"
+  },
+  {
+   "name": "Every trend and indicator tag exists",
+   "ok": true,
+   "note": "34 tags"
+  },
+  {
+   "name": "Finish: a 5 °C hotter furnace boils more crude and loads the condenser",
+   "ok": true,
+   "note": "boiled 57.1 to 58.3 vol%, condenser 33.3 to 34.8 MW"
+  },
+  {
+   "name": "Finish: no loop swings endlessly after a small or large setpoint change",
+   "ok": true,
+   "note": "28 of 28 step tests passed (npm run test:loops reruns them); worst overshoot 19.7%, slowest 55 min"
+  }
+ ]
+}

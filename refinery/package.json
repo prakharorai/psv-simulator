@@ -1,1 +1,1 @@
-{ "type": "module", "private": true, "scripts": { "test": "node tests/run.mjs && node tests/map.mjs", "test:map": "node tests/map.mjs", "build": "node build.mjs" } }
+{ "type": "module", "private": true, "scripts": { "test": "node tests/run.mjs && node tests/map.mjs && node tests/loops.mjs && node tests/control-room.mjs", "test:map": "node tests/map.mjs", "test:loops": "node tests/loops.mjs", "test:room": "node tests/control-room.mjs", "build": "node build.mjs" } }

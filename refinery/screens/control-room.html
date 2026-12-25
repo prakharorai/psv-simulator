@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Crude unit control room</title>
+<meta name="claude:search" content="Phase 3 of an interactive oil refinery simulator: the control room for a crude distillation unit. Run the unit from a grey high-performance operator display with a unit overview, controller faceplates with auto and manual, trends, a prioritised alarm list with flood warning, an event journal and an emergency stop, at 1, 10, 100 or 600 times real time. Includes step tests of every control loop. Like a DCS operator console or process plant training simulator.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap">
+<style>
+/* Grey screens. Colour is kept for things that are wrong: alarms, trips, a flood, a failed test. */
+:root{color-scheme:light dark;--bg:light-dark(#d6d6d6,#262626);--panel:light-dark(#c9c9c9,#1e1e1e);--card:light-dark(#e8e8e8,#333333);--plot:light-dark(#eeeeee,#2e2e2e);--ink:light-dark(#1c1c1c,#ececec);--ink2:light-dark(#555555,#b0b0b0);--line:light-dark(#a6a6a6,#595959);--grid:light-dark(#d9d9d9,#3d3d3d);--equip:light-dark(#6e6e6e,#9e9e9e);--fill:light-dark(#cfcfcf,#3f3f3f);--pipe:light-dark(#888888,#8c8c8c);--run:light-dark(#4d4d4d,#bdbdbd);--track:light-dark(#bdbdbd,#4a4a4a);--band:light-dark(#efefef,#5e5e5e);--hover:light-dark(#dedede,#3a3a3a)}
+:root{--p1:light-dark(#d4210f,#ff5b47);--p2:light-dark(#f08a00,#ff9d1c);--p3:light-dark(#f2cd00,#ffd60a)} /* alarm colours, the only colours on the page */
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Barlow,"Segoe UI",Arial,sans-serif;overflow:hidden;display:flex;flex-direction:column;-webkit-text-size-adjust:100%}
+h1,h2,h3,p,ul{margin:0}ul{padding:0;list-style:none}h1,h2,h3,button,.ktag,.id,th{font-family:"Barlow Semi Condensed",Barlow,"Arial Narrow",Arial,sans-serif}
+button,input{font:600 16px/1.15 "Barlow Semi Condensed",Barlow,Arial,sans-serif;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:4px;padding:7px 12px;min-height:44px;cursor:pointer;touch-action:manipulation}
+button:hover:not(:disabled){border-color:var(--ink)}button[aria-pressed=true],button[aria-current=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}button:disabled{opacity:.45;cursor:default}input{cursor:text;font-weight:500;font-variant-numeric:tabular-nums;background:var(--plot)}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+@keyframes blink{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;align-items:center;gap:8px 16px;padding:8px 14px;background:var(--panel);flex-wrap:wrap}.top h1{font-size:clamp(21px,2.2vw,28px);font-weight:700;line-height:1.05;margin-right:auto}
+.clockbox{display:flex;align-items:baseline;gap:8px;font-variant-numeric:tabular-nums}.clockbox span{color:var(--ink2);font-size:14px}#clock{font:700 20px "Barlow Semi Condensed",Barlow,sans-serif;min-width:9ch}
+.seg{display:inline-flex;flex-wrap:wrap}.seg button{border-radius:0;margin-left:-1.5px;padding-inline:10px}.seg button:first-child{border-radius:4px 0 0 4px;margin-left:0}.seg button:last-child{border-radius:0 4px 4px 0}
+#esd{background:var(--ink);color:var(--bg);border:3px solid var(--ink);font-weight:700;padding-inline:14px}#esd.held{background:var(--p1);border-color:var(--p1);color:#fff}
+.pri{width:18px;height:18px;flex:none;vertical-align:-3px;overflow:visible}.pri text{font:700 12px "Barlow Semi Condensed",Arial,sans-serif;fill:#000}.pri.p1 text{fill:#fff}
+.pri.p1>:first-child{fill:var(--p1)}.pri.p2>:first-child{fill:var(--p2)}.pri.p3>:first-child{fill:var(--p3)}
+.pri.fresh{animation:blink 1s steps(1) infinite}.pri.fresh>:first-child{stroke:var(--ink);stroke-width:1.2}
+.pri.gone>:first-child{fill:none;stroke-width:2}.pri.gone.p1>:first-child{stroke:var(--p1)}.pri.gone.p2>:first-child{stroke:var(--p2)}.pri.gone.p3>:first-child{stroke:var(--p3)}.pri.gone text{fill:var(--ink)}
+@media(max-width:700px){.top{padding:6px 10px;gap:6px 10px}.top h1{font-size:19px;flex:1 1 auto;margin:0}#esd{order:1;padding-inline:10px}.clockbox{order:2}.clockbox span{display:none}#clock{font-size:18px}#speeds{order:3;flex:1 1 200px}#speeds button{flex:1;padding-inline:4px}}
+</style>
+<header class="top"><h1>Crude unit control room</h1>
+<div class="clockbox"><span>Plant time</span><b id="clock">00:00:00</b></div>
+<div class="seg" id="speeds" role="group" aria-label="Simulation speed"></div>
+<button id="esd">Emergency stop</button></header>
+<style>
+.banner{display:flex;align-items:center;gap:6px 14px;padding:6px 14px;background:var(--card);border-block:1px solid var(--line);flex-wrap:wrap}
+#cnt{display:flex;gap:10px}.cn{display:flex;align-items:center;gap:4px;font:700 18px "Barlow Semi Condensed",Arial,sans-serif;font-variant-numeric:tabular-nums}.cn.zero{color:var(--ink2)}.cn.zero .pri{animation:none}.cn.zero .pri>:first-child{fill:none;stroke:var(--ink2);stroke-width:1.5}.cn.zero .pri text{fill:var(--ink2)}
+#newest{flex:1 1 260px;text-align:left;border:0;background:none;padding:4px 0;min-height:36px;font:500 16px Barlow,Arial,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#newest b{font-weight:700;margin-right:3px}.quiet{color:var(--ink2)}
+#rate{color:var(--ink2);font-size:14px;white-space:nowrap}#rate.hot{color:var(--ink);font-weight:700}#ackall{min-height:38px;padding-block:4px}
+.flood{padding:7px 14px;background:var(--p2);color:#000;font-weight:700}
+.stopband{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;padding:6px 14px;background:var(--p1);color:#fff;font-weight:600}.stopband span{flex:1 1 240px}.stopband button{min-height:38px;background:#fff;color:#000;border-color:#fff}
+.tabs{display:flex;gap:0;padding:6px 14px 0;background:var(--bg)}.tabs button{border-radius:4px 4px 0 0;border-bottom:0;margin-right:-1.5px;min-width:96px}.tabs b{margin-left:6px;font-variant-numeric:tabular-nums}
+@media(max-width:700px){.banner{padding:4px 10px;gap:4px 10px}#newest{order:5;flex-basis:100%;min-height:26px;font-size:15px}#rate{font-size:13px;margin-left:auto}#ackall{min-height:36px;padding-inline:10px}.tabs{order:10;padding:0;border-top:1px solid var(--line);background:var(--panel)}.tabs button{flex:1;min-width:0;border-radius:0;border:0;padding-inline:4px;font-size:15px}}
+</style>
+<div class="banner" role="status" aria-label="Alarm summary"><div id="cnt"></div><button id="newest" aria-label="Newest alarm"></button><span id="rate"></span><button id="ackall">Acknowledge</button></div>
+<div class="flood" id="flood" role="alert" hidden></div>
+<div class="stopband" id="stopband" role="alert" hidden><span id="stoptxt"></span><button id="trip-reset" hidden>Reset furnace trip</button></div>
+<nav class="tabs" aria-label="Screens"><button data-view="overview">Overview</button><button data-view="trends">Trends</button><button data-view="alarms">Alarms<b></b></button><button data-view="tests">Loop tests</button></nav>
+<style>
+.work{flex:1 1 auto;display:grid;grid-template-columns:minmax(0,1fr) 380px;overflow:hidden;border-top:1.5px solid var(--line)}
+.views{overflow:auto;overscroll-behavior:contain}.views>section{padding:14px}.side{border-left:1.5px solid var(--line);display:flex;flex-direction:column;overflow:hidden;background:var(--panel)}
+.views h2,.side h2{font-size:19px;font-weight:700;margin-bottom:8px}.note{color:var(--ink2);font-size:14px;line-height:1.35;margin-top:8px}
+.ktag{font-weight:600;font-size:14px;color:var(--ink2);margin-right:4px}
+.ic{display:inline-flex;width:22px;flex:none}.val{display:inline-flex;align-items:baseline;gap:2px;font-variant-numeric:tabular-nums;white-space:nowrap}.val b{font:700 21px "Barlow Semi Condensed",Arial,sans-serif}.val small{font-size:14px;color:var(--ink2);font-weight:500}.val.big b{font-size:30px}.val .ic{align-self:center}
+.abar{position:relative;height:12px;background:var(--track);border-radius:2px;margin:6px 4px 4px}.abar .band{position:absolute;top:0;bottom:0;background:var(--band)}.abar .lim{position:absolute;top:-2px;bottom:-2px;width:1.5px;background:var(--ink2)}.abar .lim.HH,.abar .lim.LL{width:3px;margin-left:-.75px}
+.abar .spm{position:absolute;top:-5px;bottom:-5px;width:0;border-left:2px dashed var(--ink2);margin-left:-1px}.abar .ptr{position:absolute;top:-4px;bottom:-4px;width:5px;margin-left:-2.5px;background:var(--ink);border-radius:1px}.abar .ptr.p1{background:var(--p1)}.abar .ptr.p2{background:var(--p2)}.abar .ptr.p3{background:var(--p3);outline:1px solid var(--ink)}
+@media(max-width:1099px){.work{grid-template-columns:minmax(0,1fr)}.side{display:contents}.asum{display:none}}
+@media(max-width:700px){.views>section{padding:10px}}
+</style>
+<main class="work">
+<div class="views">
+<style>
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin-bottom:12px}.kpi{display:block;text-align:left;padding:7px 10px 8px;font-weight:500;min-height:0}.kname{display:block;font:500 14px Barlow,Arial,sans-serif;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.kpi .val{margin-top:2px}
+.ovwrap{overflow-x:auto;background:var(--plot);border:1px solid var(--line);border-radius:4px}#ov{display:block;width:100%;min-width:960px;height:auto;font-family:Barlow,Arial,sans-serif}
+#ov .pipe{fill:none;stroke:var(--pipe);stroke-width:2.5}#arr path{fill:var(--pipe)}
+#ov .kit>*{fill:var(--fill);stroke:var(--equip);stroke-width:1.5}#ov .kit .tray,#ov .kit .iface{fill:none;stroke:var(--line);stroke-dasharray:4 4}#ov .kit .stack{fill:var(--fill)}#ov .kit .flame{fill:none;stroke:var(--ink2);stroke-width:1.5}#ov .kit.out .flame{display:none}#ov .kit .fan{fill:var(--card)}
+#ov .hit{cursor:pointer}#ov .hit:hover>:not(text):not(g),#ov .hit:focus-visible>:not(text):not(g){stroke:var(--ink);stroke-width:2.2}#ov .hit:focus{outline:none}#ov .hit.sel>:not(text):not(g){stroke:var(--ink);stroke-width:3.2}
+#ov .vb rect{fill:var(--card);stroke:var(--line)}#ov .vb.alarm rect{stroke:var(--ink);stroke-width:2.4}#ov .vb text{stroke:none}.vtag{font-size:12px;fill:var(--ink2);font-weight:600}.vnum{font-size:15.5px;font-weight:700;fill:var(--ink)}.vunit{font-size:12px;font-weight:500;fill:var(--ink2)}.vmode{font-size:11px;font-weight:700;fill:var(--ink)}
+.lbl,.klbl{font-size:14px;font-weight:600;fill:var(--ink)}.ksub{font-size:12.5px;fill:var(--ink2)}.prod{font-size:14.5px;font-weight:600;fill:var(--ink)}#ov text{pointer-events:none}
+#ov .pump circle{fill:var(--run);stroke:var(--run);stroke-width:1.5}#ov .pump .tri{fill:var(--card);stroke:none}#ov .pump.off circle{fill:var(--card);stroke:var(--equip)}#ov .pump.off .tri{fill:none;stroke:var(--equip);stroke-width:1.5}.ptag{font-size:12px;font-weight:600;fill:var(--ink2)}
+#ov .valve path{fill:var(--card);stroke:var(--equip);stroke-width:1.5}#ov .valve .stem{fill:none}.trip{font-size:17px;font-weight:700;fill:var(--p1)}
+.below{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px;margin-top:12px;align-items:start}@media(max-width:900px){.below{grid-template-columns:minmax(0,1fr)}}
+.tbl{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:4px}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{padding:7px 8px;text-align:left;border-bottom:1px solid var(--grid);white-space:nowrap}th{font-size:14px;color:var(--ink2);font-weight:600}td.n{text-align:right}th.n{text-align:right}tbody tr{cursor:pointer}tbody tr:hover{background:var(--hover)}tr.man td:last-child{font-weight:700}td .ic{vertical-align:-3px}
+@media(max-width:600px){.what-col{display:none}th,td{padding:7px 5px}}
+.trainer{margin-top:12px;padding:12px;background:var(--card);border:1px dashed var(--line);border-radius:4px}.trainer h3{font-size:17px}.trainer div{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+</style>
+<section id="v-overview" aria-label="Unit overview">
+<div class="kpis" id="kpis"></div>
+<div class="ovwrap"><svg id="ov" viewBox="0 0 1180 676" role="group" aria-label="Crude unit overview. Select any item for its faceplate."><defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z"/></marker></defs></svg></div>
+<div class="below">
+<div><h2>Control loops</h2><div class="tbl"><table><thead><tr><th>Tag</th><th class="what-col">Valve</th><th class="n">Reading</th><th class="n">Setpoint</th><th class="n">Valve</th><th>Mode</th></tr></thead><tbody id="loops"></tbody></table></div></div>
+<div><h2>Pumps and compressor</h2><div class="tbl"><table><thead><tr><th>Tag</th><th>Machine</th><th>Now</th></tr></thead><tbody id="pumps"></tbody></table></div>
+<div class="trainer"><h3>Trainer upsets</h3><p class="note">Something to try the alarms on. Press again to put it right. The full faults, with scoring, come in Phase 5.</p><div id="upsets"></div></div></div>
+</div>
+</section>
+<style>
+.tbar{display:flex;flex-wrap:wrap;gap:8px 16px;margin-bottom:10px}#tc{display:block;width:100%;height:clamp(380px,62vh,680px);background:var(--card);border:1px solid var(--line);border-radius:4px;touch-action:pan-y}
+#tread{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:8px;font-variant-numeric:tabular-nums;font-size:15px;min-height:44px}#tread span{color:var(--ink2)}
+</style>
+<section id="v-trends" aria-label="Trends" hidden>
+<div class="tbar"><div class="seg" id="tgroups" role="group" aria-label="Trend group"></div><div class="seg" id="tspan" role="group" aria-label="Time shown"></div></div>
+<canvas id="tc" aria-label="Trend chart"></canvas><div id="tread" aria-live="off"></div>
+</section>
+<style>
+.ahead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:8px}.ahead h2{margin:0 auto 0 0}.seg button .pri{margin-right:5px}
+.arow{display:grid;grid-template-columns:22px 62px minmax(0,1fr) auto;align-items:center;gap:8px;padding:6px 8px;border-bottom:1px solid var(--grid);cursor:pointer;background:var(--card)}.arow:hover{background:var(--hover)}.arow .at{font-variant-numeric:tabular-nums;color:var(--ink2);font-size:14px}.arow .atext{line-height:1.25}.arow .atext small{display:block;color:var(--ink2);font-size:13.5px}
+.arow.fresh .atext{font-weight:600}.arow.gone .atext{color:var(--ink2)}.ack{min-height:36px;padding:3px 10px}.none{padding:12px 8px;color:var(--ink2);background:var(--card)}
+#alist,#jlist{border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.j{display:grid;grid-template-columns:92px 132px minmax(0,1fr);gap:8px;padding:5px 8px;border-bottom:1px solid var(--grid);background:var(--card);font-size:15px}.j .at{font-variant-numeric:tabular-nums;color:var(--ink2)}.j .jk{display:flex;align-items:center;gap:5px;font-weight:600}.j.operator .jk,.j.upset .jk{text-decoration:underline}
+@media(max-width:600px){.arow{grid-template-columns:20px minmax(0,1fr) auto}.arow .at{display:none}.j{grid-template-columns:70px minmax(0,1fr);font-size:14px}.j .jk{grid-column:2}.j>span:last-child{grid-column:1/-1}}
+</style>
+<section id="v-alarms" aria-label="Alarms" hidden>
+<div class="ahead"><h2>Alarm list</h2><div class="seg" id="afilter" role="group" aria-label="Priority"></div><button id="ackall2">Acknowledge all</button></div>
+<ul id="alist"></ul>
+<p class="note">Blinking means new. A hollow shape means the alarm has cleared but nobody has acknowledged it yet. High priority: act within minutes. Medium: within about 15 minutes. Low: this shift.</p>
+<div class="ahead" style="margin-top:20px"><h2>Event journal</h2><div class="seg" id="jfilter" role="group" aria-label="Show"></div></div>
+<ul id="jlist"></ul>
+</section>
+<style>
+#tgrid{display:grid;gap:12px}.tcard{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:10px 12px}.tcard h3{font-size:18px;margin-bottom:6px}.tcard{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 16px}.tcard h3{grid-column:1/-1}
+.tone canvas{display:block;width:100%;height:200px}.tm{font-size:14.5px;line-height:1.3;min-height:3.9em;margin-bottom:4px}.pass{font-weight:700;border:1.5px solid var(--ink);border-radius:3px;padding:0 5px}.fail{font-weight:700;background:var(--p1);color:#fff;border-radius:3px;padding:0 5px}
+@media(max-width:760px){.tcard{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="v-tests" aria-label="Loop tests" hidden>
+<h2>Every control loop, stepped twice</h2><p id="tsum" class="note" style="margin:0 0 12px;max-width:80ch"></p>
+<div id="tgrid"></div>
+</section>
+</div>
+<style>
+.fp{overflow:auto;overscroll-behavior:contain;padding:12px 14px 16px;background:var(--card);border-bottom:1.5px solid var(--line);flex:0 1 auto;max-height:72%;position:relative}
+.fp .x{position:absolute;right:6px;top:6px;width:44px;padding:0;border:0;background:none;font-size:26px}.id{display:inline-block;font-weight:700;font-size:14px;background:var(--ink);color:var(--bg);border-radius:3px;padding:1px 7px 2px;margin-bottom:4px}
+.fp h2{font-size:21px;padding-right:40px;margin:0}.what{font-size:14.5px;color:var(--ink2);margin-top:4px;line-height:1.35}.pvrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;flex-wrap:wrap}
+.entries{margin-top:10px;display:grid;gap:8px}.entry{display:grid;grid-template-columns:44px minmax(60px,1fr) 44px auto;gap:6px}.entry label{grid-column:1/-1;display:flex;justify-content:space-between;font-size:14.5px;color:var(--ink2)}.entry label b{color:var(--ink);font-variant-numeric:tabular-nums}.entry button{padding-inline:6px}.entry .set{padding-inline:14px}.entry.off label{opacity:.6}.pos{font-size:14.5px;color:var(--ink2)}.pos b{color:var(--ink)}
+.mini{margin-top:10px}.mini canvas{display:block;width:100%;height:170px}.fp .seg.span{margin-top:6px}.fp .seg.span button{min-height:36px;padding-block:3px;font-size:14px}
+.fp dl{margin:10px 0 0;display:grid}.fp dl div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:4px 0;border-top:1px solid var(--grid);align-items:baseline}.fp dl div.link{cursor:pointer}.fp dt{color:var(--ink2);font-size:14.5px;line-height:1.2}.fp dt small{display:block;font-size:12.5px}.fp dd{margin:0}.fp dd .val b{font-size:18px}
+.go{margin-top:10px;width:100%;background:var(--ink);color:var(--bg)}.lims{margin-top:10px;font-size:14.5px}.lims summary{cursor:pointer;font-weight:600;padding:6px 0}.lims li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:6px;padding:4px 0;border-top:1px solid var(--grid);line-height:1.3}.lims em{color:var(--ink2);font-style:normal}
+.asum{flex:1 1 auto;overflow:auto;padding:12px 0 0}.fp-open .fp{flex:1 1 auto;max-height:none}.fp-open .asum{flex:0 0 30%}.asum h2{padding:0 14px}.asum .arow{grid-template-columns:22px 62px minmax(0,1fr) auto;font-size:15px}
+@media(max-width:1099px){.fp{position:fixed;left:8px;right:8px;bottom:8px;max-height:min(78%,640px);z-index:20;border:1.5px solid var(--ink);border-radius:6px;box-shadow:0 6px 0 rgba(0,0,0,.18)}}
+@media(min-width:620px) and (max-width:1099px){.fp{left:auto;width:420px;top:8px;bottom:8px;max-height:none}}
+@media(max-width:700px){.fp{bottom:54px}}
+</style>
+<aside class="side" aria-label="Faceplate and alarms">
+<section class="fp" id="fp" aria-label="Faceplate" hidden></section>
+<section class="asum"><h2>Alarms</h2><ul id="aside-list"></ul></section>
+</aside>
+</main>
+<style>
+#toast{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);z-index:40;background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:4px;max-width:calc(100% - 32px);font-weight:600}#toast[hidden]{display:none}
+dialog{border:3px solid var(--ink);border-radius:6px;background:var(--card);color:var(--ink);max-width:440px;padding:18px}dialog::backdrop{background:rgba(0,0,0,.45)}dialog h2{font-size:22px}dialog p{margin-top:8px}dialog .acts{display:flex;gap:10px;margin-top:16px;justify-content:flex-end;flex-wrap:wrap}#esd-go{background:var(--ink);color:var(--bg);border:3px solid var(--ink)}
+</style>
+<div id="toast" role="alert" hidden></div>
+<dialog id="esd-dlg" aria-labelledby="esd-h"><h2 id="esd-h">Emergency stop the crude unit?</h2><p>This stops the crude charge pump and trips the furnace. Columns, pumps and controllers carry on as they are, so you will see the unit run down.</p><p class="note">To restart: release the stop, wait for crude flow to come back, then reset the furnace trip.</p><div class="acts"><button id="esd-no">Cancel</button><button id="esd-go">Stop the unit</button></div></dialog>
+<script>{
+/*ENGINE*/
+const plant = createPlant(BASIS, TAGS);
+const alarms = createAlarms(t => plant.read(t), ALARMS);
+const recTags = [...plant.readings().filter(t => t !== 'TIME'), ...plant.loops().flatMap(l => [l, l + '.SP', l + '.POS'])];
+const rec = createRecorder(t => plant.read(t), recTags);
+for (let i = 0; i < 1800; i++) { plant.step(1); alarms.check(); rec.record(); }       // half an hour of history, so trends open with something to show
+const room = startControlRoom({ plant, alarms, rec, room: ROOM, tags: TAGS, alarmData: ALARMS, map: MAP, tests: LOOPTESTS });
+const hot = window.claude?.hot; hot?.snapshot?.(() => ({ view: document.querySelector('.tabs [aria-current=true]')?.dataset.view }));
+const boot = d => { if (d?.view) room.show(d.view); };
+hot?.ready ? hot.ready(boot) : boot(hot?.data);
+}</script>
+</body>
+</html>

@@ -97,10 +97,10 @@ export function createPlant(basis, tagList) {
   const loopDefs = () => {
     const f = (id, sp, hi, kp, ti, act, out, x = {}) => makeLoop({ id, sp, lo: 0, hi, kp, ti, act, out, stroke: 12, fail: 'closed', ...x });
     return [
-      f('FC-101', D.feedM3h, 900, 0.4, 12, -1, 60, { fail: 'open' }),
+      f('FC-101', D.feedM3h, 900, 2, 8, -1, 60, { fail: 'open' }),
       f('TC-120', D.furnaceOutC, 500, 3, 240, -1, 60),
       f('PC-130', D.topBara - ATM, 4, 4, 240, 1, 55, { fail: 'open' }),
-      f('TC-130', D.topC, 200, 3, 1200, 1, 50, { fail: 'open' }),
+      f('TC-130', D.topC, 200, 3, 600, 1, 50, { fail: 'open' }),
       f('LC-140', 50, 100, 1.5, 900, 1, 50),
       f('LC-134', 50, 100, 1.5, 600, 1, 50),
       f('FC-131', D.keroseneKgh / 1000, 63.2 * 2, 0.4, 12, -1, 50),
@@ -110,7 +110,7 @@ export function createPlant(basis, tagList) {
       f('FC-136', D.bottomSteamKgh / 1000, 8, 0.4, 12, -1, 50),
       f('FC-137', D.dieselSteamKgh / 1000, 4, 0.4, 12, -1, 50),
       f('FC-110', 33, 66, 0.4, 12, -1, 50),
-      f('LC-110', 50, 100, 1.5, 900, 1, 50),
+      f('LC-110', 50, 100, 8, 1500, 1, 50),
     ];
   };
   const PUMPS = ['P-101', 'P-102', 'P-103', 'P-104', 'P-105', 'P-106', 'P-107', 'P-108'];
@@ -275,5 +275,7 @@ export function createPlant(basis, tagList) {
     try { f[1](v); return ''; } catch (e) { return e.message; }
   }
   start();
-  return { start, step, set, read, tags: () => tagList, loops: () => Object.keys(L), pumps: () => PUMPS.slice(), commands: () => Object.keys(cmd), readings: () => Object.keys(live), tripReason: () => s.trip, design: C };
+  // read-only facts about one loop, for faceplates
+  const loop = id => { const l = L[id]; return l && { lo: l.lo, hi: l.hi, kp: l.kp, ti: l.ti, act: l.act, fail: l.fail, stroke: l.stroke }; };
+  return { start, step, set, read, loop, tags: () => tagList, loops: () => Object.keys(L),pumps: () => PUMPS.slice(), commands: () => Object.keys(cmd), readings: () => Object.keys(live), tripReason: () => s.trip, design: C };
 }
