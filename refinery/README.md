@@ -48,6 +48,7 @@ Control loops take `.SP`, `.MODE` (auto or manual), `.OUT` (valve, manual only) 
 | `engine/treating.js` | The treating units: gas plant, three treaters, reformer, hydrogen header, sulphur recovery |
 | `engine/treating-faults.js` | Their seven faults |
 | `data/*-b.json` | The treating units' own tags, map, drawings, control room, alarms, faults and missions, in the same shape as the crude unit's |
+| `screens/guide.js`, `data/guide.json` | The guided path for newcomers |
 | `screens/treating.js` | Their overview drawing and key figures, and the live units on the refinery map |
 | `data/design-basis.json` | Design basis |
 | `data/tags.json` | **The one tag list:** names, explanations, readings and where each is measured |
@@ -139,7 +140,7 @@ Control loops take `.SP`, `.MODE` (auto or manual), `.OUT` (valve, manual only) 
 - **Sizes out.** "Send to the plant" calls `plant.fit`, which checks the size. The page listens only to the frame it opened, and the frames are sandboxed.
 - **The simulators are copies.** Your originals are never edited. `build.mjs` copies each one, makes the changes listed in `machines/manifest.mjs`, and stops if one no longer fits.
 - **Where the sources are.** Pump, exchanger, PSV and line sizing are in `machines/src/`, copied from your artifacts. They end in `.html.txt` so that GitHub Pages does not serve them as live pages; the build reads them as they are. The compressor and breather valve come from `../compressor` and `../breather-valve`. If you update an artifact, save its new HTML over the copy, check the changes in `machines/manifest.mjs` still fit, and update its `sha256` there. If a source is missing, the build says SKIPPED and everything else still works.
-- **Publishing.** The page needs its simulators beside it: `training.html` as `index.html`, and `machines/*.html` in a `machines` folder.
+- **Publishing.** The page needs its simulators beside it: `start.html` as `index.html`, and `machines/*.html` in a `machines` folder.
 
 ### What a size does in the plant
 
@@ -188,6 +189,14 @@ Control loops take `.SP`, `.MODE` (auto or manual), `.OUT` (valve, manual only) 
 - While circulating, the oil going round is treated as fresh crude. Mass balances; its composition is not tracked.
 - Trays drying out, damaged trays and quality are simple rules, not tray-by-tray results. All damage limits are plain training values. Have a process engineer review them with the design basis.
 - A 10-minute loss of crude flow now cokes the tubes, so the Phase 1 restart test uses 3 minutes instead of 10.
+
+## The guided path
+
+- **Why.** The page showed everything at once, and a newcomer could not tell where to begin. The guided path shows one next step and only what that step needs. No lesson, rule or test was removed.
+- **`start.html` is the page to publish,** as `index.html`. It is `training.html` opening on the guided path. The choice between the path and everything is kept in the browser as `training-guide`.
+- **`data/guide.json`** holds the order, and for each lesson what it teaches, the words it needs, what to remember, and the items that light up. `screens/guide.js` decides what is on show.
+- **Hidden in a lesson:** menus, area switch, clock, key figures, alarm summary, manual mode. A drill or the start-up shows the whole control room. The clock runs fast by itself while a lesson waits.
+- **`tests/guide.mjs`** plays the 18 basic lessons one after another on a computer and a phone, using only what is on show.
 
 ## The treating units
 

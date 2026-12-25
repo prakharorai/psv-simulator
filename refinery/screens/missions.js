@@ -67,32 +67,32 @@ export function startMissions(E) {
   const show = (...k) => { box.replaceChildren(...k.flat().filter(Boolean)); box.scrollTop = 0; E.shape(); };
   const btn = (textContent, onclick, className = '') => el('button', { textContent, onclick, className });
   const PH = [['predict', 'Predict'], ['try', 'Try'], ['explain', 'Explain']];
-  const head = m => el('div', { className: 'mhead' }, el('button', { className: 'back', textContent: '‹ All missions', onclick: list }), el('h2', { textContent: m.name }), el('ol', { className: 'phases' }, ...PH.map(([k, n]) => el('li', { className: run.s.phase === k ? 'now' : PH.findIndex(p => p[0] === k) < PH.findIndex(p => p[0] === run.s.phase) ? 'past' : '', textContent: n }))));
+  const head = m => el('div', { className: 'mhead' }, el('button', { className: 'back', textContent: E.guide?.on() ? '‹ My path' : '‹ All missions', onclick: list }), el('h2', { textContent: m.name }), el('ol', { className: 'phases' }, ...PH.map(([k, n]) => el('li', { className: run.s.phase === k ? 'now' : PH.findIndex(p => p[0] === k) < PH.findIndex(p => p[0] === run.s.phase) ? 'past' : '', textContent: n }))));
 
   function list() {
-    run = null; E.mode('list');
-    show(el('div', { className: 'mhead' }, el('h2', { textContent: 'Missions' }), el('p', { className: 'sum', textContent: `${total()} of ${data.missions.length * 2} points. One for a right prediction, one for finding your own way. ${E.scored || 'Levels 5 and 6 are scored'} out of 10 each.` })),
+    run = null; if (E.guide?.home()) return; E.mode('list');
+    show(E.guide?.invite(), el('div', { className: 'mhead' }, el('h2', { textContent: 'Missions' }), el('p', { className: 'sum', textContent: `${total()} of ${data.missions.length * 2} points. One for a right prediction, one for finding your own way. ${E.scored || 'Levels 5 and 6 are scored'} out of 10 each.` })),
       ...levels(l => l < 5), ...(E.more?.() || []), ...levels(l => l > 6));
   }
   const levels = pass => { const up = nextUp(); return data.levels.filter(l => pass(l.level)).map(l => el('section', { className: 'lvl' }, el('h3', { textContent: `Level ${l.level}: ${l.name.toLowerCase()}` }), el('p', { textContent: l.aim }), el('ul', {}, ...data.missions.filter(m => m.level === l.level).map(m => el('li', {}, el('button', { className: 'mbtn' + (m === up ? ' up' : ''), onclick: () => start(m.id) }, el('span', { textContent: m.name }), el('span', { className: 'pt', ariaLabel: done[m.id] ? `${pts(m.id)} of 2 points` : 'Not done yet' }, el('i', { className: done[m.id]?.p ? 'on' : done[m.id] ? 'off' : '' }), el('i', { className: done[m.id]?.t ? 'on' : done[m.id] ? 'off' : '' })))))))); };
-  function start(id) { hint = ''; shown = -1; const m = data.missions.find(x => x.id === id); run = createRun(m, reg, read, loops(), E.io); predict(); }
+  function start(id) { hint = ''; E.guide?.lesson(data.missions.find(x => x.id === id)); shown = -1; const m = data.missions.find(x => x.id === id); run = createRun(m, reg, read, loops(), E.io); predict(); }
   function predict() {
     const m = run.m, s = run.s; E.mode('full');
     const go1 = btn('Lock in my prediction', () => { if (runs(m)) E.normal(m); run.begin(); E.arrive(m); attempt(); }, 'go'); go1.disabled = s.picked === null;
-    show(head(m), el('p', { textContent: m.intro }), el('p', { className: 'q', id: 'mq', textContent: m.ask.q }),
+    show(head(m), el('p', { textContent: m.intro }), E.guide?.words(m), el('p', { className: 'q', id: 'mq', textContent: m.ask.q }),
       el('div', { className: 'opts', role: 'radiogroup', 'aria-labelledby': 'mq' }, ...m.ask.options.map((o, i) => el('button', { role: 'radio', ariaChecked: 'false', textContent: o.text, onclick: e => { run.predict(i); for (const b of e.currentTarget.parentNode.children) b.setAttribute('aria-checked', String(b === e.currentTarget)); go1.disabled = false; } }))),
       go1, m.size ? el('p', { className: 'note', textContent: 'Locking in puts the plant back to normal running, with the size this mission starts from.' }) : m.watch ? el('p', { className: 'note', textContent: 'Locking in puts the plant back to normal running, so that only your change shows.' }) : el('p', { className: 'note', textContent: 'A wrong guess costs nothing but the point. It is how you find out what to look at.' }));
   }
   function attempt() {
     const m = run.m, s = run.s; live = []; if (s.phase === 'explain') return explain(); E.mode('try'); if (s.trial) return trying();
-    if (shown !== s.step) { shown = s.step; hint = ''; if (run.step().do === 'tap' && run.step().screen === 'machines') E.shutMachine(); }           // so that the plant's numbers are fetched afresh
-    const q = run.step(), n = m.steps.length, fb = el('p', { className: 'fb', role: 'status' }), kids = [head(m), el('p', { className: 'stepn', textContent: `Step ${s.step + 1} of ${n}` }), el('p', { className: 'task', textContent: q.text.replace(/(\d) (°C|t\/h|m³\/h)/g, '$1\u00a0$2') }), fb];
+    if (shown !== s.step) { shown = s.step; if (E.guide?.on() && runs(m)) E.setSpeed(run.step().do === 'wait' ? 600 : 1); hint = ''; if (run.step().do === 'tap' && run.step().screen === 'machines') E.shutMachine(); }           // so that the plant's numbers are fetched afresh
+    const q = run.step(), n = m.steps.length, fb = el('p', { className: 'fb', role: 'status' }), kids = [head(m), el('p', { className: 'stepn', textContent: `Step ${s.step + 1} of ${n}` }), el('p', { className: 'task', textContent: q.text.replace(/(\d) (°C|t\/h|m³\/h)/g, '$1\u00a0$2') }), E.guide?.tip(q), fb];
     if (q.do === 'test') kids.push(btn(q.go, () => { run.startTest(); E.setSpeed(q.speed); go(q.screen, q.at); attempt(); }, 'go'));
     else if (q.do === 'size') { const b = btn(`Open ${q.tag}`, () => go('machines', q.tag, s.size), 'go'), f = () => { b.hidden = E.screen() === 'machines' && E.machine() === q.tag; }; f(); live.push(f); kids.push(b); }
     else if (E.elsewhere?.(q)) kids.push(btn('Open the crude unit’s control room', () => go(q.screen, q.tag), 'go'));
     else if (E.screen() !== q.screen) kids.push(btn({ map: 'Open the map', drawings: 'Open the drawings', control: 'Open the control room', machines: 'Open the machine room' }[q.screen], () => { E.toScreen(q.screen); attempt(); }, 'go'));
-    const watch = m.watch && !m.size ? table(false) : null;
-    kids.push(q.do === 'wait' ? el('div', { className: 'wait' }, el('div', { className: 'pbar' }, el('i')), el('span')) : null, watch, el('div', { className: 'acts' }, /wait|test/.test(q.do) ? null : q.do === 'size' ? btn('Give me a hint', () => { run.help(); hint = m.size.hint; refreshTry(); }) : btn('Show me', () => { run.help(); if (q.do === 'set') go('control', q.tag); else if (q.do === 'taps') go(q.screen, q.want.find(w => !s.found.includes(w)), 'pid'); else go(q.screen, q.want, q.sheet); }), runs(m) ? btn('Start again', () => { E.normal(); start(m.id); }) : null));
+    const watch = m.watch && !m.size && !(E.guide?.on() && q.do === 'set') ? table(false) : null;
+    kids.push(q.do === 'wait' ? el('div', { className: 'wait' }, el('div', { className: 'pbar' }, el('i')), el('span')) : null, watch, el('div', { className: 'acts' }, /wait|test/.test(q.do) ? null : q.do === 'size' ? btn('Give me a hint', () => { run.help(); hint = m.size.hint; refreshTry(); }) : btn('Show me', () => { run.help(); if (q.do === 'set') go('control', q.tag); else if (q.do === 'taps') go(q.screen, q.want.find(w => !s.found.includes(w)), 'pid'); else go(q.screen, q.want, q.sheet); }), runs(m) ? btn('Start again', () => { E.normal(); start(m.id); }) : null), q.do === 'tap' && q.screen === 'map' ? E.guide?.card() : null);
     show(...kids); refreshTry();
   }
   // ---------- a test running, and what it showed ----------
@@ -128,15 +128,15 @@ export function startMissions(E) {
     return el('table', { className: 'ba' + (two ? ' two' : '') }, el('thead', {}, el('tr', {}, el('th', { textContent: end ? 'What changed' : 'Watch' }), el('th', { textContent: 'Before' }), ...cols.map((_, i) => el('th', { textContent: !end ? 'Now' : two ? (m.cols || ['Feed only', 'Draws too'])[i] : 'After' })))), el('tbody', {}, ...m.watch.map(row)));
   }
   function explain() {
-    const m = run.m, ok = run.right(), sc = run.score(), was = done[m.id]; E.mode('full'); if (!was || sc.p + sc.t > was.p + was.t) { done[m.id] = sc; keep(); }
+    const m = run.m, ok = run.right(), sc = run.score(), was = done[m.id]; if (E.guide?.on() && runs(m)) E.setSpeed(1); E.mode('full'); if (!was || sc.p + sc.t > was.p + was.t) { done[m.id] = sc; keep(); }
     const i = data.missions.indexOf(m), nx = data.missions[i + 1], opt = m.ask.options[run.s.picked];
     show(head(m), el('div', { className: 'verdict' + (ok ? ' ok' : '') }, el('b', { textContent: ok ? 'Your prediction was right.' : 'Not what you predicted.' }), el('p', {}, `You said: “${opt.text}”. `, ok ? '' : opt.why), ok ? '' : el('p', { textContent: `The answer: “${m.ask.options[m.ask.answer].text}”.` })),
-      m.size && s0().trial ? [el('p', { className: 'kept', textContent: `You kept ${SIZED[m.size.tag].say(s0().size)}${s0().tries > 1 ? `, on try ${s0().tries}` : ''}.` })] : null, s0().trial ? trialTable(m.steps.find(q => q.do === 'test'), s0().trial.rows) : null, m.watch && !m.size ? table(true) : null, el('h3', { textContent: 'Why' }), ...m.explain.map(t => el('p', { textContent: fill(t) })),
+      E.guide?.remember(m), m.size && s0().trial ? [el('p', { className: 'kept', textContent: `You kept ${SIZED[m.size.tag].say(s0().size)}${s0().tries > 1 ? `, on try ${s0().tries}` : ''}.` })] : null, s0().trial ? trialTable(m.steps.find(q => q.do === 'test'), s0().trial.rows) : null, m.watch && !m.size ? table(true) : null, el('h3', { textContent: 'Why' }), ...m.explain.map(t => el('p', { textContent: fill(t) })),
       el('p', { className: 'note', textContent: `${sc.p + sc.t} of 2 points: ${sc.p ? 'prediction right' : 'prediction missed'}, ${m.size ? (sc.t ? 'right size first time' : run.s.trial?.grade === 'big' ? 'bigger than it needs' : run.s.tries > 1 ? `${run.s.tries} tries to size it` : 'used a hint') : sc.t ? 'found without help' : 'used “Show me”'}.` }),
-      el('div', { className: 'acts' }, nx && E.startUp && m.level < 5 && nx.level > 6 ? btn('On to level 5: start-up', () => E.startUp(), 'go') : nx ? btn(nx.level > m.level ? `On to level ${nx.level}` : 'Next mission', () => start(nx.id), 'go') : btn('All missions', list, 'go'), btn('Do it again', () => start(m.id))));
+      el('div', { className: 'acts' }, ...(E.guide?.onward(m) || [nx && E.startUp && m.level < 5 && nx.level > 6 ? btn('On to level 5: start-up', () => E.startUp(), 'go') : nx ? btn(nx.level > m.level ? `On to level ${nx.level}` : 'Next mission', () => start(nx.id), 'go') : btn('All missions', list, 'go')]), btn('Do it again', () => start(m.id))));
   }
   return {
-    list, start, current: () => run, tap(screen, tag, sheet) { if (!run) return; const n = run.s.step, r = run.tap(screen, tag, sheet); if (!r) return; if (run.s.step !== n || run.s.phase !== 'try') attempt(); else refreshTry(); },
+    list, start, done: id => !!done[id], current: () => run, tap(screen, tag, sheet) { if (!run) return; const n = run.s.step, r = run.tap(screen, tag, sheet); if (!r) return; if (run.s.step !== n || run.s.phase !== 'try') attempt(); else refreshTry(); },
     tick() { if (!run || run.s.phase !== 'try') return; const n = run.s.step; run.tick(); if (run.s.step !== n || run.s.phase !== 'try') attempt(); else refreshTry(); }, moved() { if (run?.s.phase === 'try') attempt(); },
     sent(tag, size) { if (run?.sent(tag, size)) attempt(); }, second() { if (!run?.second()) return false; E.setSpeed(1); attempt(); return true; }, startTest: () => run?.startTest(),
     state: () => (run ? { id: run.m.id, phase: run.s.phase } : null),

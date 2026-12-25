@@ -36,6 +36,7 @@ const REL = { A: 'Running now', on: 'Running now', B: 'Opens in Release B', C: '
 function open(tag) {
   hinted = true; $('hint').hidden = true;
   if (!tag) { if (trace) return stage(); pop.hidden = true; live = []; return; }
+  if (E.quiet?.()) { pop.hidden = true; live = []; return map.redraw(); }                 // a lesson says it in its own panel
   const o = map.get(tag); side(o); const head = [el('span', { className: 'id', textContent: tag }), o.rel ? el('span', { className: 'rel', textContent: REL[o.rel] }) : '', el('h2', { textContent: o.name }), el('p', { textContent: o.what })];
   if (o.into) fill(...head, () => list(o.read), el('button', { className: 'go', textContent: 'Go into the treating units', onclick: () => { map.pick(null); E.into(o.into); } }), el('p', { className: 'note', textContent: 'Read live from this unit, which runs on what the crude unit is making now.' }));
   else if (o.icon) { const come = map.streams.filter(s => s.to === tag), gone = map.streams.filter(s => s.from === tag), nm = t => map.get(t).name; fill(...head, () => flows([...come.map(s => [`In: ${s.name.toLowerCase().replace('lpg', 'LPG')}`, `${s.tag}, from ${nm(s.from).toLowerCase()}`, s.flow]), ...gone.map(s => [`Out: ${s.name.toLowerCase().replace('lpg', 'LPG')}`, `${s.tag}, to ${nm(s.to).replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase())}`, s.flow])]), el('p', { className: 'note', textContent: 'These are the crude unit’s live flows times the yields in the build plan. The unit itself is not simulated yet.' })); }

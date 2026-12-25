@@ -9,7 +9,7 @@ export function startDrillPanel(E) {
   const keep = (id, r) => { const w = done[id]; if (!w || r.points > w.p) done[id] = { p: r.points, g: r.grade }; try { localStorage.setItem(KEY, JSON.stringify(done)); } catch { /* private window */ } };
   let run = null, kind = '', def = null, order = [], sig = '', named = null, slowed = 0;
   const btn = (textContent, onclick, className = '') => el('button', { textContent, onclick, className }), show = (...k) => { box.replaceChildren(...k.flat().filter(Boolean)); E.shape(); }, low = s => s.replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase());
-  const back = () => el('button', { className: 'back', textContent: '‹ All missions', onclick: () => { leave(); E.list(); } });
+  const back = () => el('button', { className: 'back', textContent: E.guide?.on() ? '‹ My path' : '‹ All missions', onclick: () => { leave(); E.list(); } });
   const leave = () => { if (run && run.s.phase !== 'over') { run = null; E.normal(); } run = null; kind = ''; E.trainer(true); };
   const pts = id => el('span', { className: 'best', textContent: done[id] ? `${done[id].p} of 10` : '' });
 
@@ -25,7 +25,7 @@ export function startDrillPanel(E) {
 
   // ---------- a fault drill ----------
   function intro(d, hidden) {
-    leave(); def = d; kind = ''; const n = ORDER.indexOf(d) + 1; E.mode('full');
+    leave(); E.guide?.drill(); def = d; kind = ''; const n = ORDER.indexOf(d) + 1; E.mode('full');
     show(el('div', { className: 'mhead' }, back(), el('h2', { textContent: hidden ? 'Surprise drill' : `Drill ${n}` })), el('p', { textContent: `${E.units || 'The unit is'} running normally. Soon one thing will break. You are the operator on shift.` }),
       el('ul', { className: 'plain' }, ...['Watch the alarms and the trends. The first alarm usually says more than the next ten.', 'Act in the control room: setpoints, valves, pumps, or the emergency stop.', 'Name what failed as soon as you are sure.'].map(t => el('li', { textContent: t }))),
       el('p', { className: 'note', textContent: 'Speed the clock up while nothing is happening. It drops back to 1× by itself when an important alarm comes in.' }), btn('Start the shift', () => begin(d, hidden), 'go'));
@@ -57,7 +57,7 @@ export function startDrillPanel(E) {
   // ---------- the start-up: put the stages in order, then do it ----------
   const mixed = !startup ? [] : [5, 2, 7, 0, 4, 1, 6, 3].map(i => startup.stages[i]);
   function introStart() {
-    leave(); order = []; E.mode('full'); const paint = () => {
+    leave(); E.guide?.drill(); order = []; E.mode('full'); const paint = () => {
       const go1 = btn('Lock in my order and start cold', beginStart, 'go'); go1.disabled = order.length < startup.stages.length;
       show(el('div', { className: 'mhead' }, back(), el('h2', { textContent: 'Start up from cold' })), el('p', { textContent: 'The crude unit is empty and at 30 °C. The column is full of air and every pump is stopped. About nine hours of plant time from now it should be making on-spec products.' }), el('p', { className: 'q', textContent: 'First, a prediction. Tap the eight stages in the order you would do them.' }),
         el('div', { className: 'opts ord' }, ...mixed.map(g => { const k = order.indexOf(g.id), b = btn('', () => { if (k >= 0) order.splice(k); else order.push(g.id); paint(); }); b.append(el('i', { textContent: k < 0 ? '' : k + 1 }), el('span', {}, el('b', { textContent: g.name }), el('small', { textContent: g.short }))); b.setAttribute('aria-pressed', String(k >= 0)); return b; })), go1, el('p', { className: 'note', textContent: 'Tap a numbered stage to take it and the ones after it back.' }));
@@ -76,7 +76,7 @@ export function startDrillPanel(E) {
     const t = run.s.endAt ? 'Damage is done. Five more minutes on the clock, then the debrief.' : w ? `${run.list[i].check.map(c => c[0]).filter((x, k, a) => a.indexOf(x) === k).slice(0, 3).map(x => `${x} ${plant.read(x).toFixed(reg.reading(x)?.digits ?? 0)}`).join(', ')}.${E.speed() < 100 ? ' Speed up at the top.' : ''}` : ''; if (s.textContent !== t) s.textContent = t; s.classList.toggle('bad', !!run.s.endAt);
   }
   return {
-    sections, intro, introStart, showAll, begin, beginStart, setOrder: o => { order = o; }, ORDER, active: () => !!run, run: () => run, live,
+    done: id => !!done[id], sections, intro, introStart, showAll, begin, beginStart, setOrder: o => { order = o; }, ORDER, active: () => !!run, run: () => run, live,
     // after every simulated second. Returns true when the clock should stop for the learner
     second() {
       if (!run) return false; if (run.tick()) { over(); return true; }

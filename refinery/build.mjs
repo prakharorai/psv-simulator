@@ -7,7 +7,7 @@ const ENGINE = ['engine/crude.js', 'engine/units.js', 'engine/controls.js', 'eng
 const bare = f => R(f).replace(/^import .*$/gm, '').replace(/^export \{.*$/gm, '').replace(/^export (const|function|class)/gm, '$1');
 // sizes.js has many short names of its own, so on a page it is kept behind a wall and hands out only what plant.js asks for
 const wanted = R('engine/plant.js').match(/import \{([^}]*)\} from '\.\/sizes\.js'/)[1].trim(), shut = (f, out) => `const { ${out} } = (() => {\n${[].concat(f).map(bare).join('\n')}\nreturn { ${out} };\n})();`;
-const WALLED = { 'engine/sizes.js': wanted, 'screens/machine-room.js': 'startMachineRoom', 'screens/treating.js': 'TREATING, treatingStatus, withTreating' };
+const WALLED = { 'engine/sizes.js': wanted, 'screens/machine-room.js': 'startMachineRoom', 'screens/treating.js': 'TREATING, treatingStatus, withTreating', 'screens/guide.js': 'startGuide' };
 function page(out, shell, scripts, data, shells = {}) {
   const js = scripts.map(f => `// ===== ${f} =====\n` + (f === 'engine/treating.js' ? shut(['engine/treating-faults.js', f], 'createTreating') : WALLED[f] ? shut(f, WALLED[f]) : bare(f))).join('\n');
   const safe = s => s.replace(/</g, '\\u003c'), json = Object.entries(data).map(([k, f]) => `const ${k} = ${JSON.stringify(JSON.parse(R(f)))};`).join('\n'), inner = Object.keys(shells).length ? `\nconst SHELLS = ${JSON.stringify(shells)};` : '';
@@ -23,10 +23,13 @@ const DATA = { BASIS: 'data/design-basis.json', TAGS: 'data/tags.json' };
 page('index.html', 'screens/values.html', [...ENGINE, 'tests/checks.js'], { ...DATA, RESULTS: 'tests/results.json' });
 page('control-room.html', 'screens/control-room.html', [...ENGINE, 'engine/tags.js', 'engine/alarms.js', 'screens/trends.js', 'screens/control-room.js'], { ...DATA, ...FAULTDATA, ALARMS: 'data/alarms.json', ROOM: 'data/control-room.json', MAP: 'data/plant-map.json', LOOPTESTS: 'tests/loop-results.json' });
 page('map.html', 'screens/map.html', [...ENGINE, 'engine/tags.js', 'screens/map.js', 'screens/map-page.js'], { ...DATA, MAP: 'data/plant-map.json' });
-page('training.html', 'screens/training.html', [...ENGINE, 'engine/tags.js', 'engine/alarms.js', 'screens/trends.js', 'screens/map.js', 'screens/map-page.js', 'screens/drawings.js', 'screens/control-room.js', 'screens/machine-room.js', 'screens/missions.js', 'screens/drills.js', 'screens/startup.js', 'screens/debrief.js', 'screens/drill-panel.js', 'screens/treating.js'],
-  { ...DATA, ...FAULTDATA, STARTUP: 'data/startup.json', FAULTTESTS: 'tests/fault-results.json', STARTTESTS: 'tests/startup-results.json', ALARMS: 'data/alarms.json', ROOM: 'data/control-room.json', MAP: 'data/plant-map.json', DRAWINGS: 'data/drawings.json', MISSIONS: 'data/missions.json', LOOPTESTS: 'tests/loop-results.json',
+page('training.html', 'screens/training.html', [...ENGINE, 'engine/tags.js', 'engine/alarms.js', 'screens/trends.js', 'screens/map.js', 'screens/map-page.js', 'screens/drawings.js', 'screens/control-room.js', 'screens/machine-room.js', 'screens/missions.js', 'screens/drills.js', 'screens/startup.js', 'screens/debrief.js', 'screens/drill-panel.js', 'screens/treating.js', 'screens/guide.js'],
+  { ...DATA, ...FAULTDATA, GUIDE: 'data/guide.json', STARTUP: 'data/startup.json', FAULTTESTS: 'tests/fault-results.json', STARTTESTS: 'tests/startup-results.json', ALARMS: 'data/alarms.json', ROOM: 'data/control-room.json', MAP: 'data/plant-map.json', DRAWINGS: 'data/drawings.json', MISSIONS: 'data/missions.json', LOOPTESTS: 'tests/loop-results.json',
     TAGSB: 'data/tags-b.json', MAPB: 'data/plant-map-b.json', DRAWINGSB: 'data/drawings-b.json', ALARMSB: 'data/alarms-b.json', ROOMB: 'data/control-room-b.json', DRILLSB: 'data/faults-b.json', MISSIONSB: 'data/missions-b.json', FAULTTESTSB: 'tests/fault-results-b.json', LOOPTESTSB: 'tests/loop-results-b.json' },
   { map: boxed('screens/map.html'), drawings: boxed('screens/drawings.html'), control: boxed('screens/control-room.html'), machines: R('screens/machine-room.html') });
+
+// The same page, opening on the guided path. This is the one to publish
+fs.writeFileSync(new URL('start.html', import.meta.url), R('training.html').replace('<html lang="en">', '<html lang="en" data-guide="on">'));
 
 // Your simulators, each on a page of its own that the training page opens in a frame. Their sources are listed in machines/manifest.mjs
 export function buildMachine(name) {

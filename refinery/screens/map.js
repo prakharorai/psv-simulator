@@ -208,7 +208,7 @@ export function createMap(eye, D, el, on = {}) {
   function words() { let ch = false; for (const t of tagsOf) if (t.val) { const s = t.val(); if (s !== t.txt) { t.txt = s; t.v.textContent = s; ch = true; } } for (const t of tagsOf) if (!t.w || ch) { t.w = t.e.offsetWidth || t.w; t.h = t.e.offsetHeight || t.h; } if (ch) tags(); }
   const scr = (x, y) => [(x - cx) * k + W / 2, (y - cy) * k + H / 2];
   function tags() {
-    const used = [], far = k < FAR, room = k > .72; if (room !== roomy) { roomy = room; el.tags.classList.toggle('roomy', room); for (const t of tagsOf) if (t.e.classList.contains('brief')) t.w = t.e.offsetWidth; } for (const [x, y, w, h] of el.keep?.() || []) used.push([x, y, x + w, y + h]);
+    const used = [], far = k < FAR && !spot, room = k > .72; if (room !== roomy) { roomy = room; el.tags.classList.toggle('roomy', room); for (const t of tagsOf) if (t.e.classList.contains('brief')) t.w = t.e.offsetWidth; } for (const [x, y, w, h] of el.keep?.() || []) used.push([x, y, x + w, y + h]);
     for (const t of tagsOf.slice().sort((a, b) => ((b.o.tag === (stop || sel)) - (a.o.tag === (stop || sel))) || a.pr - b.pr)) {
       let show = false, s = t.e.style; const me = t.o.tag === (stop || sel);
       if (t.pr < 0) { // block names, centred in their block
@@ -236,7 +236,7 @@ export function createMap(eye, D, el, on = {}) {
   }
   function hit(sx, sy) {
     const x = (sx - W / 2) / k + cx, y = (sy - H / 2) / k + cy, m = Math.max(4, 7 / k), on = (b, g) => x > b[0] - g && x < b[0] + b[2] + g && y > b[1] - g && y < b[1] + b[3] + g, vis = o => !trace || trace.has(o.tag);
-    if (k >= FAR) { if (k > .34) for (const v of valves) if (vis(v) && on(v.box, Math.min(m, 9))) return v.tag; for (const i of kit) if (vis(i) && on(i.kind === 'furnace' ? [i.box[0], 500, 170, 380] : i.kind === 'psv' ? [i.box[0], i.box[1] - 30, i.box[2], 82] : i.box, 2)) return i.tag; let b = [Math.max(12, 13 / k), null]; for (const l of lines) if (vis(l)) { const d = l.r.near(x, y)[0] - l.w / 2; if (d < b[0]) b = [d, l.tag]; } if (b[1]) return b[1]; for (const i of kit) if (vis(i) && on(i.box, m)) return i.tag; }
+    if (k >= FAR || spot) { if (k > .34) for (const v of valves) if (vis(v) && on(v.box, Math.min(m, 9))) return v.tag; for (const i of kit) if (vis(i) && on(i.kind === 'furnace' ? [i.box[0], 500, 170, 380] : i.kind === 'psv' ? [i.box[0], i.box[1] - 30, i.box[2], 82] : i.box, 2)) return i.tag; let b = [Math.max(12, 13 / k), null]; for (const l of lines) if (vis(l)) { const d = l.r.near(x, y)[0] - l.w / 2; if (d < b[0]) b = [d, l.tag]; } if (b[1]) return b[1]; for (const i of kit) if (vis(i) && on(i.box, m)) return i.tag; }
     for (const b of [...blocks, D.shared, ...(k < FAR ? [D.unit] : [])]) if (b?.box && on(b.box, 0)) return b.tag; let b = [12 / k, null]; for (const s of streams) { const d = s.r.near(x, y)[0] - s.w / 2; if (d < b[0]) b = [d, s.tag]; } return b[1];
   }
   function pick(tag, byUser, pt) { sel = tag; if (!trace) stop = null; dirty = true; on.pick?.(tag, byUser); moved = true; if (tag && byUser) show(tag, 0, pt); }
@@ -253,15 +253,20 @@ export function createMap(eye, D, el, on = {}) {
   el.stage.addEventListener('wheel', e => { if (e.target.closest('.over')) return; e.preventDefault(); const p = pos(e); zoom(Math.exp(-lim(e.deltaY * (e.deltaMode ? 24 : 1), -120, 120) * (e.ctrlKey ? .01 : .0022)), p[0], p[1]); }, { passive: false });
   el.canvas.addEventListener('keydown', e => { const m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (m) { cx += m[0] * 90 / k; cy += m[1] * 90 / k; hold(); moved = true; } else if (/^[+=]$/.test(e.key)) zoom(1.3); else if (e.key === '-') zoom(1 / 1.3); else return; e.preventDefault(); });
 
+  // a lesson's own items: the rest fades, and the view closes in on them
+  let spot = null;
+  function aim(now) { const b = [1e9, 1e9, -1e9, -1e9]; for (const t of spot) { const o = byTag[t], q = o.box ? [o.box[0], o.box[1], o.box[0] + o.box[2], o.box[1] + o.box[3]] : o.r.bb; b[0] = Math.min(b[0], q[0]); b[1] = Math.min(b[1], q[1]); b[2] = Math.max(b[2], q[2]); b[3] = Math.max(b[3], q[3]); } const m = 60, w = b[2] - b[0] + 2 * m, h = b[3] - b[1] + 2 * m; go(b[0] - m + w / 2, b[1] - m + h / 2, Math.min(fitK([0, 0, w, h]), 1.25), now); }
+  function focus(list) { spot = list; trace = null; stop = null; sel = null; if (list) { trace = new Set([...list, D.unit.tag]); for (const l of lines) if (trace.has(l.from) && trace.has(l.to)) trace.add(l.tag); for (const l of lines) if (trace.has(l.tag)) (l.valves || []).forEach(v => trace.add(v)); if (W > 1) aim(); } dirty = moved = true; }
+
   function size() {
     const w = el.stage.clientWidth, h = el.stage.clientHeight; if (!w || !h || w === W && h === H) return; const first = W === 1, far = k < FAR, whole = !first && Math.abs(k - (far ? fitK(A.view) : fitK(D.plot))) < .01; W = w; H = h; dpr = Math.min(2, devicePixelRatio || 1); for (const q of [cv, still]) { q.width = Math.round(w * dpr); q.height = Math.round(h * dpr); }
-    A = D.solo ? A : w / h < 1.15 ? TALL : WIDE; arrange(); if (first) view('unit', true); else if (whole) view(far ? 'refinery' : 'unit', true); hold(); moved = true;
+    A = D.solo ? A : w / h < 1.15 ? TALL : WIDE; arrange(); if (spot) aim(true); else if (first) view('unit', true); else if (whole) view(far ? 'refinery' : 'unit', true); hold(); moved = true;
   }
   look(); arrange(); const ro = new ResizeObserver(size); ro.observe(el.stage); size(); words();
   document.fonts?.ready.then(() => { for (const t of tagsOf) t.w = 0; words(); moved = true; });
 
   return {
-    frame, look() { look(); words(); }, view, zoom, pick, show, redraw() { dirty = moved = true; }, speed(v) { run = v; }, get: t => byTag[t], flow: sum, streams, selected: () => sel,
+    frame, look() { look(); words(); }, focus, view, zoom, pick, show, redraw() { dirty = moved = true; }, speed(v) { run = v; }, get: t => byTag[t], flow: sum, streams, selected: () => sel,
     // light up one route from the crude tank to a product
     follow(t) { trace = null; stop = null; sel = null; if (t) { trace = new Set([...t.stops, ...(t.streams || []), ...(t.lines || []), 'U-100']); t.stops.forEach((s, i) => { const l = lines.find(q => q.from === s && q.to === t.stops[i + 1]); if (l) { trace.add(l.tag); (l.valves || []).forEach(v => trace.add(v)); } }); for (const s of streams) if (trace.has(s.tag)) trace.add(s.to).add(s.from); if (t.id === 'gas') trace.add('S-18').add(D.shared.tag); } dirty = moved = true; },
     at(tag) { stop = tag; moved = true; },

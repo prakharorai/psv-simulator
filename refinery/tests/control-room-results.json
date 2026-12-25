@@ -56,7 +56,7 @@
   {
    "name": "Fast enough for 600 times real time with alarms and trends",
    "ok": true,
-   "note": "0.091 ms a simulated second with 64 alarms and 116 trended values: 5.5% of one core at 600×"
+   "note": "0.123 ms a simulated second with 64 alarms and 116 trended values: 7.4% of one core at 600×"
   },
   {
    "name": "The control room changes the plant only through logged commands",
