@@ -88,7 +88,7 @@ export function createPlant(basis, tagList) {
     const cw = [D.dieselKgh * C.cpG, C.paK * C.cpK, sum(r) * C.cpR, sum(r) * C.cpR, C.paG * C.cpG, sum(r) * C.cpR].map(v => v / MW);
     C.t = [D.tankC]; let h = o.hCrude(D.tankC + K0); for (const v of Q) { h += v * MW / m; C.t.push(o.tCrude(h) - K0); }
     const res1 = D.bottomC - Q[5] / cw[5], res2 = res1 - Q[3] / cw[3], th = [D.dieselC, D.keroseneC, res2, res1, D.dieselC, D.bottomC];
-    C.ua = Q.map((v, i) => hxUA(v, cw[i], v / (C.t[i + 1] - C.t[i]), th[i], C.t[i])); C.hxQ = Q; C.cw = cw; C.res = sum(r); C.d = d; C.n0 = D.topBara * 100 * GASV / (8.314 * top);
+    C.ua = Q.map((v, i) => hxUA(v, cw[i], v / (C.t[i + 1] - C.t[i]), th[i], C.t[i])); C.hxQ = Q; C.cw = cw; C.hotOut = th.map((t, i) => t - Q[i] / cw[i]); C.res = sum(r); C.d = d; C.n0 = D.topBara * 100 * GASV / (8.314 * top);
     C.cv = 662.4 / Math.sqrt(pump.shut - 6 - 17 - (D.furnaceOutBara - 1.4)) / 0.6; C.fr = 17 / 662.4 ** 2;
     C.fuel0 = C.Q0 * MW / D.furnaceEff / FUEL_LHV;                   // kg/h
   })();
@@ -120,7 +120,7 @@ export function createPlant(basis, tagList) {
     s = {
       time: 0, stop: false, trip: '', tripT: 0, air: 1, cool: 1, offRun: 1, run: {}, speed: {}, foul: HX.map(() => 0),
       feed: o.total, feedVol: D.feedM3h, tank: 60000 * 0.85, amb: D.ambientC,
-      t: C.t.slice(), des: D.desalterC, iface: 50, hxQ: C.hxQ.slice(), wash: 33, brine: 33,
+      t: C.t.slice(), des: D.desalterC, iface: 50, hxQ: C.hxQ.slice(), hotC: C.hotOut.slice(), wash: 33, brine: 33,
       outK: D.furnaceOutC + K0, Qf: C.Q0, fuel: C.fuel0, flashK: C.flashK, boiled: 57, hOut: 0,
       cut1: C.cut1, cut2: C.cut2, cut3: C.cut3, topK: D.topC + K0, kerK: D.keroseneC + K0, dieK: D.dieselC + K0, botK: D.bottomC + K0, sumpK: D.bottomC + K0,
       sump: 0.5 * 40 * 780, drum: Array.from(C.xD, x => x * 0.5 * 50 * 690), drumK: D.drumC + K0, nw: C.nw0,
@@ -166,7 +166,7 @@ export function createPlant(basis, tagList) {
     const resOut = Math.min(n['P-107'] * V['LC-134'] * C.res / 0.5, s.sump / h * 0.5);
     const gOut = F.die, cc = i => m * o.cpCrude(s.t[i] + K0) / MW, ch = [gOut * C.cpG, s.paKf * C.cpK, resOut * C.cpR, resOut * C.cpR, s.paGf * C.cpG, resOut * C.cpR].map(x => x / MW);
     const tin = [D.tankC, s.t[1], s.t[2], s.des, s.t[4], s.t[5]], E = s.hxQ;
-    const du = (i, th) => { E[i] = hxDuty(C.ua[i] * hxFactor(ch[i] / C.cw[i], mr, s.foul[i]), ch[i], cc(i), th, tin[i]); return ch[i] > 1e-6 ? th - E[i] / ch[i] : th; };
+    const du = (i, th) => { E[i] = hxDuty(C.ua[i] * hxFactor(ch[i] / C.cw[i], mr, s.foul[i]), ch[i], cc(i), th, tin[i]); return s.hotC[i] = ch[i] > 1e-6 ? th - E[i] / ch[i] : th; };
     const r1 = du(5, s.sumpK - K0), r2 = du(3, r1); s.resOutC = du(2, r2); du(0, s.dieK - K0); du(1, s.kerK - K0); du(4, s.dieK - K0);
     if (m > 1) for (let i = 0; i < 6; i++) s.t[i + 1] = lag(s.t[i + 1], o.tCrude(o.hCrude(tin[i] + K0) + E[i] * MW / m) - K0, dt, 40 / Math.max(mr, 0.05));
     s.des += (s.t[3] - s.des) * (1 - Math.exp(-s.feedVol * h / 300));
@@ -253,7 +253,7 @@ export function createPlant(basis, tagList) {
     'LI-161': () => s.tanks.nap / 200, 'LI-162': () => s.tanks.ker / 200, 'LI-163': () => s.tanks.die / 200, 'LI-164': () => s.tanks.res / 200,
     'MB-100': () => s.acc.in > 0 ? (s.acc.in - s.acc.out - (inventory() - s.inv0)) / s.acc.in * 100 : 0,
   };
-  for (let i = 0; i < 6; i++) { live['TI-10' + (i + 1)] = () => s.t[i + 1]; live['QI-10' + (i + 1)] = () => s.hxQ[i]; }
+  for (let i = 0; i < 6; i++) { live['TI-10' + (i + 1)] = () => s.t[i + 1]; live['QI-10' + (i + 1)] = () => s.hxQ[i]; live['TI-11' + (i + 1)] = () => s.hotC[i]; }   // TI-111 to 116: hot stream leaving each exchanger
   // things a person can change. [read, write, lowest, highest]
   const cmd = {
     'HS-100': [() => +s.stop, v => { s.stop = v > 0; }, 0, 1], 'HS-120': [() => 0, v => { if (v) { if (furnaceTrip({ stop: s.stop, feedFrac: s.feedVol / D.feedM3h, outC: s.outK - K0 })) throw new Error('The cause of the trip is still there'); s.trip = ''; s.tripT = 0; } }, 0, 1],

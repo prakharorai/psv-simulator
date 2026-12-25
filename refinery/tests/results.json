@@ -31,7 +31,7 @@
    "group": "Tags",
    "name": "Every listed tag reads a number, and none is missing from the list",
    "ok": true,
-   "note": "75 readings, 20 switches"
+   "note": "81 readings, 20 switches"
   },
   {
    "group": "Commands",
@@ -103,7 +103,7 @@
    "group": "Speed",
    "name": "Fast enough for 600 times real time",
    "ok": true,
-   "note": "0.009 ms for each simulated second, so 600 times speed uses 0.6% of one processor core"
+   "note": "0.017 ms for each simulated second, so 600 times speed uses 1.0% of one processor core"
   }
  ]
 }

@@ -134,6 +134,42 @@
      "digits": 1
     },
     {
+     "tag": "TI-111",
+     "name": "Diesel product after E-101",
+     "unit": "°C",
+     "digits": 1
+    },
+    {
+     "tag": "TI-112",
+     "name": "Kerosene pumparound after E-102",
+     "unit": "°C",
+     "digits": 1
+    },
+    {
+     "tag": "TI-113",
+     "name": "Residue after E-103",
+     "unit": "°C",
+     "digits": 1
+    },
+    {
+     "tag": "TI-114",
+     "name": "Residue after E-104",
+     "unit": "°C",
+     "digits": 1
+    },
+    {
+     "tag": "TI-115",
+     "name": "Diesel pumparound after E-105",
+     "unit": "°C",
+     "digits": 1
+    },
+    {
+     "tag": "TI-116",
+     "name": "Residue after E-106",
+     "unit": "°C",
+     "digits": 1
+    },
+    {
      "tag": "QI-101",
      "name": "E-101 duty, diesel product",
      "unit": "MW",

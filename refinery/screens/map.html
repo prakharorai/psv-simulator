@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Refinery plant map</title>
+<meta name="claude:search" content="Phase 2 of an interactive oil refinery simulator: a zoomable cutaway plant map of a crude distillation unit inside a block view of the whole refinery. Pipes are coloured by live temperature and arrows show the flow. Tap a pump, exchanger, valve, tank, pipe or unit for its tag, live values and what it does, or follow the crude step by step to naphtha, kerosene, diesel, residue or fuel gas. Sky-blue and yellow cutaway training style, like an animated process flow diagram.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap">
+<style>
+/* same rules as the heat exchanger simulator: yellow is cut metal and anything switched on; red to blue is only ever temperature */
+:root{color-scheme:light dark;--sky:light-dark(#8fd0f0,#1a4f6e);--floor:light-dark(#7dbad9,#153f59);--plot:light-dark(#a3daf4,#22597a);--ink:light-dark(#0b2434,#eaf5fb);--ink2:light-dark(#35546a,#b3cddb);--paper:light-dark(#fff,#0d2c3f);--wash:light-dark(#edf6fb,#14394f);--line:light-dark(#c3d8e4,#2b5168);--panel:light-dark(#0b2434,#071b28);--cut:#ffd21f;--on:#0b2434;--cold:light-dark(#1877b8,#3d94d6);--alarm:light-dark(#c62d18,#ff8c76)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}body{margin:0;background:var(--sky);color:var(--ink);font:16px/1.45 Barlow,"Helvetica Neue",Arial,sans-serif;overflow:hidden;display:flex;flex-direction:column;height:100dvh;-webkit-text-size-adjust:100%}
+h1,h2,h3,p{margin:0}h1,h2,h3,button,select,.tag,.k,.state,.key{font-family:"Barlow Semi Condensed",Barlow,"Arial Narrow",Arial,sans-serif}
+button,select{font-size:16px;font-weight:600;line-height:1.15;color:var(--ink);background:var(--paper);border:1.5px solid var(--line);border-radius:5px;padding:7px 12px;min-height:42px;cursor:pointer;touch-action:manipulation}
+button:hover,select:hover{border-color:var(--ink)}button[aria-pressed=true]{background:var(--cut);color:var(--on);border-color:var(--on)}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--cold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;align-items:center;gap:8px 18px;padding:9px 14px;flex-wrap:wrap}.top h1{font-size:clamp(22px,2.3vw,30px);font-weight:700;line-height:1.05;white-space:nowrap}
+.clock{display:flex;gap:6px;margin-left:auto}.seg{display:inline-flex}.seg button{border-radius:0;margin-left:-1.5px}.seg button:first-child{border-radius:5px 0 0 5px;margin:0}.seg button:last-child{border-radius:0 5px 5px 0}.seg [aria-pressed=true]{position:relative;z-index:1}
+.follow{display:flex;align-items:center;gap:8px;font:600 16px "Barlow Semi Condensed",Barlow,sans-serif}.find{width:128px}
+#play{width:80px;padding-inline:6px}#speed{width:104px;padding-inline:6px;font-variant-numeric:tabular-nums}
+@media(max-width:900px){.top{padding:7px 10px;gap:7px}.top h1{flex:1 1 auto;font-size:22px}.clock{order:0}.views{order:1;flex:none}.follow{order:2;flex:1 1 200px}.follow select{flex:1 1 0}.find{width:auto}}
+@media(max-width:480px){.top h1{font-size:19px}.top button,.top select{font-size:15px;padding-inline:8px;min-height:40px}.follow{flex-basis:100%}#play{width:62px}#speed{width:86px}.views{display:flex;width:100%}.views button{flex:1}}
+@media(max-height:480px){.top{padding-block:4px}.kpi,.bar{display:none!important}}
+</style>
+<header class="top"><h1>Refinery plant map</h1>
+<div class="seg views" role="group" aria-label="View"><button id="v-refinery" aria-pressed="false">Whole refinery</button><button id="v-unit" aria-pressed="true">Crude unit</button></div>
+<div class="follow"><select id="follow" aria-label="Follow crude to a product"><option value="">Follow crude to…</option></select><select id="find" class="find" aria-label="Find an item"><option value="">Find…</option></select></div>
+<div class="clock"><button id="speed" aria-label="Simulation speed">Speed 1×</button><button id="play" aria-pressed="false">Pause</button></div></header>
+<style>
+.stage{position:relative;flex:1 1 auto;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}.stage.drag,.stage.drag .tag{cursor:grabbing}.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}.stage canvas:focus-visible{outline-offset:-4px}
+.tag{position:absolute;left:0;top:0;min-height:0;padding:2px 7px 3px;font-size:14px;font-weight:500;line-height:1.15;border:1.3px solid #0b2434;border-radius:3px;background:#fff;color:#0b2434;white-space:nowrap;font-variant-numeric:tabular-nums;visibility:hidden;touch-action:none}.tag b{font-weight:700}#tags:not(.roomy) .brief b{display:none}
+.tag:hover,.tag[aria-expanded=true]{background:var(--cut);border-color:#0b2434}.tag.ln{background:#0b2434;color:#fff;border-color:#fff;font-size:13px;padding:1px 6px 2px}.tag.ln:hover,.tag.ln[aria-expanded=true]{background:var(--cut);color:#0b2434;border-color:#0b2434}
+.tag.blk{display:flex;flex-direction:column;align-items:center;justify-content:center;background:none!important;border:0;padding:0 1px;color:var(--ink);font-weight:600;font-size:15px;line-height:1.08;white-space:normal;text-align:center}.tag.blk b{font-size:14px;font-weight:500;color:var(--ink2);white-space:nowrap;margin-top:2px}.tag.blk.run{flex-direction:row;gap:9px;font-size:18px;white-space:nowrap}.tag.blk.run b{font-size:16px;margin:0}.tag.blk.all b{white-space:normal;max-width:34ch;line-height:1.2}
+@media(max-width:639px){.tag{font-size:13px;padding:1px 5px 2px}.tag.ln{font-size:12.5px}.tag.blk{font-size:12.5px;letter-spacing:-.01em}.tag.blk b{font-size:12.5px;margin:0}}
+.zoom{position:absolute;right:10px;bottom:10px;display:grid;gap:6px;z-index:3}.zoom button{width:44px;height:44px;padding:0;font-size:24px;border-color:#0b2434}
+.hint{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:2;background:#0b2434;color:#fff;border-radius:4px;padding:6px 12px 7px;font-size:15px;line-height:1.25;pointer-events:none;width:max-content;max-width:calc(100% - 130px);text-align:center}.hint[hidden]{display:none}
+.pop{position:absolute;z-index:5;top:12px;right:12px;width:330px;max-height:calc(100% - 24px);overflow:auto;overscroll-behavior:contain;touch-action:pan-y;cursor:auto;user-select:text;-webkit-user-select:text;padding:12px 15px 14px;background:var(--paper);border:1.5px solid #0b2434;border-radius:5px;font-size:15px;line-height:1.42}.pop[hidden]{display:none}.pop.left{right:auto;left:12px}
+.pop h2{font-size:21px;line-height:1.15;padding-right:36px}.id{display:inline-block;font:600 14px/1.2 "Barlow Semi Condensed",Barlow,sans-serif;background:var(--cut);color:#0b2434;border:1.3px solid #0b2434;border-radius:3px;padding:1px 7px 2px;margin-bottom:5px}.id+.rel{margin-left:8px;color:var(--ink2);font-weight:500}
+.x{position:absolute;right:3px;top:3px;min-height:42px;width:42px;padding:0;border:0;background:none;font-size:24px}.pop p{margin-top:5px}
+.pop dl{display:grid;gap:0;margin:9px 0 0;font-variant-numeric:tabular-nums}.pop dl div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:4px 0;border-top:1px solid var(--line);align-items:baseline}.pop dt{color:var(--ink2);line-height:1.25}.pop dt small{display:block;font-size:13px;line-height:1.15}.pop dd{margin:0;font-weight:600;font-size:17px;text-align:right;white-space:nowrap}.pop dd small{font-size:14px;font-weight:500}
+.pop details{margin-top:2px}.pop summary{cursor:pointer;font-weight:600;padding:8px 0;border-top:1px solid var(--line)}.pop details dl{margin:0}.note{color:var(--ink2);font-size:14px;line-height:1.35}
+.nav{display:flex;gap:8px;margin-top:11px}.nav button{flex:1}.step{font-weight:600;color:var(--ink2);margin-top:2px!important}.go{background:var(--cut);color:var(--on);border-color:var(--on);margin-top:11px;width:100%}.nav .go{margin:0}.track{display:flex;gap:3px;margin-top:9px}.track i{flex:1;height:7px;border-radius:2px;background:var(--line)}.track i.d{background:var(--ink)}
+@media(max-width:819px){.pop,.pop.left{left:8px;right:8px;top:auto;bottom:8px;width:auto;max-height:min(48%,340px);padding:9px 13px 12px;box-shadow:0 -5px 0 rgba(11,36,52,.18)}.pop h2{font-size:19px}.pop dl div{padding:3px 0}.pop dt small{display:inline;margin-left:6px}.nav{position:sticky;bottom:-12px;background:var(--paper);margin:6px -13px -12px;padding:8px 13px 10px;border-top:1px solid var(--line)}.zoom{top:6px;right:8px;bottom:auto;grid-auto-flow:column}.zoom button{width:42px;height:42px}}
+</style>
+<main class="stage" id="stage"><canvas id="cv" tabindex="0" role="img" aria-label="Cutaway map of the crude unit. Drag to move, use plus and minus to zoom. Every item is also in the Find list."></canvas><div id="tags"></div>
+<section class="pop over" id="pop" aria-label="Details" hidden></section>
+<div class="zoom over"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button></div>
+<div class="hint" id="hint"></div></main>
+<style>
+.bar{display:flex;justify-content:space-between;align-items:center;gap:4px 18px;background:var(--floor);padding:5px 14px 6px;flex-wrap:wrap}
+.state{font-size:17px;font-weight:600;line-height:1.2;display:flex;align-items:center;gap:9px}.state::before{content:"";width:12px;height:12px;border-radius:50%;border:2px solid currentColor;background:var(--paper);flex:none}.state.alert{background:var(--alarm);color:light-dark(#fff,#0b2434);padding:3px 10px 4px 8px;border-radius:4px}.state.alert::before{border:0;background:currentColor;border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%);width:14px}
+.key{display:flex;align-items:center;gap:7px;font-size:15px;font-weight:500;white-space:nowrap}.key i{width:clamp(70px,12vw,170px);height:11px;border-radius:6px;border:1.3px solid #0b2434}.key .no{width:22px;background:#d3dee5;margin-left:10px}.key i.dry{background:#fff}@media(max-width:639px){.key .dry{display:none}}
+.kpi{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));background:var(--panel);color:#fff}.k{padding:5px 14px 7px;font-variant-numeric:tabular-nums}.k span{display:block;font-size:14px;line-height:1.2;color:#b5cfdd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.k b{font-size:22px;font-weight:600;line-height:1.1;white-space:nowrap}.k small{font-size:14px;font-weight:500;color:#d5e5ee;margin-left:3px}
+@media(max-width:900px){.kpi{grid-template-columns:repeat(4,minmax(0,1fr))}.k:nth-child(n+5){display:none}}
+@media(max-width:639px){.bar{padding:4px 10px 5px;gap:2px 10px}.state{font-size:15px;gap:6px}.key{font-size:13px;gap:5px}.key i{width:64px}.key .no{width:15px;margin-left:4px}.k{padding:3px 8px 5px}.k span{font-size:13px}.k b{font-size:18px}.k small{font-size:12.5px;margin-left:2px}}
+</style>
+<footer><div class="bar"><div class="state" id="state" role="status">Running normally</div><div class="key"><span>20 °C</span><i id="ramp"></i><span>370 °C</span><i class="no"></i><span>no reading</span><i class="no dry"></i><span class="dry">no flow</span></div></div><div class="kpi" id="kpi"></div></footer>
+<script>{
+/*ENGINE*/
+const $ = i => document.getElementById(i), el = (t, p = {}, ...k) => { const e = document.createElement(t); for (const [a, b] of Object.entries(p)) a in e ? e[a] = b : e.setAttribute(a, b); e.append(...k); return e; };
+const plant = createPlant(BASIS, TAGS); plant.step(180);                    // a few minutes in, so every flow is established
+// this is all the map ever gets: a way to read a tag. No commands
+const eye = Object.freeze({ read: t => plant.read(t) });
+const info = {}; for (const g of [...TAGS.groups, { tags: TAGS.commands }]) for (const t of g.tags) info[t.tag] = t;
+const num = (v, d) => { const s = v.toFixed(d); return Number(s) === 0 ? s.replace('-', '') : s; };
+
+// what a reading is called and how it is shown
+function tell(tag) {
+  const [id, part] = tag.split('.'), v = eye.read(tag), t = info[tag] || info[id];
+  if (part === 'RUN') return ['Now', v ? 'Running' : 'Stopped', '', id]; if (part === 'MODE') return ['Mode', v ? 'Automatic' : 'Manual', '', id]; if (part === 'POS') return ['Valve open', num(v, 0), '%', id]; if (part === 'SP') return ['Setpoint', num(v, t.digits), t.unit, id];
+  if (part === 'FOUL') return ['Dirt, 0 clean to 5', num(v, 1), '', id]; if (tag === 'IA-100.AVAIL') return ['Instrument air', v ? 'Available' : 'Lost', '', id]; if (tag === 'E-107.AVAIL') return ['Fans available', num(v, 0), '%', id];
+  if (tag === 'PSV-130') return ['Relief valves', v ? 'Open' : 'Shut', '', tag]; if (tag === 'XA-120') return ['Trip', v ? 'Tripped' : 'Healthy', '', tag]; return [t.name, num(v, t.digits ?? 0), t.unit, tag];
+}
+let live = [];                                                             // the values on show: [function, element]
+const list = tags => el('dl', {}, ...tags.map(t => { const a = tell(t), d = el('dd'), f = () => { const [, v, u] = tell(t); d.replaceChildren(v, ...(u ? [' ', el('small', { textContent: u })] : [])); }; f(); live.push(f); return el('div', {}, el('dt', {}, a[0], el('small', { textContent: a[3] })), d); }));
+const flows = rows => el('dl', {}, ...rows.map(([name, tag, f]) => { const d = el('dd'), g = () => d.replaceChildren(num(map.flow(f), 1), ' ', el('small', { textContent: 't/h' })); g(); live.push(g); return el('div', {}, el('dt', {}, name, el('small', { textContent: tag })), d); }));
+
+const pop = $('pop'); let trace = null, at = 0, speed = 1, paused = false, hinted = false;
+const small = () => innerWidth < 820;
+const map = createMap(eye, MAP, { stage: $('stage'), canvas: $('cv'), tags: $('tags'),
+  sky: () => sky, pad: () => { const h = pop.hidden ? 0 : pop.offsetHeight + 8; return small() ? [6, 0, h, 0] : pop.hidden ? [8, 8, 8, 8] : pop.classList.contains('left') ? [8, 62, 8, 346] : [8, 346, 8, 8]; },
+  keep: () => { const s = $('stage').getBoundingClientRect(); return [...document.querySelectorAll('#stage .over:not([hidden])')].map(e => { const b = e.getBoundingClientRect(); return [b.left - s.left - 4, b.top - s.top - 4, b.width + 8, b.height + 8]; }).filter(b => b[2] > 8); } },
+  { pick: open, view(far) { $('v-refinery').setAttribute('aria-pressed', far); $('v-unit').setAttribute('aria-pressed', !far); } });
+
+const closer = () => el('button', { className: 'x', textContent: '×', ariaLabel: 'Close', onclick: () => { if (trace) follow(''); else map.pick(null, true); } });
+function fill(...kids) { live = []; const n = kids.map(k => typeof k === 'function' ? k() : k).flat().filter(Boolean); pop.replaceChildren(closer(), ...n); pop.hidden = false; pop.scrollTop = 0; }
+function side(o) { if (small()) return; const w = $('stage').clientWidth, [cx, , k] = map.camera(), b = o?.box || (o?.r && [o.r.bb[0], 0, o.r.bb[2] - o.r.bb[0]]); if (b) pop.classList.toggle('left', (b[0] + b[2] / 2 - cx) * k + w / 2 > w * .58); }
+const REL = { A: 'Running now', B: 'Opens in Release B', C: 'Opens in Release C' };
+function open(tag) {
+  hinted = true; $('hint').hidden = true;
+  if (!tag) { if (trace) return stage(); pop.hidden = true; live = []; return; }
+  const o = map.get(tag); side(o); const head = [el('span', { className: 'id', textContent: tag }), o.rel ? el('span', { className: 'rel', textContent: REL[o.rel] }) : '', el('h2', { textContent: o.name }), el('p', { textContent: o.what })];
+  if (o.icon) { const come = map.streams.filter(s => s.to === tag), gone = map.streams.filter(s => s.from === tag), nm = t => map.get(t).name; fill(...head, () => flows([...come.map(s => [`In: ${s.name.toLowerCase().replace('lpg', 'LPG')}`, `${s.tag}, from ${nm(s.from).toLowerCase()}`, s.flow]), ...gone.map(s => [`Out: ${s.name.toLowerCase().replace('lpg', 'LPG')}`, `${s.tag}, to ${nm(s.to).replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase())}`, s.flow])]), el('p', { className: 'note', textContent: 'These are the crude unit’s live flows times the yields in the build plan. The unit itself is not simulated yet.' })); }
+  else if (o.uv) fill(...head, () => flows([['Flow', o.tag, o.flow]]), el('p', { className: 'note', textContent: o.from === 'U-100' ? 'Read live from the crude unit.' : 'The crude unit’s live flow times the yield in the build plan.' }));
+  else { const r = o.read, n = r.length > 8 ? 6 : r.length; fill(...head, () => list(r.slice(0, n)), n < r.length ? () => el('details', {}, el('summary', { textContent: `${r.length - n} more readings` }), list(r.slice(n))) : '', tag === 'U-100' ? el('button', { className: 'go', textContent: 'Go into the crude unit', onclick: () => { map.pick(null); map.view('unit'); } }) : ''); }
+  if (!small()) side(o); map.redraw();
+}
+
+// follow the crude to one product, a stop at a time
+for (const t of MAP.traces) $('follow').append(el('option', { value: t.id, textContent: `Crude to ${t.name.toLowerCase()}` }));
+function follow(id, i = 0) { trace = MAP.traces.find(t => t.id === id) || null; at = i; $('follow').value = trace ? id : ''; map.follow(trace); if (!trace) { map.pick(null); pop.hidden = true; live = []; return; } hinted = true; $('hint').hidden = true; pop.classList.remove('left'); stage(); if (small()) { if (map.camera()[2] < .24) map.view('unit', true); map.show(trace.stops[at], .42); } else map.view('unit'); }
+function stage(move) {
+  const t = trace, tag = t.stops[at], o = map.get(tag), next = t.stops[at + 1], ln = next ? map.lineAfter(tag, next) : null, n = t.stops.length, back = t.stops.indexOf(tag) < at;
+  const what = back ? `${t.name} passes ${tag} again, this time giving heat to cold crude instead of taking it.` : o.what, stay = document.activeElement?.id;
+  map.at(tag);
+  fill(el('p', { className: 'step', textContent: `Crude to ${t.name.toLowerCase()}, stop ${at + 1} of ${n}` }), el('div', { className: 'track' }, ...t.stops.map((_, i) => el('i', { className: i <= at ? 'd' : '' }))), el('h2', { style: 'margin-top:8px' }, el('span', { className: 'id', textContent: tag, style: 'margin:0 8px 0 0;vertical-align:2px' }), o.name), el('p', { textContent: what }),
+    ln ? () => { const temp = typeof ln.T === 'string' ? ln.T : null; return list([...(temp ? [temp] : []), typeof ln.flow === 'string' ? ln.flow : ln.flow[0]]); } : el('p', { textContent: `End of the line: ${t.end}.` }),
+    el('div', { className: 'nav' }, el('button', { id: 'prev', textContent: '‹ Back', disabled: !at, onclick: () => { at--; stage(true); } }), next ? el('button', { id: 'next', className: 'go', textContent: 'Next stop ›', onclick: () => { at++; stage(true); } }) : el('button', { id: 'next', className: 'go', textContent: 'Where it goes', onclick: beyond })));
+  if (stay === 'next' || stay === 'prev') { const b = $(stay); (b.disabled ? $('next') : b).focus({ preventScroll: true }); } if (move) map.show(tag, small() ? .42 : 0); map.redraw();
+}
+// the last step: zoom out and show what the refinery does with it
+function beyond() {
+  const b = map.get(trace.next); fill(el('p', { className: 'step', textContent: `${trace.name} in the refinery` }), el('p', { textContent: `Next: ${b.name.toLowerCase()} (${b.tag}). ${b.what.split('. ')[0].replace(/\.$/, '')}.` }),
+    el('div', { className: 'nav' }, el('button', { textContent: '‹ Back', onclick: () => { map.view('unit', true); stage(true); } }), el('button', { id: 'next', className: 'go', textContent: 'Done', onclick: () => { follow(''); } })));
+  $('next').focus({ preventScroll: true }); map.at(null); map.view('onward');
+}
+$('follow').onchange = e => follow(e.target.value);
+
+// every item by name, for people who would rather search than tap
+{ const g = (label, rows) => $('find').append(el('optgroup', { label }, ...rows.map(o => el('option', { value: o.tag, textContent: `${o.tag}  ${o.name}` })))), by = f => MAP.items.filter(f).sort((a, b) => a.tag.localeCompare(b.tag));
+  g('Equipment', by(i => i.kind !== 'valve' && i.kind !== 'pump')); g('Pumps', by(i => i.kind === 'pump')); g('Control valves', by(i => i.kind === 'valve')); g('Lines', MAP.lines); g('Whole refinery', [MAP.unit, ...MAP.blocks, MAP.shared]); }
+$('find').onchange = e => { const t = e.target.value; e.target.value = ''; if (!t) return; if (trace) follow(''); map.pick(t, true); };
+
+$('v-refinery').onclick = () => { if (!trace) map.pick(null); map.view('refinery'); }; $('v-unit').onclick = () => { if (!trace) map.pick(null); map.view('unit'); }; $('zin').onclick = () => map.zoom(1.5); $('zout').onclick = () => map.zoom(1 / 1.5);
+const SP = [1, 10, 100, 600]; const clock = () => { $('speed').textContent = `Speed ${speed}×`; $('play').textContent = paused ? 'Run' : 'Pause'; $('play').setAttribute('aria-pressed', paused); map.speed(paused ? 0 : 1); };
+$('speed').onclick = () => { speed = SP[(SP.indexOf(speed) + 1) % 4]; clock(); }; $('play').onclick = () => { paused = !paused; clock(); };
+addEventListener('keydown', e => { if (e.key === 'Escape' && !pop.hidden) { if (trace) follow(''); else map.pick(null); } });
+
+$('ramp').style.background = `linear-gradient(90deg,${Array.from({ length: 21 }, (_, i) => heat(20 + i * 17.5)).join(',')})`;
+const kpis = [['Crude feed', 'FI-101'], ['Furnace outlet', 'TC-120'], ['Column top', 'PC-130'], ['Heat recovered', 'QI-100'], ['Naphtha', 'FI-142'], ['Kerosene', 'FC-131'], ['Diesel', 'FC-132'], ['Residue', 'FI-154']].map(([n, t]) => { const b = el('b'); $('kpi').append(el('div', { className: 'k' }, el('span', { textContent: n }), b, el('small', { textContent: info[t].unit }))); return [t, b]; });
+function status() { const r = plant.tripReason(), p = []; if (r) p.push('Furnace tripped: ' + r.toLowerCase()); if (eye.read('PSV-130')) p.push('relief valves open to flare'); else if (eye.read('PC-130') > 2) p.push('column pressure high'); if (!r && eye.read('FC-101') < 5) p.push('no crude flow'); const s = p.join(', '); return s ? [s[0].toUpperCase() + s.slice(1), 1] : ['Running normally', 0]; }
+function values() { map.look(); for (const f of live) f(); for (const [t, b] of kpis) b.textContent = num(eye.read(t), info[t].digits); const [m, a] = status(); if ($('state').textContent !== m) $('state').textContent = m; $('state').classList.toggle('alert', !!a); }
+
+let sky = {}; const theme = () => { const s = getComputedStyle(document.documentElement), q = el('i'); document.body.append(q); const v = n => { q.style.color = `var(${n})`; return getComputedStyle(q).color; }; sky = { floor: v('--sky'), block: v('--plot') }; q.remove(); map.redraw(); }; theme();
+const mo = new MutationObserver(theme); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); matchMedia('(prefers-color-scheme: dark)').addEventListener('change', theme);
+$('hint').textContent = matchMedia('(pointer: coarse)').matches ? 'Drag to move, pinch to zoom, tap anything to see what it does' : 'Drag to move, scroll to zoom, click anything to see what it does'; setTimeout(() => { $('hint').hidden = true; }, 9000);
+
+let last = 0, owed = 0, seen = 0; function frame(t) { const dt = Math.min(.1, (t - last) / 1000); last = t; if (!paused) { owed += dt * speed; const n = Math.floor(owed); if (n > 0) { plant.step(n); owed -= n; } } if (t - seen > 220) { seen = t; values(); } map.frame(dt); requestAnimationFrame(frame); }
+const hot = window.claude?.hot; hot?.snapshot?.(() => ({ cam: map.camera(), sel: map.selected(), speed, paused, trace: trace?.id, at }));
+const boot = d => { if (d?.cam) { speed = d.speed; paused = d.paused; if (d.trace) follow(d.trace, d.at); else if (d.sel) map.pick(d.sel); map.place(d.cam); } clock(); values(); requestAnimationFrame(t => { last = t; frame(t); }); };
+hot?.ready ? hot.ready(boot) : boot(hot?.data);
+}</script>
+</body>
+</html>
