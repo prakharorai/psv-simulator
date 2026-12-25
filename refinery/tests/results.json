@@ -1,0 +1,109 @@
+{
+ "date": "2026-12-25",
+ "passed": 17,
+ "total": 17,
+ "tests": [
+  {
+   "group": "Finish test",
+   "name": "Every value within 3% of the design basis after 24 hours",
+   "ok": true,
+   "note": "34 of 34. Furthest: Condensing the naphtha and steam, MW, -2.44%"
+  },
+  {
+   "group": "Finish test",
+   "name": "Holds steady over the last 12 hours",
+   "ok": true,
+   "note": "Largest movement 8.7e-4% (limit 0.1%)"
+  },
+  {
+   "group": "Finish test",
+   "name": "Mass balances to 0.1%",
+   "ok": true,
+   "note": "-8.7e-12% after 24 hours"
+  },
+  {
+   "group": "Oil",
+   "name": "Boiled-off volume matches the 50-fraction model",
+   "ok": true,
+   "note": "320 °C: 48.9 against 49.2 vol%, 340 °C: 54.0 against 54.3 vol%, 360 °C: 59.0 against 59.1 vol%"
+  },
+  {
+   "group": "Tags",
+   "name": "Every listed tag reads a number, and none is missing from the list",
+   "ok": true,
+   "note": "75 readings, 20 switches"
+  },
+  {
+   "group": "Commands",
+   "name": "Bad commands are refused with a reason",
+   "ok": true,
+   "note": "7 of 7 refused"
+  },
+  {
+   "group": "Commands",
+   "name": "Auto to manual and back gives no bump",
+   "ok": true,
+   "note": "Furnace outlet moved 0.000 °C"
+  },
+  {
+   "group": "Commands",
+   "name": "The answer does not depend on simulation speed",
+   "ok": true,
+   "note": "Half-second and ten-minute steps differ by at most 0.006% while the plant is moving"
+  },
+  {
+   "group": "Behaviour",
+   "name": "Losing 10 °C of preheat costs about 4.6 MW",
+   "ok": true,
+   "note": "4.59 MW, measured by fouling E-106"
+  },
+  {
+   "group": "Behaviour",
+   "name": "Losing the condenser lifts the PSVs in about two minutes",
+   "ok": true,
+   "note": "1.51 bar a minute from 1 to 3 barg, PSVs open after 2.3 minutes"
+  },
+  {
+   "group": "Behaviour",
+   "name": "A 5 °C hotter furnace boils more crude and loads the condenser",
+   "ok": true,
+   "note": "Boiled 57.1 to 58.3 vol%, condenser 33.3 to 34.8 MW"
+  },
+  {
+   "group": "Behaviour",
+   "name": "Drawing more kerosene makes it heavier and its tray hotter",
+   "ok": true,
+   "note": "Cut 230 to 240 °C, draw 177 to 185 °C"
+  },
+  {
+   "group": "Behaviour",
+   "name": "Losing crude flow trips the furnace, and the trip cannot be reset early",
+   "ok": true,
+   "note": "Tripped after 13 s on \"Low crude flow\", outlet reached 388 °C, reset refused"
+  },
+  {
+   "group": "Behaviour",
+   "name": "The unit can be restarted after that trip",
+   "ok": true,
+   "note": "Back within 0.00% of normal a day later"
+  },
+  {
+   "group": "Behaviour",
+   "name": "Every control loop settles after a setpoint change",
+   "ok": true,
+   "note": "28 changes across 14 loops, none left swinging"
+  },
+  {
+   "group": "Abuse",
+   "name": "Random commands never break it or lose oil",
+   "ok": true,
+   "note": "720 random commands in 60 runs. Worst mass balance error 4.2e-11%"
+  },
+  {
+   "group": "Speed",
+   "name": "Fast enough for 600 times real time",
+   "ok": true,
+   "note": "0.009 ms for each simulated second, so 600 times speed uses 0.6% of one processor core"
+  }
+ ]
+}

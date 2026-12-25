@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Crude unit engine</title>
+<meta name="claude:search" content="Phase 1 of an interactive oil refinery simulator: the engine of a crude distillation unit, shown as plain tables of live values by tag. Change setpoints, stop pumps, lose the condenser or trip the furnace and watch flows, temperatures, pressures and levels respond at up to 600 times real time. Includes a 24-hour test against the design values. Sky-blue and yellow training style, no graphics.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--sky:light-dark(#8fd0f0,#123a52);--ink:light-dark(#0b2434,#eaf5fb);--ink2:light-dark(#35546a,#b3cddb);--paper:light-dark(#fff,#0d2c3f);--wash:light-dark(#e6f3fa,#17435b);--line:light-dark(#c3d8e4,#2b5168);--cut:#ffd21f;--on:#0b2434;--bad:light-dark(#b52814,#ff9a87);--good:light-dark(#0f6b3c,#7fdca6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--sky);color:var(--ink);font:16px/1.5 Barlow,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}h1,h2,h3,button,th{font-family:"Barlow Semi Condensed",Barlow,Arial,sans-serif}
+button,input,select{font:600 16px/1.2 "Barlow Semi Condensed",Barlow,Arial,sans-serif;color:var(--ink);background:var(--paper);border:1.5px solid var(--line);border-radius:5px;padding:8px 12px;min-height:44px}
+button{cursor:pointer}button:hover{border-color:var(--ink)}button[aria-pressed=true]{background:var(--cut);color:var(--on);border-color:var(--on)}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid #1877b8;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+main,.top{max-width:1240px;margin:auto;padding:0 16px}
+</style>
+</head>
+<body>
+<style>
+.top{padding-top:18px;padding-bottom:14px}.top h1{font-size:clamp(30px,5vw,46px);line-height:1.05}.top p{max-width:64ch;margin-top:6px}
+.bar{position:sticky;top:0;z-index:3;background:#0b2434;color:#fff}.bar>div{max-width:1240px;margin:auto;padding:8px 16px;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+.now{flex:1 1 260px;font-weight:600;line-height:1.25}.now b{font-size:20px;font-variant-numeric:tabular-nums}.now span{display:block;font-weight:500;color:#cfe3ee;font-size:15px}.now.alert span{color:#ffd21f}
+.seg{display:flex;flex-wrap:wrap;gap:6px}.stop{background:#c62d18;color:#fff;border-color:#c62d18}
+</style>
+<header class="top"><h1>Crude unit engine</h1><p>A working crude distillation unit in numbers only. It starts at normal running. Change something below and watch it spread through the plant.</p></header>
+<div class="bar"><div><div class="now" id="now" role="status"><b id="clock">0:00:00</b><span id="state">Starting</span></div>
+<div class="seg" id="speeds" role="group" aria-label="Simulation speed"></div><div class="seg"><button id="reset">Start again</button><button class="stop" id="esd">Emergency stop</button></div></div></div>
+<style>
+main{display:grid;gap:16px;padding-top:16px;padding-bottom:40px}.card{background:var(--paper);border-radius:6px;padding:14px 16px 16px}.card h2{font-size:23px;line-height:1.15}.card>p{color:var(--ink2);max-width:70ch;margin:3px 0 10px}
+.try{display:flex;flex-wrap:wrap;gap:8px}#key{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:10px 0 0}#key div{background:var(--wash);border-radius:5px;padding:6px 10px 7px}#key dt{font-size:14px;line-height:1.2;color:var(--ink2)}#key dd{margin:0;font-size:21px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums}#key small{font-size:14px;font-weight:500}td small,.sw small{white-space:nowrap}.msg{min-height:1.5em;margin-top:8px;font-weight:600}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th{text-align:left;font-size:15px;font-weight:600;color:var(--ink2);border-bottom:2px solid var(--line);padding:5px 8px 5px 0;vertical-align:bottom}td{padding:5px 8px 5px 0;border-bottom:1px solid var(--line);line-height:1.25}
+.n{text-align:right;white-space:nowrap}td.v{font-weight:700;font-size:17px}td.t{font-weight:600;white-space:nowrap}td small,th small{color:var(--ink2);font-size:14px;font-weight:500}
+.off{color:var(--bad);font-weight:700}.ok{color:var(--good);font-weight:700}
+.loops input{width:92px;text-align:right}.loops td{padding-block:4px}.loops button{width:88px;padding-inline:6px}
+.cols{columns:2 460px;column-gap:16px}.cols .card{break-inside:avoid;margin-bottom:16px}
+.sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:4px 22px}.sw label,.sw div{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:48px;border-bottom:1px solid var(--line);line-height:1.2}.sw input[type=range]{width:110px;min-height:30px;padding:0;border:0;accent-color:#1877b8;flex:none}.sw output{width:3.2em;text-align:right;font-weight:700}.sw button{flex:none;width:92px}
+.tests li{padding:7px 0;border-bottom:1px solid var(--line);line-height:1.35}.tests ul{list-style:none;padding:0;margin:8px 0 14px}.tests small{display:block;color:var(--ink2);font-size:15px}
+@media(max-width:700px){.loops thead{display:none}.loops tr{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px 8px;padding:9px 0;border-bottom:1px solid var(--line)}.loops td{border:0;padding:0;align-self:center}.loops td.nm{grid-column:1/3}.loops td.v{text-align:right}.loops td.pos::before{content:"Valve ";font-weight:500}.loops td.pos{text-align:left}.live td,.live th{font-size:15px}.live .plan,.live .t{display:none}}
+</style>
+<main>
+<section class="card"><h2>Try an upset</h2><p>Each button does one real thing to the plant. Everything after that is worked out by the engine.</p><div class="try" id="try"></div><div class="msg" id="msg" role="status"></div><dl id="key"></dl></section>
+<section class="card"><h2>Control loops</h2><p>In auto, type a setpoint and the loop moves its valve. In manual, you move the valve yourself.</p>
+<table class="loops"><thead><tr><th>Loop</th><th class="n">Reading</th><th class="n">Setpoint</th><th>Mode</th><th class="n">Valve open</th></tr></thead><tbody id="loops"></tbody></table></section>
+<section class="card"><h2>Pumps and conditions</h2><p>Stop a pump, dirty an exchanger or cut the cooling.</p><div class="sw" id="sw"></div></section>
+<div><div class="cols" id="groups"></div></div>
+<section class="card tests"><h2 id="tsum">Test results</h2><p>These ran when this version was built. You can repeat the 24-hour finish test here, on your own device.</p><button id="run">Run the 24-hour test</button><div class="msg" id="tmsg" role="status"></div><div id="tday"></div><ul id="tlist"></ul></section>
+<section class="card"><h2>What this model leaves out</h2><p>The column is modelled by cut points, not tray by tray, and its temperatures are tuned to meet the design point. Column flooding, water carry-over from the desalter and cold start-up come in later phases. It is for training only, never for design.</p></section>
+</main>
+<script>{
+/*ENGINE*/
+const $ = i => document.getElementById(i), el = (t, p = {}, ...k) => { const e = document.createElement(t); for (const [a, b] of Object.entries(p)) a in e && a !== 'list' ? e[a] = b : e.setAttribute(a, b); e.append(...k); return e; };
+const plant = createPlant(BASIS, TAGS), info = {}; for (const g of TAGS.groups) for (const t of g.tags) info[t.tag] = t;
+const plan = Object.fromEntries(TARGETS.map(r => [r[1], r[2]])), val = (t, d) => { const s = plant.read(t).toFixed(d); return Number(s) === 0 ? s.replace('-', '') : s; };
+let speed = 1, last = 0, changed = {}, owed = 0;
+const say = m => { $('msg').textContent = m; };
+const put = (t, v) => { const e = plant.set(t, v); if (!e) changed[t] = v; return e; };
+
+// upsets
+const nudge = (t, d) => put(t + '.SP', plant.read(t + '.SP') + d);
+[['Lose the overhead condenser', () => put('E-107.AVAIL', 0), 'Condenser cooling is off. Watch the column top pressure. Use 1× or 10×.'],
+ ['Stop the crude pump', () => put('P-101.RUN', 0), 'Crude pump stopped. Watch the furnace outlet, then the furnace trip.'],
+ ['Stop the reflux pump', () => put('P-102.RUN', 0), 'Reflux pump stopped. Watch the column top temperature and the diesel draw.'],
+ ['Furnace 5 °C hotter', () => nudge('TC-120', 5), 'Furnace setpoint raised by 5 °C. Watch the crude boiled and the condenser.'],
+ ['Draw 10 t/h more kerosene', () => nudge('FC-131', 10), 'Kerosene draw raised by 10 t/h. Watch its cut and its draw temperature.'],
+ ['Foul the hottest exchanger', () => put('E-106.FOUL', 1.5), 'E-106 is dirty. Watch the furnace inlet, then the fuel.'],
+ ['Reset the furnace trip', () => put('HS-120', 1), 'Trip reset. The furnace is relighting.'],
+].forEach(([n, f, m]) => $('try').append(el('button', { textContent: n, onclick: () => { const e = f(); say(e || m); paint(true); } })));
+
+// loops
+const rows = plant.loops().map(id => {
+  const t = info[id], v = el('td', { className: 'n v' }), sp = el('input', { type: 'number', step: 'any', id: 'sp-' + id, ariaLabel: t.name + ' setpoint' }), op = el('input', { type: 'number', min: 0, max: 100, step: 'any', id: 'op-' + id, ariaLabel: t.name + ' valve opening, percent' }), mode = el('button', { id: 'mode-' + id }), pos = el('td', { className: 'n pos' }, op, ' %');
+  const send = (i, tag) => { const e = put(id + tag, i.value); say(e || `${t.name}: ${tag === '.SP' ? 'setpoint' : 'valve'} set to ${i.value} ${tag === '.SP' ? t.unit : '%'}.`); i.blur(); paint(true); };
+  sp.onchange = () => send(sp, '.SP'); op.onchange = () => send(op, '.OUT'); mode.onclick = () => { put(id + '.MODE', plant.read(id + '.MODE') ? 'manual' : 'auto'); paint(true); };
+  $('loops').append(el('tr', {}, el('td', { className: 'nm' }, el('b', { textContent: t.name }), ' ', el('small', { textContent: `${id}, ${t.unit}` })), v, el('td', { className: 'n' }, sp), el('td', {}, mode), pos)); return { id, t, v, sp, op, mode };
+});
+// switches
+const sws = TAGS.commands.filter(c => !c.tag.startsWith('HS')).map(c => {
+  if (/RUN|IA/.test(c.tag)) { const b = el('button', { id: 'sw-' + c.tag, onclick: () => { put(c.tag, plant.read(c.tag) ? 0 : 1); paint(true); } }); $('sw').append(el('div', {}, el('span', {}, c.name, ' ', el('small', { textContent: c.tag.replace(/\..*/, '') })), b)); return () => { const on = plant.read(c.tag); b.textContent = on ? 'Running' : 'Stopped'; b.setAttribute('aria-pressed', !!on); b.setAttribute('aria-label', c.name); }; }
+  const [hi, u] = /FOUL/.test(c.tag) ? [5, ''] : c.tag === 'TI-100' ? [50, ' °C'] : [100, '%'], r = el('input', { type: 'range', min: 0, max: hi, step: hi === 5 ? 0.1 : 1, id: 'sw-' + c.tag }), o = el('output');
+  r.oninput = () => { put(c.tag, r.value); paint(true); }; $('sw').append(el('label', {}, el('span', { textContent: c.name }), el('span', { style: 'display:flex;align-items:center;flex:none' }, r, o))); return () => { r.value = plant.read(c.tag); o.textContent = +plant.read(c.tag).toFixed(1) + u; };
+});
+// tables
+const cells = []; for (const g of TAGS.groups) {
+  const b = el('tbody'); for (const t of g.tags) { const v = el('td', { className: 'n v' }), d = el('td', { className: 'n' }); b.append(el('tr', {}, el('td', { className: 't', textContent: t.tag }), el('td', {}, t.name, t.unit ? el('small', { textContent: ', ' + t.unit }) : ''), v, el('td', { className: 'n plan', textContent: plan[t.tag] ?? '' }), d)); cells.push([t, v, d]); }
+  $('groups').append(el('section', { className: 'card' }, el('h2', { textContent: g.name }), el('table', { className: 'live' }, el('thead', {}, el('tr', {}, el('th', { className: 't', textContent: 'Tag' }), el('th', { textContent: 'Reading' }), el('th', { className: 'n', textContent: 'Now' }), el('th', { className: 'n plan', textContent: 'Plan' }), el('th', { className: 'n', textContent: 'Off by' }))), b)));
+}
+const keys = ['FC-101', 'TI-120', 'TC-120', 'PC-130', 'TC-130', 'LC-140', 'FC-132', 'FI-145'].map(t => { const v = el('span'); $('key').append(el('div', {}, el('dt', { textContent: info[t].name }), el('dd', {}, v, ' ', el('small', { textContent: info[t].unit })))); return [t, v]; });
+// speed
+const sp = [['Pause', 0], ['1×', 1], ['10×', 10], ['100×', 100], ['600×', 600]].map(([n, v]) => { const b = el('button', { textContent: n, onclick: () => { speed = v; paint(true); } }); $('speeds').append(b); return [b, v]; });
+$('reset').onclick = () => { plant.start(); changed = {}; owed = 0; say('Back to normal running.'); paint(true); };
+$('esd').onclick = () => { const on = plant.read('HS-100'); put('HS-100', on ? 0 : 1); say(on ? 'Emergency stop released. Check crude is flowing, then reset the furnace trip.' : 'Emergency stop. Crude and fuel are off.'); paint(true); };
+
+function status() {
+  const r = plant.tripReason(), p = [];
+  if (plant.read('HS-100')) p.push('Emergency stop is on'); else if (r) p.push('Furnace tripped: ' + r.toLowerCase());
+  if (plant.read('PSV-130')) p.push('relief valves open to flare'); else if (plant.read('PC-130') > 2) p.push('column pressure high');
+  if (plant.read('LC-134') > 95) p.push('column bottom full'); if (plant.read('LC-140') < 2) p.push('overhead drum empty');
+  if (p.length) { const s = p.join(', '); return [s[0].toUpperCase() + s.slice(1), true]; }
+  const far = TARGETS.filter(([, t, x]) => Math.abs(plant.read(t) - x) > 0.03 * Math.abs(x)).length;
+  return [far ? `Running, ${far} of ${TARGETS.length} readings more than 3% off plan` : 'Normal running, every reading within 3% of plan', false];
+}
+function paint() {
+  const s = Math.floor(plant.read('TIME') * 3600 + 1e-6); $('clock').textContent = `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  const [m, a] = status(); if ($('state').textContent !== m) $('state').textContent = m; $('now').classList.toggle('alert', a);
+  for (const [t, v, d] of cells) { v.textContent = val(t.tag, t.digits); const x = plan[t.tag]; if (x !== undefined) { const o = (plant.read(t.tag) - x) / x * 100; d.textContent = (o > 0.05 ? '+' : '') + (Math.abs(o) < 0.05 ? 0 : o).toFixed(1) + '%'; d.className = 'n ' + (Math.abs(o) > 3 ? 'off' : 'ok'); } }
+  for (const r of rows) { const man = !plant.read(r.id + '.MODE'); r.v.textContent = val(r.id, r.t.digits); if (document.activeElement !== r.sp) r.sp.value = +plant.read(r.id + '.SP').toFixed(2); if (document.activeElement !== r.op) r.op.value = (man ? plant.read(r.id + '.OUT') : plant.read(r.id + '.POS')).toFixed(0); r.op.disabled = !man; r.sp.disabled = man; r.mode.textContent = man ? 'Manual' : 'Auto'; r.mode.setAttribute('aria-pressed', man); r.mode.setAttribute('aria-label', r.t.name + ' mode'); }
+  for (const [t, v] of keys) v.textContent = val(t, info[t].digits);
+  for (const f of sws) f(); for (const [b, v] of sp) b.setAttribute('aria-pressed', v === speed); $('esd').textContent = plant.read('HS-100') ? 'Release stop' : 'Emergency stop';
+}
+let lastPaint = 0; function frame(t) { const dt = Math.min(0.1, (t - last) / 1000); last = t; owed += dt * speed; const n = Math.floor(owed); if (n > 0) { plant.step(n); owed -= n; } if (t - lastPaint > 200) { lastPaint = t; paint(); } requestAnimationFrame(frame); }
+
+// tests
+$('tsum').textContent = `Test results: ${RESULTS.passed} of ${RESULTS.total} passed`;
+for (const t of RESULTS.tests) $('tlist').append(el('li', {}, el('span', { className: t.ok ? 'ok' : 'off', textContent: t.ok ? 'Passed ' : 'Failed ' }), t.name, el('small', { textContent: t.note })));
+$('run').onclick = () => { const b = $('run'); b.disabled = true; const next = dayTest(createPlant(BASIS, TAGS)); let h = 0; const go = () => { let r; for (let i = 0; i < 6 && !r; i++) { r = next(); h++; } if (!r) { $('tmsg').textContent = `Simulated ${Math.floor(h / 6)} of 24 hours`; setTimeout(go); return; }
+  const good = r.rows.filter(x => x.ok).length; $('tmsg').textContent = `${r.ok ? 'Passed' : 'Failed'}. ${good} of ${r.rows.length} values within 3% and steady. Mass balance error ${Math.abs(r.balance) < 1e-6 ? 'under 0.000001' : r.balance.toFixed(6)}%.`;
+  const tb = el('tbody'); for (const x of r.rows) tb.append(el('tr', {}, el('td', { textContent: x.what }), el('td', { className: 'n', textContent: x.target }), el('td', { className: 'n v', textContent: x.value.toFixed(x.target < 10 ? 2 : 1) }), el('td', { className: 'n ' + (x.ok ? 'ok' : 'off'), textContent: x.off.toFixed(1).replace('-0.0', '0.0') + '%' })));
+  $('tday').replaceChildren(el('table', {}, el('thead', {}, el('tr', {}, ...['Value', 'Plan', 'Engine', 'Off by'].map((x, i) => el('th', { textContent: x, className: i ? 'n' : '' })))), tb)); b.disabled = false; }; go(); };
+
+const hot = window.claude?.hot; hot?.snapshot?.(() => ({ changed, speed }));
+const boot = d => { if (d?.changed) { for (const [t, v] of Object.entries(d.changed)) if (t !== 'HS-120') put(t, v); speed = d.speed ?? 1; } paint(); requestAnimationFrame(t => { last = t; frame(t); }); };
+hot?.ready ? hot.ready(boot) : boot(hot?.data);
+}</script>
+</body>
+</html>

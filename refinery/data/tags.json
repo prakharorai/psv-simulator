@@ -1,0 +1,596 @@
+{
+ "groups": [
+  {
+   "name": "Checks",
+   "tags": [
+    {
+     "tag": "TIME",
+     "name": "Simulated time",
+     "unit": "h",
+     "digits": 2
+    },
+    {
+     "tag": "MB-100",
+     "name": "Mass balance error since start",
+     "unit": "%",
+     "digits": 4
+    },
+    {
+     "tag": "XA-120",
+     "name": "Furnace trip (1 = tripped)",
+     "unit": "",
+     "digits": 0
+    },
+    {
+     "tag": "PSV-130",
+     "name": "Column relief valves (1 = open)",
+     "unit": "",
+     "digits": 0
+    }
+   ]
+  },
+  {
+   "name": "Crude feed",
+   "tags": [
+    {
+     "tag": "FC-101",
+     "name": "Crude feed",
+     "unit": "m³/h",
+     "digits": 1
+    },
+    {
+     "tag": "FI-101",
+     "name": "Crude feed",
+     "unit": "t/h",
+     "digits": 1
+    },
+    {
+     "tag": "TI-001",
+     "name": "Crude tank temperature",
+     "unit": "°C",
+     "digits": 1
+    },
+    {
+     "tag": "LI-001",
+     "name": "Crude tank level",
+     "unit": "%",
+     "digits": 1
+    },
+    {
+     "tag": "PI-101",
+     "name": "Charge pump discharge",
+     "unit": "barg",
+     "digits": 1
+    },
+    {
+     "tag": "PI-102",
+     "name": "Charge pump pressure rise",
+     "unit": "bar",
+     "digits": 1
+    },
+    {
+     "tag": "JI-101",
+     "name": "Charge pump shaft power",
+     "unit": "kW",
+     "digits": 0
+    }
+   ]
+  },
+  {
+   "name": "Heat exchangers",
+   "tags": [
+    {
+     "tag": "QI-100",
+     "name": "Heat recovered into the crude",
+     "unit": "MW",
+     "digits": 1
+    },
+    {
+     "tag": "QI-108",
+     "name": "Cold exchangers, total",
+     "unit": "MW",
+     "digits": 1
+    },
+    {
+     "tag": "QI-109",
+     "name": "Hot exchangers, total",
+     "unit": "MW",
+     "digits": 1
+    },
+    {
+     "tag": "TI-101",
+     "name": "Crude after E-101",
+     "unit": "°C",
+     "digits": 1
+    },
+    {
+     "tag": "TI-102",
+     "name": "Crude after E-102",
+     "unit": "°C",
+     "digits": 1
+    },
+    {
+     "tag": "TI-103",
+     "name": "Crude after E-103",
+     "unit": "°C",
+     "digits": 1
+    },
+    {
+     "tag": "TI-104",
+     "name": "Crude after E-104",
+     "unit": "°C",
+     "digits": 1
+    },
+    {
+     "tag": "TI-105",
+     "name": "Crude after E-105",
+     "unit": "°C",
+     "digits": 1
+    },
+    {
+     "tag": "TI-106",
+     "name": "Crude after E-106",
+     "unit": "°C",
+     "digits": 1
+    },
+    {
+     "tag": "QI-101",
+     "name": "E-101 duty, diesel product",
+     "unit": "MW",
+     "digits": 1
+    },
+    {
+     "tag": "QI-102",
+     "name": "E-102 duty, kerosene pumparound",
+     "unit": "MW",
+     "digits": 1
+    },
+    {
+     "tag": "QI-103",
+     "name": "E-103 duty, residue, last pass",
+     "unit": "MW",
+     "digits": 1
+    },
+    {
+     "tag": "QI-104",
+     "name": "E-104 duty, residue, second pass",
+     "unit": "MW",
+     "digits": 1
+    },
+    {
+     "tag": "QI-105",
+     "name": "E-105 duty, diesel pumparound",
+     "unit": "MW",
+     "digits": 1
+    },
+    {
+     "tag": "QI-106",
+     "name": "E-106 duty, residue, first pass",
+     "unit": "MW",
+     "digits": 1
+    }
+   ]
+  },
+  {
+   "name": "Desalter",
+   "tags": [
+    {
+     "tag": "TI-110",
+     "name": "Desalter temperature",
+     "unit": "°C",
+     "digits": 1
+    },
+    {
+     "tag": "FC-110",
+     "name": "Wash water",
+     "unit": "m³/h",
+     "digits": 1
+    },
+    {
+     "tag": "LC-110",
+     "name": "Oil and water interface",
+     "unit": "%",
+     "digits": 1
+    },
+    {
+     "tag": "FI-110",
+     "name": "Brine out",
+     "unit": "m³/h",
+     "digits": 1
+    },
+    {
+     "tag": "AI-110",
+     "name": "Salt left in crude",
+     "unit": "g/m³",
+     "digits": 1
+    }
+   ]
+  },
+  {
+   "name": "Furnace",
+   "tags": [
+    {
+     "tag": "TI-120",
+     "name": "Furnace inlet",
+     "unit": "°C",
+     "digits": 1
+    },
+    {
+     "tag": "TC-120",
+     "name": "Furnace outlet",
+     "unit": "°C",
+     "digits": 1
+    },
+    {
+     "tag": "PI-120",
+     "name": "Furnace outlet pressure",
+     "unit": "bara",
+     "digits": 2
+    },
+    {
+     "tag": "QI-120",
+     "name": "Heat into the crude",
+     "unit": "MW",
+     "digits": 1
+    },
+    {
+     "tag": "QI-121",
+     "name": "Fuel fired",
+     "unit": "MW",
+     "digits": 1
+    },
+    {
+     "tag": "FI-120",
+     "name": "Fuel gas",
+     "unit": "t/h",
+     "digits": 2
+    },
+    {
+     "tag": "VI-120",
+     "name": "Crude boiled at the outlet",
+     "unit": "vol%",
+     "digits": 1
+    }
+   ]
+  },
+  {
+   "name": "Crude column",
+   "tags": [
+    {
+     "tag": "PC-130",
+     "name": "Column top pressure",
+     "unit": "barg",
+     "digits": 2
+    },
+    {
+     "tag": "TC-130",
+     "name": "Column top temperature",
+     "unit": "°C",
+     "digits": 1
+    },
+    {
+     "tag": "TI-131",
+     "name": "Kerosene draw temperature",
+     "unit": "°C",
+     "digits": 1
+    },
+    {
+     "tag": "TI-132",
+     "name": "Diesel draw temperature",
+     "unit": "°C",
+     "digits": 1
+    },
+    {
+     "tag": "TI-133",
+     "name": "Flash zone temperature",
+     "unit": "°C",
+     "digits": 1
+    },
+    {
+     "tag": "PI-133",
+     "name": "Flash zone pressure",
+     "unit": "bara",
+     "digits": 2
+    },
+    {
+     "tag": "TI-134",
+     "name": "Column bottom temperature",
+     "unit": "°C",
+     "digits": 1
+    },
+    {
+     "tag": "LC-134",
+     "name": "Column bottom level",
+     "unit": "%",
+     "digits": 1
+    },
+    {
+     "tag": "FI-130",
+     "name": "Reflux",
+     "unit": "t/h",
+     "digits": 1
+    },
+    {
+     "tag": "FC-133",
+     "name": "Kerosene pumparound",
+     "unit": "t/h",
+     "digits": 1
+    },
+    {
+     "tag": "FC-135",
+     "name": "Diesel pumparound",
+     "unit": "t/h",
+     "digits": 1
+    },
+    {
+     "tag": "QI-130",
+     "name": "Heat removed by pumparounds and reflux",
+     "unit": "MW",
+     "digits": 1
+    },
+    {
+     "tag": "FI-138",
+     "name": "Overflash",
+     "unit": "t/h",
+     "digits": 1
+    },
+    {
+     "tag": "FC-136",
+     "name": "Bottom stripping steam",
+     "unit": "t/h",
+     "digits": 2
+    },
+    {
+     "tag": "FC-137",
+     "name": "Diesel stripping steam",
+     "unit": "t/h",
+     "digits": 2
+    },
+    {
+     "tag": "AI-131",
+     "name": "Naphtha and kerosene cut",
+     "unit": "°C",
+     "digits": 1
+    },
+    {
+     "tag": "AI-132",
+     "name": "Kerosene and diesel cut",
+     "unit": "°C",
+     "digits": 1
+    },
+    {
+     "tag": "AI-133",
+     "name": "Diesel and residue cut",
+     "unit": "°C",
+     "digits": 1
+    }
+   ]
+  },
+  {
+   "name": "Overhead system",
+   "tags": [
+    {
+     "tag": "TI-140",
+     "name": "Overhead drum temperature",
+     "unit": "°C",
+     "digits": 1
+    },
+    {
+     "tag": "LC-140",
+     "name": "Overhead drum level",
+     "unit": "%",
+     "digits": 1
+    },
+    {
+     "tag": "QI-140",
+     "name": "Condenser duty",
+     "unit": "MW",
+     "digits": 1
+    },
+    {
+     "tag": "QI-141",
+     "name": "Condenser duty less reflux",
+     "unit": "MW",
+     "digits": 1
+    },
+    {
+     "tag": "FI-141",
+     "name": "Off-gas to compressor",
+     "unit": "t/h",
+     "digits": 1
+    },
+    {
+     "tag": "FI-142",
+     "name": "Naphtha to tank",
+     "unit": "t/h",
+     "digits": 1
+    },
+    {
+     "tag": "FI-143",
+     "name": "Sour water",
+     "unit": "t/h",
+     "digits": 1
+    },
+    {
+     "tag": "FI-145",
+     "name": "Relief flow to flare",
+     "unit": "t/h",
+     "digits": 1
+    }
+   ]
+  },
+  {
+   "name": "Products",
+   "tags": [
+    {
+     "tag": "FI-151",
+     "name": "LPG in the overhead",
+     "unit": "t/h",
+     "digits": 1
+    },
+    {
+     "tag": "FI-152",
+     "name": "Light naphtha in the overhead",
+     "unit": "t/h",
+     "digits": 1
+    },
+    {
+     "tag": "FI-153",
+     "name": "Heavy naphtha in the overhead",
+     "unit": "t/h",
+     "digits": 1
+    },
+    {
+     "tag": "FI-150",
+     "name": "Overhead product, total",
+     "unit": "t/h",
+     "digits": 1
+    },
+    {
+     "tag": "FC-131",
+     "name": "Kerosene draw",
+     "unit": "t/h",
+     "digits": 1
+    },
+    {
+     "tag": "FC-132",
+     "name": "Diesel draw",
+     "unit": "t/h",
+     "digits": 1
+    },
+    {
+     "tag": "FI-154",
+     "name": "Residue",
+     "unit": "t/h",
+     "digits": 1
+    },
+    {
+     "tag": "LI-161",
+     "name": "Naphtha tank level",
+     "unit": "%",
+     "digits": 1
+    },
+    {
+     "tag": "LI-162",
+     "name": "Kerosene tank level",
+     "unit": "%",
+     "digits": 1
+    },
+    {
+     "tag": "LI-163",
+     "name": "Diesel tank level",
+     "unit": "%",
+     "digits": 1
+    },
+    {
+     "tag": "LI-164",
+     "name": "Residue tank level",
+     "unit": "%",
+     "digits": 1
+    }
+   ]
+  }
+ ],
+ "commands": [
+  {
+   "tag": "HS-100",
+   "name": "Emergency stop",
+   "unit": "on/off"
+  },
+  {
+   "tag": "HS-120",
+   "name": "Reset furnace trip",
+   "unit": "on/off"
+  },
+  {
+   "tag": "P-101.RUN",
+   "name": "Crude charge pump",
+   "unit": "on/off"
+  },
+  {
+   "tag": "P-102.RUN",
+   "name": "Reflux pump",
+   "unit": "on/off"
+  },
+  {
+   "tag": "P-103.RUN",
+   "name": "Kerosene pumparound pump",
+   "unit": "on/off"
+  },
+  {
+   "tag": "P-104.RUN",
+   "name": "Diesel pumparound pump",
+   "unit": "on/off"
+  },
+  {
+   "tag": "P-105.RUN",
+   "name": "Kerosene pump",
+   "unit": "on/off"
+  },
+  {
+   "tag": "P-106.RUN",
+   "name": "Diesel pump",
+   "unit": "on/off"
+  },
+  {
+   "tag": "P-107.RUN",
+   "name": "Residue pump",
+   "unit": "on/off"
+  },
+  {
+   "tag": "P-108.RUN",
+   "name": "Naphtha pump",
+   "unit": "on/off"
+  },
+  {
+   "tag": "C-101.RUN",
+   "name": "Off-gas compressor",
+   "unit": "on/off"
+  },
+  {
+   "tag": "E-107.AVAIL",
+   "name": "Overhead condenser cooling",
+   "unit": "%"
+  },
+  {
+   "tag": "IA-100.AVAIL",
+   "name": "Instrument air",
+   "unit": "on/off"
+  },
+  {
+   "tag": "TI-100",
+   "name": "Outside air temperature",
+   "unit": "°C"
+  },
+  {
+   "tag": "E-101.FOUL",
+   "name": "Dirt in E-101",
+   "unit": "0 to 5"
+  },
+  {
+   "tag": "E-102.FOUL",
+   "name": "Dirt in E-102",
+   "unit": "0 to 5"
+  },
+  {
+   "tag": "E-103.FOUL",
+   "name": "Dirt in E-103",
+   "unit": "0 to 5"
+  },
+  {
+   "tag": "E-104.FOUL",
+   "name": "Dirt in E-104",
+   "unit": "0 to 5"
+  },
+  {
+   "tag": "E-105.FOUL",
+   "name": "Dirt in E-105",
+   "unit": "0 to 5"
+  },
+  {
+   "tag": "E-106.FOUL",
+   "name": "Dirt in E-106",
+   "unit": "0 to 5"
+  }
+ ]
+}

@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Crude unit engine</title>
+<meta name="claude:search" content="Phase 1 of an interactive oil refinery simulator: the engine of a crude distillation unit, shown as plain tables of live values by tag. Change setpoints, stop pumps, lose the condenser or trip the furnace and watch flows, temperatures, pressures and levels respond at up to 600 times real time. Includes a 24-hour test against the design values. Sky-blue and yellow training style, no graphics.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--sky:light-dark(#8fd0f0,#123a52);--ink:light-dark(#0b2434,#eaf5fb);--ink2:light-dark(#35546a,#b3cddb);--paper:light-dark(#fff,#0d2c3f);--wash:light-dark(#e6f3fa,#17435b);--line:light-dark(#c3d8e4,#2b5168);--cut:#ffd21f;--on:#0b2434;--bad:light-dark(#b52814,#ff9a87);--good:light-dark(#0f6b3c,#7fdca6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--sky);color:var(--ink);font:16px/1.5 Barlow,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}h1,h2,h3,button,th{font-family:"Barlow Semi Condensed",Barlow,Arial,sans-serif}
+button,input,select{font:600 16px/1.2 "Barlow Semi Condensed",Barlow,Arial,sans-serif;color:var(--ink);background:var(--paper);border:1.5px solid var(--line);border-radius:5px;padding:8px 12px;min-height:44px}
+button{cursor:pointer}button:hover{border-color:var(--ink)}button[aria-pressed=true]{background:var(--cut);color:var(--on);border-color:var(--on)}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid #1877b8;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+main,.top{max-width:1240px;margin:auto;padding:0 16px}
+</style>
+</head>
+<body>
+<style>
+.top{padding-top:18px;padding-bottom:14px}.top h1{font-size:clamp(30px,5vw,46px);line-height:1.05}.top p{max-width:64ch;margin-top:6px}
+.bar{position:sticky;top:0;z-index:3;background:#0b2434;color:#fff}.bar>div{max-width:1240px;margin:auto;padding:8px 16px;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+.now{flex:1 1 260px;font-weight:600;line-height:1.25}.now b{font-size:20px;font-variant-numeric:tabular-nums}.now span{display:block;font-weight:500;color:#cfe3ee;font-size:15px}.now.alert span{color:#ffd21f}
+.seg{display:flex;flex-wrap:wrap;gap:6px}.stop{background:#c62d18;color:#fff;border-color:#c62d18}
+</style>
+<header class="top"><h1>Crude unit engine</h1><p>A working crude distillation unit in numbers only. It starts at normal running. Change something below and watch it spread through the plant.</p></header>
+<div class="bar"><div><div class="now" id="now" role="status"><b id="clock">0:00:00</b><span id="state">Starting</span></div>
+<div class="seg" id="speeds" role="group" aria-label="Simulation speed"></div><div class="seg"><button id="reset">Start again</button><button class="stop" id="esd">Emergency stop</button></div></div></div>
+<style>
+main{display:grid;gap:16px;padding-top:16px;padding-bottom:40px}.card{background:var(--paper);border-radius:6px;padding:14px 16px 16px}.card h2{font-size:23px;line-height:1.15}.card>p{color:var(--ink2);max-width:70ch;margin:3px 0 10px}
+.try{display:flex;flex-wrap:wrap;gap:8px}#key{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:10px 0 0}#key div{background:var(--wash);border-radius:5px;padding:6px 10px 7px}#key dt{font-size:14px;line-height:1.2;color:var(--ink2)}#key dd{margin:0;font-size:21px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums}#key small{font-size:14px;font-weight:500}td small,.sw small{white-space:nowrap}.msg{min-height:1.5em;margin-top:8px;font-weight:600}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th{text-align:left;font-size:15px;font-weight:600;color:var(--ink2);border-bottom:2px solid var(--line);padding:5px 8px 5px 0;vertical-align:bottom}td{padding:5px 8px 5px 0;border-bottom:1px solid var(--line);line-height:1.25}
+.n{text-align:right;white-space:nowrap}td.v{font-weight:700;font-size:17px}td.t{font-weight:600;white-space:nowrap}td small,th small{color:var(--ink2);font-size:14px;font-weight:500}
+.off{color:var(--bad);font-weight:700}.ok{color:var(--good);font-weight:700}
+.loops input{width:92px;text-align:right}.loops td{padding-block:4px}.loops button{width:88px;padding-inline:6px}
+.cols{columns:2 460px;column-gap:16px}.cols .card{break-inside:avoid;margin-bottom:16px}
+.sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:4px 22px}.sw label,.sw div{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:48px;border-bottom:1px solid var(--line);line-height:1.2}.sw input[type=range]{width:110px;min-height:30px;padding:0;border:0;accent-color:#1877b8;flex:none}.sw output{width:3.2em;text-align:right;font-weight:700}.sw button{flex:none;width:92px}
+.tests li{padding:7px 0;border-bottom:1px solid var(--line);line-height:1.35}.tests ul{list-style:none;padding:0;margin:8px 0 14px}.tests small{display:block;color:var(--ink2);font-size:15px}
+@media(max-width:700px){.loops thead{display:none}.loops tr{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px 8px;padding:9px 0;border-bottom:1px solid var(--line)}.loops td{border:0;padding:0;align-self:center}.loops td.nm{grid-column:1/3}.loops td.v{text-align:right}.loops td.pos::before{content:"Valve ";font-weight:500}.loops td.pos{text-align:left}.live td,.live th{font-size:15px}.live .plan,.live .t{display:none}}
+</style>
+<main>
+<section class="card"><h2>Try an upset</h2><p>Each button does one real thing to the plant. Everything after that is worked out by the engine.</p><div class="try" id="try"></div><div class="msg" id="msg" role="status"></div><dl id="key"></dl></section>
+<section class="card"><h2>Control loops</h2><p>In auto, type a setpoint and the loop moves its valve. In manual, you move the valve yourself.</p>
+<table class="loops"><thead><tr><th>Loop</th><th class="n">Reading</th><th class="n">Setpoint</th><th>Mode</th><th class="n">Valve open</th></tr></thead><tbody id="loops"></tbody></table></section>
+<section class="card"><h2>Pumps and conditions</h2><p>Stop a pump, dirty an exchanger or cut the cooling.</p><div class="sw" id="sw"></div></section>
+<div><div class="cols" id="groups"></div></div>
+<section class="card tests"><h2 id="tsum">Test results</h2><p>These ran when this version was built. You can repeat the 24-hour finish test here, on your own device.</p><button id="run">Run the 24-hour test</button><div class="msg" id="tmsg" role="status"></div><div id="tday"></div><ul id="tlist"></ul></section>
+<section class="card"><h2>What this model leaves out</h2><p>The column is modelled by cut points, not tray by tray, and its temperatures are tuned to meet the design point. Column flooding, water carry-over from the desalter and cold start-up come in later phases. It is for training only, never for design.</p></section>
+</main>
+<script>{
+// ===== engine/crude.js =====
+// Oil properties for the 12 crude fractions. No plant knowledge in here.
+// Units: K, bara, kg/h, kJ/kg. Enthalpy zero = liquid at 15 C.
+const K0 = 273.15, N = 12;
+const T0 = 288.15, TAB0 = 200, TABN = 1100;
+
+function makeOil(d) {
+  const o = { n: N, MW: d.MW, SG: d.SG, base: d.kgh, vol: d.volPct, edge: d.edgesC, Tb: d.Tb.map(t => t + K0) };
+  o.total = d.kgh.reduce((a, b) => a + b, 0);
+  const f0 = t => 5.92714 - 6.09648 / t - 1.28862 * Math.log(t) + 0.169347 * t ** 6;
+  const f1 = t => 15.2518 - 15.6875 / t - 13.4721 * Math.log(t) + 0.43577 * t ** 6;
+  // Lee-Kesler vapour pressure, shifted to pass through each normal boiling point, tabulated every 1 K
+  o.tab = d.Tc.map((Tc, i) => {
+    const w = d.omega[i], b = o.Tb[i] / Tc, a = new Float64Array(TABN);
+    for (let k = 0; k < TABN; k++) { const t = Math.min((TAB0 + k) / Tc, 1.3); a[k] = Math.log(1.01325) + f0(t) - f0(b) + w * (f1(t) - f1(b)); }
+    return a;
+  });
+  o.lnPs = (i, T) => { const x = Math.min(Math.max(T - TAB0, 0), TABN - 1.001), k = x | 0, a = o.tab[i]; return a[k] + (a[k + 1] - a[k]) * (x - k); };
+  o.ps = (i, T) => Math.exp(o.lnPs(i, T));
+  // Liquid heat capacity (Tsonopoulos), vapour heat capacity (Kesler-Lee), latent heat (Riazi)
+  const c1 = [], c2 = [], v1 = [], v2 = [], v3 = [], vb = [];
+  for (let i = 0; i < N; i++) {
+    const Tb = o.Tb[i], sg = d.SG[i], kw = (1.8 * Tb) ** (1 / 3) / sg, a = 1.4651 + 0.2302 * kw;
+    c1[i] = a * (0.306469 - 0.16734 * sg); c2[i] = a * (0.001467 - 0.000551 * sg) / 2;
+    v1[i] = -1.41779 + 0.11828 * kw; v2[i] = -(6.99724 - 8.69326 * kw + 0.27715 * kw * kw) * 1e-4 / 2; v3[i] = -2.2582e-6 / 3;
+    const lat = 37.32315 * Tb ** 1.14086 * sg ** 9.77089e-3 / d.MW[i];
+    vb[i] = c1[i] * (Tb - T0) + c2[i] * (Tb * Tb - T0 * T0) + lat - (v1[i] * Tb + v2[i] * Tb ** 2 + v3[i] * Tb ** 3);
+  }
+  o.hL = (i, T) => c1[i] * (T - T0) + c2[i] * (T * T - T0 * T0);
+  o.hV = (i, T) => vb[i] + v1[i] * T + v2[i] * T * T + v3[i] * T * T * T;
+  // Enthalpy flow of a stream, kJ/h, from kg/h by fraction
+  o.HL = (m, T) => { let s = 0; for (let i = 0; i < N; i++) s += m[i] * o.hL(i, T); return s; };
+  o.HV = (m, T) => { let s = 0; for (let i = 0; i < N; i++) s += m[i] * o.hV(i, T); return s; };
+  // Whole crude as a liquid, kJ/kg, and its inverse
+  let A = 0, B = 0; for (let i = 0; i < N; i++) { A += d.kgh[i] * c1[i] / o.total; B += d.kgh[i] * c2[i] / o.total; }
+  o.hCrude = T => A * (T - T0) + B * (T * T - T0 * T0);
+  o.tCrude = h => (-A + Math.sqrt(A * A + 4 * B * (h + A * T0 + B * T0 * T0))) / (2 * B);
+  o.cpCrude = T => A + 2 * B * T;
+  o.crudeMol = d.kgh.map((m, i) => m / d.MW[i]);
+  return o;
+}
+
+// Isothermal flash. z in kmol/h, inert = kmol/h that always stays vapour (steam). Returns kmol/h vapour by fraction.
+function flash(o, z, T, P, inert = 0, out = new Float64Array(N)) {
+  let F = inert; const K = flash.K;
+  for (let i = 0; i < N; i++) { F += z[i]; K[i] = Math.max(o.ps(i, T) / P, 1e-12); }   // floor stops 0/0 when cold
+  if (F <= inert) { out.fill(0); return out; }
+  const g = b => { let s = inert / F / b, d = -s / b; for (let i = 0; i < N; i++) { const q = K[i] - 1, r = q / (1 + b * q), y = z[i] / F * r; s += y; d -= y * r; } g.d = d; return s; };
+  if (g(1) >= 0) { for (let i = 0; i < N; i++) out[i] = z[i]; return out; }
+  if (!inert && g(1e-12) <= 0) { out.fill(0); return out; }
+  let lo = 0, hi = 1, b = 0.5;
+  for (let k = 0; k < 60; k++) {
+    const v = g(b); if (v > 0) lo = b; else hi = b;
+    let n = b - v / g.d; if (!(n > lo && n < hi)) n = (lo + hi) / 2;
+    if (Math.abs(n - b) < 1e-11) { b = n; break; } b = n;
+  }
+  for (let i = 0; i < N; i++) out[i] = z[i] * K[i] * b / (1 + b * (K[i] - 1));
+  return out;
+}
+flash.K = new Float64Array(N);
+
+// Share of each fraction that boils below a cut temperature (C). s = how blurred the cut is, in C.
+const soft = x => x > 30 ? x : x < -30 ? 0 : Math.log1p(Math.exp(x));
+const sig = x => x > 30 ? 1 : x < -30 ? 0 : 1 / (1 + Math.exp(-x));
+function below(o, c, s, out = new Float64Array(N)) {
+  for (let i = 0; i < N; i++) { const a = o.edge[i], b = o.edge[i + 1]; out[i] = Math.min(1, s / (b - a) * (soft((c - a) / s) - soft((c - b) / s))); }
+  return out;
+}
+// Cut temperature that puts `want` kg/h below it, for a feed of m kg/h by fraction
+function findCut(o, m, want, s, guess, out) {
+  let lo = -80, hi = 950, c = Math.min(Math.max(guess, lo), hi);
+  for (let k = 0; k < 60; k++) {
+    below(o, c, s, out); let v = -want, d = 1e-9;
+    for (let i = 0; i < N; i++) { const a = o.edge[i], b = o.edge[i + 1]; v += m[i] * out[i]; d += m[i] * (sig((c - a) / s) - sig((c - b) / s)) / (b - a); }
+    if (Math.abs(v) < 0.5) break;
+    if (v > 0) hi = c; else lo = c;
+    let n = c - v / d; if (!(n > lo && n < hi)) n = (lo + hi) / 2; c = n;
+  }
+  return c;
+}
+
+// ===== engine/units.js =====
+// Equipment models. Each one only knows its own inputs.
+const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+const lag = (x, to, dt, tau) => x + (to - x) * (1 - Math.exp(-dt / tau));
+
+// Counter-current heat exchanger by effectiveness-NTU. C in MW/K. Returns MW.
+function hxDuty(UA, Ch, Cc, Th, Tc) {
+  if (Ch < 1e-6 || Cc < 1e-6 || Th <= Tc) return 0;
+  const lo = Math.min(Ch, Cc), r = lo / Math.max(Ch, Cc), ntu = UA / lo;
+  const e = Math.abs(1 - r) < 1e-6 ? ntu / (1 + ntu) : (1 - Math.exp(-ntu * (1 - r))) / (1 - r * Math.exp(-ntu * (1 - r)));
+  return e * lo * (Th - Tc);
+}
+// UA needed for a design duty
+function hxUA(Q, Ch, Cc, Th, Tc) {
+  const lo = Math.min(Ch, Cc), r = lo / Math.max(Ch, Cc), e = Q / (lo * (Th - Tc));
+  if (!(e > 0 && e < 1)) throw new Error('impossible exchanger design, effectiveness ' + e);
+  return lo * (Math.abs(1 - r) < 1e-6 ? e / (1 - e) : Math.log((1 - e * r) / (1 - e)) / (1 - r));
+}
+// UA away from design: half the resistance on each side, both falling with flow^0.8, plus dirt
+const hxFactor = (hot, cold, foul) => 1 / (0.5 * Math.max(hot, 0.02) ** -0.8 + 0.5 * Math.max(cold, 0.02) ** -0.8 + foul);
+
+// Crude charge pump: head curve in bar against m3/h, speed 0 to 1
+const pump = { shut: 31, bend: 6 / 662.4 ** 2, best: 690, effMax: 0.752 };
+const pumpHead = (q, n) => pump.shut * n * n - pump.bend * q * q;
+const pumpEff = q => { const x = q / pump.best; return Math.max(0.05, pump.effMax * x * (2 - x)); };
+// Flow where the pump curve meets pipe friction + control valve + back pressure
+function pumpFlow(n, x, back, friction, cv) {
+  const lift = pump.shut * n * n - back; if (lift <= 0 || x < 0.002) return 0;
+  return Math.sqrt(lift / (pump.bend + friction + 1 / (cv * x) ** 2));
+}
+// Steam and water, kJ/kg, T in C
+const hSteam = t => 2501 + 1.9 * t, hWater = t => 4.2 * t;
+const psWater = t => 0.0061121 * Math.exp((18.678 - t / 234.5) * t / (257.14 + t));
+
+// ===== engine/controls.js =====
+// Control loops, control valves and trips.
+
+
+// One loop with its valve. Gain is % of valve per % of range; ti in seconds; act +1 = open on high reading.
+function makeLoop(c) {
+  return { ...c, mode: 'auto', out: c.out, pos: c.out, int: c.out, pv: c.sp };
+}
+function runLoop(L, dt, air) {
+  const err = (L.pv - L.sp) / (L.hi - L.lo) * 100 * L.act;
+  if (L.mode === 'auto') {
+    const raw = L.int + L.kp * err, out = clamp(raw, L.min || 0, 100);
+    if (raw === out || (raw - out) * err < 0) L.int += L.kp * err * dt / L.ti;   // stop winding up at the end stops
+    L.out = clamp(L.int + L.kp * err, L.min || 0, 100);
+  } else L.int = L.out - L.kp * err;                                             // so auto takes over without a bump
+  const want = air ? L.out : L.fail === 'open' ? 100 : 0, travel = 100 * dt / L.stroke;
+  L.pos += clamp(want - L.pos, -travel, travel);
+}
+// Furnace trip. Returns a reason, or '' when all is well.
+function furnaceTrip(s) {
+  if (s.stop) return 'Emergency stop';
+  if (s.feedFrac < 0.4) return 'Low crude flow';
+  if (s.outC > 390) return 'High outlet temperature';
+  return '';
+}
+
+// ===== engine/plant.js =====
+// The crude unit: joins the equipment into one flowsheet and steps it through time.
+// Knows nothing about drawing. Screens use start, step, set and read only.
+
+
+
+
+const MW = 3.6e6;                       // kJ/h in one MW
+const ATM = 1.01325, GASV = 1069;       // bara; m3 of vapour space in the column
+const BLUR = 8;                         // C, how blurred the product cuts are
+const FUEL_LHV = 47000;                 // kJ/kg
+const GASMW = 30;                         // dissolved light gas (methane and ethane) that never condenses
+const HX = ['E101', 'E102', 'E103', 'E104', 'E105', 'E106'];
+
+function createPlant(basis, tagList) {
+  const o = makeOil(basis.crude), D = basis.design, mfr = o.base.map(m => m / o.total);
+  const rhoFeed = o.total / D.feedM3h, sum = a => { let s = 0; for (let i = 0; i < N; i++) s += a[i]; return s; };
+  const mol = m => { let s = 0; for (let i = 0; i < N; i++) s += m[i] / o.MW[i]; return s; };
+  const vec = () => new Float64Array(N);
+  let s, L, err = '';                   // state, loops, last refused command
+
+  // ---------- helpers used by both the design sums and the time step ----------
+  const vap = vec(), zc = vec();
+  const mixH = (T, P) => {              // kJ/kg of crude at T (K), P; leaves vapour kmol per kg in vap
+    flash(o, o.crudeMol, T, P, 0, vap); let h = 0;
+    for (let i = 0; i < N; i++) { const v = vap[i] * o.MW[i]; h += v * o.hV(i, T) + (o.base[i] - v) * o.hL(i, T); }
+    return h / o.total;
+  };
+  const massFrac = v => { let m = 0; for (let i = 0; i < N; i++) m += v[i] * o.MW[i]; return m / o.total; };
+  const volFrac = v => { let m = 0; for (let i = 0; i < N; i++) m += v[i] * o.MW[i] / o.base[i] * o.vol[i]; return m; };
+  function stripped(TK, P, steam, k) {  // kg/kg crude lifted out of the flash liquid by bottom steam
+    let l = 0, m = 0; for (let i = 0; i < N; i++) l += o.crudeMol[i] - vap[i];
+    for (let i = 0; i < N; i++) { const S = k * o.ps(i, TK) / P * steam / 18.02 / l; m += (o.crudeMol[i] - vap[i]) * S / (1 + S) * o.MW[i]; }
+    return m / o.total;
+  }
+  function dewK(m, steam, P, T) {       // dew point of a vapour, K
+    let n = 0; for (let i = 0; i < N; i++) n += m[i] / o.MW[i]; if (n < 1e-6) return T;
+    for (let k = 0; k < 40; k++) {
+      let a = 0, b = 0; for (let i = 0; i < N; i++) { const x = m[i] / o.MW[i]; a += x / o.ps(i, T); b += x / o.ps(i, T + 1); }
+      const c = P / (n + steam), f = Math.log(a * c), g = Math.log(b * c) - f, dT = clamp(-f / g, -25, 25); T = clamp(T + dT, 230, 800);
+      if (Math.abs(dT) < 1e-4) break;
+    } return T;
+  }
+  const drawK = (Tb, p) => (Tb + K0) / (1 - Math.log(Math.max(p, 0.02) / ATM) / 10.6);
+
+  // ---------- size the equipment so the design point is met ----------
+  const C = {};
+  (function design() {
+    const m = o.total, a = vec(), b = vec(), c = vec(), base = o.base;
+    const h1 = mixH(D.furnaceOutC + K0, D.furnaceOutBara), h0 = o.hCrude(D.furnaceInC + K0);
+    C.Q0 = m * (h1 - h0) / MW;
+    let T = D.furnaceOutC + K0; for (let k = 0; k < 50; k++) T += (h1 - mixH(T, D.flashBara)) / 4.5;
+    C.flashK = T; mixH(T, D.flashBara); const vm = massFrac(vap) * m;
+    let lo = 0.01, hi = 50; const want = 0.045;                      // about 4 vol% of crude
+    for (let k = 0; k < 60; k++) { const x = (lo + hi) / 2; if (stripped(T, D.flashBara, D.bottomSteamKgh, x) > want) hi = x; else lo = x; }
+    C.kStrip = lo; C.strip0 = want; C.over0 = vm + want * m - D.overheadKgh - D.keroseneKgh - D.dieselKgh;
+    C.cut1 = findCut(o, base, D.overheadKgh, BLUR, 165, a);
+    C.cut2 = findCut(o, base, D.overheadKgh + D.keroseneKgh, BLUR, 230, b);
+    C.cut3 = findCut(o, base, D.overheadKgh + D.keroseneKgh + D.dieselKgh, BLUR, 360, c);
+    const d = a.map((f, i) => f * base[i]), k = b.map((f, i) => (f - a[i]) * base[i]), g = c.map((f, i) => (f - b[i]) * base[i]), r = c.map((f, i) => (1 - f) * base[i]);
+    const top = D.topC + K0, dr = D.drumC + K0, st = (D.bottomSteamKgh + D.dieselSteamKgh);
+    const Ein = m * h1 + st * hSteam(300) - st * hSteam(D.topC) - o.HV(d, top) - o.HL(k, D.keroseneC + K0) - o.HL(g, D.dieselC + K0) - o.HL(r, D.bottomC + K0);
+    C.Qcol = Ein / MW; C.pa = [D.dutiesMW.E102, D.dutiesMW.E105]; C.Qref = C.Qcol - C.pa[0] - C.pa[1];
+    // overhead drum: reflux has the composition of the drum liquid, so go round until it settles
+    let x = d.slice(), R = 1e5, u = vec(), nw = 0; const Pd = D.topBara - 0.3;
+    for (let j = 0; j < 400; j++) {
+      const sx = sum(x), rx = x.map(q => q / sx); R = C.Qref * MW / (o.HV(rx, top) - o.HL(rx, dr));
+      const f = d.map((q, i) => q + R * rx[i]); for (let i = 0; i < N; i++) zc[i] = f[i] / o.MW[i];
+      const nv = u.reduce((p, q) => p + q, 0) + nw + D.lightGasKmolh; nw = Math.min(st / 18.02, psWater(D.drumC) / Pd * nv);
+      flash(o, zc, dr, Pd, nw + D.lightGasKmolh, u); x = f.map((q, i) => q - u[i] * o.MW[i]);
+    }
+    C.R0 = R; C.xD = x.map(q => q / sum(x)); C.unc = u.slice(); C.nw0 = nw; C.nOff = sum(u) + nw + D.lightGasKmolh; C.offKg = u.reduce((p, q, i) => p + q * o.MW[i], 0);
+    const full = d.map((q, i) => q + R * C.xD[i]);
+    C.dewShift = top - dewK(full, st / 18.02 + D.lightGasKmolh, D.topBara, top);
+    const liqH = o.HL(x, dr), Qc = o.HV(full, top) - liqH - u.reduce((p, q, i) => p + q * o.MW[i] * o.hV(i, dr), 0) + st * hSteam(D.topC) - nw * 18.02 * hSteam(D.drumC) - (st - nw * 18.02) * hWater(D.drumC);
+    C.Qc = Qc / MW; C.UAc = C.Qc / Math.sqrt((D.topC - D.ambientC) * (D.drumC - D.ambientC));
+    C.cvOff = C.nOff / 0.55 / (D.topBara - 1.05); C.offMax = C.nOff * 1.15;
+    // draw temperatures: product boiling point at its partial pressure, one constant each to meet the design
+    const nd = mol(d), nk = mol(k), ng = mol(g), sw = st / 18.02;
+    C.pk = (1.9 / 1.6) * D.topBara * 2 * nk / (2 * nk + nd + sw); C.pg = (2.1 / 1.6) * D.topBara * 2 * ng / (2 * ng + nd + nk + sw);
+    const inv = (Tb, Tk) => ATM * Math.exp(10.6 * (1 - (Tb + K0) / (Tk + K0)));
+    C.ck = inv((C.cut1 + C.cut2) / 2, D.keroseneC) / C.pk; C.cg = inv((C.cut2 + C.cut3) / 2, D.dieselC) / C.pg;
+    // heat exchangers, cold end to hot end
+    const cp = (v, t1, t2) => (o.HL(v, t1 + K0) - o.HL(v, t2 + K0)) / sum(v) / (t1 - t2);
+    C.cpK = cp(k, 177, 110); C.cpG = cp(g, 268, 160); C.cpR = cp(r, 345, 120);
+    C.paK = C.pa[0] * MW / C.cpK / (D.keroseneC - 110); C.paG = C.pa[1] * MW / C.cpG / (D.dieselC - 200);
+    const cold = m * (o.hCrude(D.desalterC + K0) - o.hCrude(D.tankC + K0)) / MW, hot = m * (h0 - o.hCrude(D.desalterC + K0)) / MW;
+    const q = D.dutiesMW, Q = [q.E101, q.E102, cold - q.E101 - q.E102, q.E104, q.E105, hot - q.E104 - q.E105];
+    const cw = [D.dieselKgh * C.cpG, C.paK * C.cpK, sum(r) * C.cpR, sum(r) * C.cpR, C.paG * C.cpG, sum(r) * C.cpR].map(v => v / MW);
+    C.t = [D.tankC]; let h = o.hCrude(D.tankC + K0); for (const v of Q) { h += v * MW / m; C.t.push(o.tCrude(h) - K0); }
+    const res1 = D.bottomC - Q[5] / cw[5], res2 = res1 - Q[3] / cw[3], th = [D.dieselC, D.keroseneC, res2, res1, D.dieselC, D.bottomC];
+    C.ua = Q.map((v, i) => hxUA(v, cw[i], v / (C.t[i + 1] - C.t[i]), th[i], C.t[i])); C.hxQ = Q; C.cw = cw; C.res = sum(r); C.d = d; C.n0 = D.topBara * 100 * GASV / (8.314 * top);
+    C.cv = 662.4 / Math.sqrt(pump.shut - 6 - 17 - (D.furnaceOutBara - 1.4)) / 0.6; C.fr = 17 / 662.4 ** 2;
+    C.fuel0 = C.Q0 * MW / D.furnaceEff / FUEL_LHV;                   // kg/h
+  })();
+
+  // ---------- control loops ----------
+  const loopDefs = () => {
+    const f = (id, sp, hi, kp, ti, act, out, x = {}) => makeLoop({ id, sp, lo: 0, hi, kp, ti, act, out, stroke: 12, fail: 'closed', ...x });
+    return [
+      f('FC-101', D.feedM3h, 900, 0.4, 12, -1, 60, { fail: 'open' }),
+      f('TC-120', D.furnaceOutC, 500, 3, 240, -1, 60),
+      f('PC-130', D.topBara - ATM, 4, 4, 240, 1, 55, { fail: 'open' }),
+      f('TC-130', D.topC, 200, 3, 1200, 1, 50, { fail: 'open' }),
+      f('LC-140', 50, 100, 1.5, 900, 1, 50),
+      f('LC-134', 50, 100, 1.5, 600, 1, 50),
+      f('FC-131', D.keroseneKgh / 1000, 63.2 * 2, 0.4, 12, -1, 50),
+      f('FC-132', D.dieselKgh / 1000, 133.3 * 2, 0.4, 12, -1, 50),
+      f('FC-133', C.paK / 1000, C.paK / 500, 0.4, 12, -1, 50, { fail: 'open' }),
+      f('FC-135', C.paG / 1000, C.paG / 500, 0.4, 12, -1, 50, { fail: 'open' }),
+      f('FC-136', D.bottomSteamKgh / 1000, 8, 0.4, 12, -1, 50),
+      f('FC-137', D.dieselSteamKgh / 1000, 4, 0.4, 12, -1, 50),
+      f('FC-110', 33, 66, 0.4, 12, -1, 50),
+      f('LC-110', 50, 100, 1.5, 900, 1, 50),
+    ];
+  };
+  const PUMPS = ['P-101', 'P-102', 'P-103', 'P-104', 'P-105', 'P-106', 'P-107', 'P-108'];
+
+  function start() {
+    err = ''; L = {}; for (const l of loopDefs()) L[l.id] = l;
+    s = {
+      time: 0, stop: false, trip: '', tripT: 0, air: 1, cool: 1, offRun: 1, run: {}, speed: {}, foul: HX.map(() => 0),
+      feed: o.total, feedVol: D.feedM3h, tank: 60000 * 0.85, amb: D.ambientC,
+      t: C.t.slice(), des: D.desalterC, iface: 50, hxQ: C.hxQ.slice(), wash: 33, brine: 33,
+      outK: D.furnaceOutC + K0, Qf: C.Q0, fuel: C.fuel0, flashK: C.flashK, boiled: 57, hOut: 0,
+      cut1: C.cut1, cut2: C.cut2, cut3: C.cut3, topK: D.topC + K0, kerK: D.keroseneC + K0, dieK: D.dieselC + K0, botK: D.bottomC + K0, sumpK: D.bottomC + K0,
+      sump: 0.5 * 40 * 780, drum: Array.from(C.xD, x => x * 0.5 * 50 * 690), drumK: D.drumC + K0, nw: C.nw0,
+      gas: Array.from(C.unc, (u, i) => u * o.MW[i] * C.n0 / C.nOff), gasW: C.nw0 * C.n0 / C.nOff, inert: D.lightGasKmolh * C.n0 / C.nOff, P: D.topBara,
+      reflux: C.R0, over: C.over0, paK: C.pa[0], paG: C.pa[1], refQ: C.Qref, Qc: C.Qc, psv: 0, psvLifts: 0,
+      flow: { over: D.overheadKgh, ker: D.keroseneKgh, die: D.dieselKgh, res: C.res, off: C.offKg, nap: D.overheadKgh - C.offKg, sour: 0, flare: 0, st1: D.bottomSteamKgh, st2: D.dieselSteamKgh },
+      cuts: { lpg: C.d[0], ln: C.d[1], hn: D.overheadKgh - C.d[0] - C.d[1] },
+      tanks: { nap: 4000, ker: 5000, die: 8000, res: 8000 }, acc: { in: 0, out: 0 }, inv0: 0, tripAt: -1,
+    };
+    for (const p of PUMPS) { s.run[p] = 1; s.speed[p] = 1; }
+    s.inv0 = inventory(); measure(); for (const k in L) L[k].pv = pvOf[k]();
+    return read('TIME');
+  }
+  const inventory = () => s.sump + s.inert * GASMW + s.drum.reduce((a, b) => a + b, 0) + s.gas.reduce((a, b) => a + b, 0);
+  const pvOf = {
+    'FC-101': () => s.feedVol, 'TC-120': () => s.outK - K0, 'PC-130': () => s.P - ATM, 'TC-130': () => s.topK - K0,
+    'LC-140': () => Math.min(100, s.drum.reduce((a, b) => a + b, 0) / 690 / 50 * 100), 'LC-134': () => Math.min(100, s.sump / 780 / 40 * 100),
+    'FC-131': () => s.flow.ker / 1000, 'FC-132': () => s.flow.die / 1000, 'FC-133': () => s.paKf / 1000, 'FC-135': () => s.paGf / 1000,
+    'FC-136': () => s.flow.st1 / 1000, 'FC-137': () => s.flow.st2 / 1000, 'FC-110': () => s.wash, 'LC-110': () => s.iface,
+  };
+  const measure = () => { s.paKf ??= C.paK; s.paGf ??= C.paG; };
+
+  // ---------- one time step, dt in seconds ----------
+  const f1 = vec(), f2 = vec(), f3 = vec(), over = vec(), ker = vec(), die = vec(), full = vec(), xr = vec(), unc = vec();
+  function tick(dt) {
+    const h = dt / 3600, F = s.flow, V = {}; s.time += dt;
+    for (const k in L) { L[k].pv = pvOf[k](); }
+    // trips and emergency stop
+    s.tripT = furnaceTrip({ stop: s.stop, feedFrac: s.feedVol / D.feedM3h, outC: s.outK - K0 }) ? s.tripT + dt : 0;
+    if (!s.trip && s.tripT >= 5) { s.trip = furnaceTrip({ stop: s.stop, feedFrac: s.feedVol / D.feedM3h, outC: s.outK - K0 }); s.tripAt = s.time; }
+    if (s.trip) { const l = L['TC-120']; l.out = l.int = 0; }
+    for (const k in L) if (!(s.trip && k === 'TC-120')) { runLoop(L[k], dt, s.air); }
+    if (s.trip) L['TC-120'].pos = 0;
+    for (const k in L) V[k] = L[k].pos / 100;
+    for (const p of PUMPS) { const on = s.run[p] && !(s.stop && p === 'P-101'); s.speed[p] = clamp(s.speed[p] + (on ? dt / 5 : -dt / 8), 0, 1); }
+    const n = s.speed;
+
+    // crude feed, exchangers and desalter
+    const suction = clamp(s.tank / 60000 / 0.03, 0, 1);
+    const q = suction < 1 ? 0 : pumpFlow(n['P-101'], V['FC-101'], s.P + 1.2 - 1.4, C.fr, C.cv);
+    s.feedVol = lag(s.feedVol, q, dt, 4); if (s.feedVol < 0.5) s.feedVol = 0;
+    const m = s.feed = s.feedVol * rhoFeed, mr = m / o.total; s.tank -= s.feedVol * h;
+    const resOut = Math.min(n['P-107'] * V['LC-134'] * C.res / 0.5, s.sump / h * 0.5);
+    const gOut = F.die, cc = i => m * o.cpCrude(s.t[i] + K0) / MW, ch = [gOut * C.cpG, s.paKf * C.cpK, resOut * C.cpR, resOut * C.cpR, s.paGf * C.cpG, resOut * C.cpR].map(x => x / MW);
+    const tin = [D.tankC, s.t[1], s.t[2], s.des, s.t[4], s.t[5]], E = s.hxQ;
+    const du = (i, th) => { E[i] = hxDuty(C.ua[i] * hxFactor(ch[i] / C.cw[i], mr, s.foul[i]), ch[i], cc(i), th, tin[i]); return ch[i] > 1e-6 ? th - E[i] / ch[i] : th; };
+    const r1 = du(5, s.sumpK - K0), r2 = du(3, r1); s.resOutC = du(2, r2); du(0, s.dieK - K0); du(1, s.kerK - K0); du(4, s.dieK - K0);
+    if (m > 1) for (let i = 0; i < 6; i++) s.t[i + 1] = lag(s.t[i + 1], o.tCrude(o.hCrude(tin[i] + K0) + E[i] * MW / m) - K0, dt, 40 / Math.max(mr, 0.05));
+    s.des += (s.t[3] - s.des) * (1 - Math.exp(-s.feedVol * h / 300));
+    s.wash = lag(s.wash, 66 * V['FC-110'], dt, 4); s.brine = Math.min(66 * V['LC-110'], s.iface > 1 ? 99 : 0); s.iface = clamp(s.iface + (s.wash - s.brine) * h / 60 * 100, 0, 100);
+
+    // furnace
+    s.fuel = lag(s.fuel, C.fuel0 * V['TC-120'] / 0.6, dt, 5); s.Qf = lag(s.Qf, s.fuel * FUEL_LHV * D.furnaceEff / MW, dt, 45);
+    const Pf = s.P + 0.8 + 0.4 * mr * mr, hf = mixH(s.outK, Pf); s.boiled = volFrac(vap);
+    const soak = m < 0.05 * o.total ? 0.3 * Math.max(s.outK - K0 - 50, 0) / 300 : 0;        // slow heat loss when nothing flows
+    s.outK = clamp(s.outK + ((s.Qf - soak) * MW - m * (hf - o.hCrude(s.t[6] + K0))) * h / 1.1e5, 290, 1100);
+
+    // flash zone and stripping
+    const Pz = s.P + 0.8; s.flashK = clamp(s.flashK + (hf - mixH(s.flashK, Pz)) / 4.5 * Math.min(1, dt), 290, 1100);
+    const vf = massFrac(vap), sf = m > 1 ? stripped(s.flashK, Pz, F.st1 / Math.max(mr, 0.05), C.kStrip) : 0, up = (vf + sf) * m;
+
+    // products by cut point. Draws come from the valves, the overhead cut from the column's heat
+    F.st1 = lag(F.st1, 8000 * V['FC-136'], dt, 3); F.st2 = lag(F.st2, 4000 * V['FC-137'], dt, 3);
+    for (let i = 0; i < N; i++) zc[i] = mfr[i] * m;
+    const Z = zc.slice(); below(o, s.cut1, BLUR, f1); let mD = 0; for (let i = 0; i < N; i++) mD += Z[i] * f1[i];
+    if (mD > up * 0.99) { if (m > 1 && up > 1) s.cut1 = findCut(o, Z, up * 0.99, BLUR, s.cut1, f1); else f1.fill(0); mD = 0; for (let i = 0; i < N; i++) mD += Z[i] * f1[i]; }
+    const wantK = 2 * D.keroseneKgh * V['FC-131'] * n['P-105'], wantG = 2 * D.dieselKgh * V['FC-132'] * n['P-106'];
+    const gotK = clamp(wantK, 0, Math.max(0, up - mD)), gotG = clamp(wantG, 0, Math.max(0, up - mD - gotK));
+    if (m > 1) { s.cut2 = findCut(o, Z, mD + gotK, BLUR, s.cut2, f2); s.cut3 = findCut(o, Z, mD + gotK + gotG, BLUR, s.cut3, f3); } else { f2.set(f1); f3.set(f1); }
+    let mK = 0, mG = 0; for (let i = 0; i < N; i++) { over[i] = Z[i] * f1[i]; ker[i] = Z[i] * Math.max(0, f2[i] - f1[i]); die[i] = Z[i] * Math.max(0, f3[i] - Math.max(f2[i], f1[i])); mK += ker[i]; mG += die[i]; }
+    const mR = m - mD - mK - mG; s.over = Math.max(0, up - mD - mK - mG);
+    F.over = mD; F.ker = mK; F.die = mG; s.cuts.lpg = over[0]; s.cuts.ln = over[1]; s.cuts.hn = mD - over[0] - over[1];
+
+    // reflux, column temperatures
+    const dm = s.drum.reduce((a, b) => a + b, 0); for (let i = 0; i < N; i++) xr[i] = dm > 1e-9 ? s.drum[i] / dm : C.xD[i];
+    s.reflux = Math.min(lag(s.reflux, n['P-102'] * V['TC-130'] * C.R0 / 0.5, dt, 3), dm / h * 0.3); const R = s.reflux;
+    const boil = clamp(up / (0.2 * o.total), 0, 1), Rv = R * boil;
+    for (let i = 0; i < N; i++) full[i] = over[i] + Rv * xr[i];
+    const lg = D.lightGasKmolh * mr, st = F.st1 + F.st2, nD = mol(over), nK = mol(ker), nG = mol(die), sw = st / 18.02;
+    if (boil > 0.05) s.topK = lag(s.topK, Math.max(dewK(full, sw + lg, s.P, s.topK - C.dewShift) + C.dewShift, s.amb + K0), dt, 20 / boil); else s.topK = lag(s.topK, s.amb + K0, dt, 20000);   // an idle column just cools
+    const pk = C.ck * 1.9 / 1.6 * s.P * 2 * nK / (2 * nK + nD + sw + 1e-6), pg = C.cg * 2.1 / 1.6 * s.P * 2 * nG / (2 * nG + nD + nK + sw + 1e-6);
+    if (nK > 1) s.kerK = lag(s.kerK, Math.max(drawK((s.cut1 + s.cut2) / 2, pk), s.amb + K0), dt, 60);
+    if (nG > 1) s.dieK = lag(s.dieK, Math.max(drawK((s.cut2 + s.cut3) / 2, pg), s.amb + K0), dt, 60);
+    s.botK = s.flashK - (C.flashK - D.bottomC - K0) * (0.3 + 0.7 * Math.min(2, sf / C.strip0));
+    s.paKf = lag(s.paKf, 2 * C.paK * V['FC-133'] * n['P-103'] * (nK > 1 ? 1 : 0), dt, 4); s.paGf = lag(s.paGf, 2 * C.paG * V['FC-135'] * n['P-104'] * (nG > 1 ? 1 : 0), dt, 4);
+    s.paK = E[1]; s.paG = E[4];
+    s.refQ = Rv * (o.HV(xr, s.topK) - o.HL(xr, s.drumK)) / MW;
+    const top = s.topK - K0, res = vec(); for (let i = 0; i < N; i++) res[i] = Z[i] - over[i] - ker[i] - die[i];
+    const net = m * hf + st * (hSteam(300) - hSteam(top)) - o.HV(over, s.topK) - o.HL(ker, s.kerK) - o.HL(die, s.dieK) - o.HL(res, s.botK) - (s.paK + s.paG + s.refQ) * MW;
+    if (mr > 0.05) s.cut1 = clamp(s.cut1 + net * h / 1.9e5, -20, 330); s.Qcol = s.paK + s.paG + s.refQ;
+
+    // condenser and overhead drum
+    const Pd = Math.max(s.P - 0.3, 0.9), Td = s.drumK - K0; for (let i = 0; i < N; i++) zc[i] = full[i] / o.MW[i];
+    flash(o, zc, s.drumK, Pd, s.nw + lg, unc); let nu = 0; for (let i = 0; i < N; i++) nu += unc[i];
+    s.nw = lag(s.nw, Math.min(sw, Math.min(psWater(Td) / Pd, 0.98) * (nu + s.nw + lg)), dt, 3);
+    let Hd = 0; for (let i = 0; i < N; i++) { const v = unc[i] * o.MW[i]; Hd += v * o.hV(i, s.drumK) + (full[i] - v) * o.hL(i, s.drumK); }
+    const Qin = (o.HV(full, s.topK) - Hd + st * hSteam(top) - s.nw * 18.02 * hSteam(Td) - (st - s.nw * 18.02) * hWater(Td)) / MW;
+    s.Qc = C.UAc * s.cool * Math.sqrt(Math.max(0, top - s.amb) * Math.max(0, Td - s.amb)); s.drumK = clamp(s.drumK + (Qin - s.Qc) * h * MW / 8e3, 280, Math.max(s.topK, 281)); F.sour = st - s.nw * 18.02;
+    const nap = Math.min(n['P-108'] * V['LC-140'] * 2 * (D.overheadKgh - C.offKg), dm / h * 0.3); F.nap = nap;
+    for (let i = 0; i < N; i++) s.drum[i] = Math.max(0, s.drum[i] + (full[i] - unc[i] * o.MW[i] - (R + nap) * xr[i]) * h);
+
+    // vapour space: off-gas, relief valves, pressure
+    let ng = s.gasW + s.inert; for (let i = 0; i < N; i++) ng += s.gas[i] / o.MW[i];
+    const barg = s.P - ATM; if (s.psv ? barg < 3.5 * 0.93 : barg >= 3.5) { s.psv = s.psv ? 0 : 1; if (s.psv) s.psvLifts++; }
+    const off = Math.min(C.cvOff * V['PC-130'] * Math.max(0, s.P - 1.05), C.offMax * s.offRun), rel = s.psv * 780 * s.P;
+    const fo = Math.min(off * h / ng, 0.4), fr = Math.min(rel * h / ng, 0.4); F.off = 0; F.flare = 0;
+    for (let i = 0; i < N; i++) { const g = s.gas[i]; F.off += g * fo / h; F.flare += g * fr / h; s.gas[i] = g * (1 - fo - fr) + unc[i] * o.MW[i] * h; }
+    s.gasW = s.gasW * (1 - fo - fr) + s.nw * h; const makeup = s.P < 1.15 ? 600 : 0; F.off += s.inert * fo * GASMW / h; F.flare += s.inert * fr * GASMW / h; s.inert = s.inert * (1 - fo - fr) + (lg + makeup) * h;   // fuel gas keeps air out at low pressure
+    ng = s.gasW + s.inert; for (let i = 0; i < N; i++) ng += s.gas[i] / o.MW[i]; s.P = ng * 8.314 * s.topK / GASV / 100;
+
+    // column bottom and product tanks
+    const inn = mR * h; s.sumpK += (s.botK - s.sumpK) * clamp(inn / (s.sump + inn), 0, 1); s.sump += inn + (R - Rv) * h - resOut * h; F.res = resOut;
+    s.tanks.nap += nap * h / 730; s.tanks.ker += mK * h / 796; s.tanks.die += mG * h / 853; s.tanks.res += resOut * h / 969;
+    s.acc.in += (m + (lg + makeup) * GASMW) * h; s.acc.out += (nap + F.off + F.flare + mK + mG + resOut) * h;
+  }
+  function step(dt) { let n = Math.max(1, Math.ceil(dt - 1e-9)); if (!(dt > 0)) return s.time; const d = dt / n; while (n--) tick(d); return s.time; }
+
+  // ---------- tags ----------
+  const live = {
+    'TIME': () => s.time / 3600, 'LI-001': () => s.tank / 600, 'TI-001': () => D.tankC, 'PI-101': () => s.speed['P-101'] ? Math.max(0, 1.4 - ATM + pumpHead(s.feedVol, s.speed['P-101'])) : 0.39,
+    'PI-102': () => s.speed['P-101'] ? Math.max(0, pumpHead(s.feedVol, s.speed['P-101'])) : 0,
+    'JI-101': () => s.feedVol > 1 ? s.feedVol / 3600 * pumpHead(s.feedVol, s.speed['P-101']) * 100 / pumpEff(s.feedVol) : 0, 'FI-101': () => s.feed / 1000,
+    'QI-100': () => s.hxQ.reduce((a, b) => a + b, 0), 'QI-108': () => s.hxQ[0] + s.hxQ[1] + s.hxQ[2], 'QI-109': () => s.hxQ[3] + s.hxQ[4] + s.hxQ[5],
+    'TI-110': () => s.des, 'AI-110': () => 60 * Math.max(0.05, 1 - 0.95 * Math.min(1, s.wash / 33 * 662.4 / Math.max(s.feedVol, 1)) ** 0.3), 'FI-110': () => s.brine,
+    'TI-120': () => s.t[6], 'QI-120': () => s.feed * (mixH(s.outK, s.P + 0.8 + 0.4 * (s.feed / o.total) ** 2) - o.hCrude(s.t[6] + K0)) / MW, 'QI-121': () => s.fuel * FUEL_LHV / MW, 'FI-120': () => s.fuel / 1000, 'VI-120': () => s.boiled, 'PI-120': () => s.P + 0.8 + 0.4 * (s.feed / o.total) ** 2, 'XA-120': () => s.trip ? 1 : 0,
+    'TI-131': () => s.kerK - K0, 'TI-132': () => s.dieK - K0, 'TI-133': () => s.flashK - K0, 'TI-134': () => s.sumpK - K0, 'PI-133': () => s.P + 0.8, 'FI-130': () => s.reflux / 1000, 'FI-138': () => s.over / 1000, 'QI-130': () => s.paK + s.paG + s.refQ,
+    'AI-131': () => s.cut1, 'AI-132': () => s.cut2, 'AI-133': () => s.cut3,
+    'TI-140': () => s.drumK - K0, 'QI-140': () => s.Qc, 'QI-141': () => s.Qc - s.refQ, 'FI-141': () => s.flow.off / 1000, 'FI-142': () => s.flow.nap / 1000, 'FI-143': () => s.flow.sour / 1000, 'PSV-130': () => s.psv, 'FI-145': () => s.flow.flare / 1000,
+    'FI-150': () => s.flow.over / 1000, 'FI-151': () => s.cuts.lpg / 1000, 'FI-152': () => s.cuts.ln / 1000, 'FI-153': () => s.cuts.hn / 1000, 'FI-154': () => s.flow.res / 1000,
+    'LI-161': () => s.tanks.nap / 200, 'LI-162': () => s.tanks.ker / 200, 'LI-163': () => s.tanks.die / 200, 'LI-164': () => s.tanks.res / 200,
+    'MB-100': () => s.acc.in > 0 ? (s.acc.in - s.acc.out - (inventory() - s.inv0)) / s.acc.in * 100 : 0,
+  };
+  for (let i = 0; i < 6; i++) { live['TI-10' + (i + 1)] = () => s.t[i + 1]; live['QI-10' + (i + 1)] = () => s.hxQ[i]; }
+  // things a person can change. [read, write, lowest, highest]
+  const cmd = {
+    'HS-100': [() => +s.stop, v => { s.stop = v > 0; }, 0, 1], 'HS-120': [() => 0, v => { if (v) { if (furnaceTrip({ stop: s.stop, feedFrac: s.feedVol / D.feedM3h, outC: s.outK - K0 })) throw new Error('The cause of the trip is still there'); s.trip = ''; s.tripT = 0; } }, 0, 1],
+    'E-107.AVAIL': [() => s.cool * 100, v => { s.cool = v / 100; }, 0, 100], 'C-101.RUN': [() => s.offRun, v => { s.offRun = v > 0 ? 1 : 0; }, 0, 1], 'IA-100.AVAIL': [() => s.air, v => { s.air = v > 0 ? 1 : 0; }, 0, 1], 'TI-100': [() => s.amb, v => { s.amb = v; }, 0, 50],
+  };
+  PUMPS.forEach(p => { cmd[p + '.RUN'] = [() => s.run[p], v => { s.run[p] = v > 0 ? 1 : 0; }, 0, 1]; });
+  HX.forEach((e, i) => { cmd[`E-${e.slice(1)}.FOUL`] = [() => s.foul[i], v => { s.foul[i] = v; }, 0, 5]; });
+  function find(tag) {
+    if (live[tag]) return [live[tag]]; if (cmd[tag]) return cmd[tag];
+    const k = tag.lastIndexOf('.'), id = k < 0 ? tag : tag.slice(0, k), part = k < 0 ? 'PV' : tag.slice(k + 1), l = L[id]; if (!l) return null;
+    return { PV: [() => pvOf[id]()], SP: [() => l.sp, v => { l.sp = v; }, l.lo, l.hi], OUT: [() => l.out, v => { if (l.mode !== 'manual') throw new Error(id + ' is in auto. Put it in manual first'); l.out = v; }, 0, 100], MODE: [() => l.mode === 'auto' ? 1 : 0, v => { l.mode = v > 0 ? 'auto' : 'manual'; }, 0, 1], POS: [() => l.pos] }[part] || null;
+  }
+  function read(tag) { const f = find(tag); if (!f) throw new Error('No such tag: ' + tag); return f[0](); }
+  // Returns '' if done, or a plain reason why not
+  function set(tag, value) {
+    const f = find(tag), v = value === 'auto' ? 1 : value === 'manual' ? 0 : Number(value);
+    if (!f) return 'No such tag: ' + tag; if (!f[1]) return tag + ' is a reading, not something you can set';
+    if (value === '' || value === null || !Number.isFinite(v)) return 'That is not a number'; if (v < f[2] || v > f[3]) return `${tag} must be between ${+f[2].toFixed(1)} and ${+f[3].toFixed(1)}`;
+    try { f[1](v); return ''; } catch (e) { return e.message; }
+  }
+  start();
+  return { start, step, set, read, tags: () => tagList, loops: () => Object.keys(L), pumps: () => PUMPS.slice(), commands: () => Object.keys(cmd), readings: () => Object.keys(live), tripReason: () => s.trip, design: C };
+}
+
+// ===== tests/checks.js =====
+// The finish test for Phase 1. Used by the command-line tests and by the page.
+// [what, tag, target from the build plan]
+const TARGETS = [
+  ['Crude feed, m³/h', 'FC-101', 662], ['Crude feed, t/h', 'FI-101', 572],
+  ['LPG, t/h', 'FI-151', 7.4], ['Light naphtha, t/h', 'FI-152', 27.9], ['Heavy naphtha, t/h', 'FI-153', 69.0],
+  ['Kerosene, t/h', 'FC-131', 63.2], ['Diesel, t/h', 'FC-132', 133.3], ['Residue, t/h', 'FI-154', 271.8],
+  ['Naphtha and kerosene cut, °C', 'AI-131', 165], ['Kerosene and diesel cut, °C', 'AI-132', 230], ['Diesel and residue cut, °C', 'AI-133', 360],
+  ['Heat recovered into the crude, MW', 'QI-100', 92], ['Cold preheat, MW', 'QI-108', 34], ['Hot preheat, MW', 'QI-109', 58],
+  ['Heat added by the furnace, MW', 'QI-120', 57.5], ['Fuel fired, MW', 'QI-121', 65], ['Crude boiled at the furnace outlet, vol%', 'VI-120', 57],
+  ['Heat removed in the column, MW', 'QI-130', 51],
+  ['Desalter, °C', 'TI-110', 130], ['Furnace inlet, °C', 'TI-120', 270], ['Furnace outlet, °C', 'TC-120', 360], ['Furnace outlet, bara', 'PI-120', 2.8],
+  ['Flash zone, °C', 'TI-133', 359], ['Flash zone, bara', 'PI-133', 2.4], ['Column top, °C', 'TC-130', 124], ['Column top, barg', 'PC-130', 0.6],
+  ['Kerosene draw, °C', 'TI-131', 177], ['Diesel draw, °C', 'TI-132', 268], ['Column bottom, °C', 'TI-134', 345],
+  ['Stripping steam to the column, t/h', 'FC-136', 4], ['Stripping steam for diesel, t/h', 'FC-137', 2],
+  ['Condensing the naphtha and steam, MW', 'QI-141', 19], ['Charge pump rise, bar', 'PI-102', 25], ['Charge pump power, kW', 'JI-101', 610],
+];
+const LIMIT = 3, BALANCE = 0.1, DRIFT = 0.1;   // percent
+// low and high are the extremes of each target tag over the last 12 hours
+function judge(plant, low, high) {
+  const rows = TARGETS.map(([what, tag, target]) => {
+    const value = plant.read(tag), off = (value - target) / target * 100, drift = (high[tag] - low[tag]) / Math.abs(target) * 100;
+    return { what, tag, target, value, off, drift, ok: Math.abs(off) <= LIMIT && drift <= DRIFT };
+  });
+  const balance = plant.read('MB-100');
+  return { rows, balance, balanceOk: Math.abs(balance) <= BALANCE, hours: plant.read('TIME'), ok: rows.every(r => r.ok) && Math.abs(balance) <= BALANCE };
+}
+// Runs a day in slices so a page can stay responsive. Call next() until it returns a result.
+function dayTest(plant) {
+  plant.start(); const low = {}, high = {}; for (const [, t] of TARGETS) { low[t] = Infinity; high[t] = -Infinity; }
+  return function next(seconds = 600) {
+    plant.step(seconds); const h = plant.read('TIME');
+    if (h >= 12) for (const [, t] of TARGETS) { const v = plant.read(t); low[t] = Math.min(low[t], v); high[t] = Math.max(high[t], v); }
+    return h >= 24 - 1e-6 ? judge(plant, low, high) : null;
+  };
+}
+
+const BASIS = {"note":"Invented refinery, for training only. From the build plan: design basis and Engine data tab.","crude":{"edgesC":[-40,15,80,126.4,165,198.1,228.9,288.1,358.7,450,550,650,900],"Tb":[-9.9,52.1,104.5,145.7,181.7,213.5,258.4,322.4,403,497.8,596.8,743.2],"SG":[0.6188,0.6794,0.7301,0.7601,0.7852,0.8067,0.8353,0.8691,0.9088,0.9519,0.9945,1.054],"MW":[52.8,78.4,103.4,125.7,147.3,168.2,201.1,256.9,344.2,478.3,667.4,1081.1],"Tc":[417.6,493.9,554.9,599.1,636.5,668.6,712.8,772.2,844.4,926.4,1010.1,1131.6],"Pc":[41.41,34.03,29.67,26.17,23.58,21.59,19.1,15.89,12.68,9.79,7.5,5.06],"omega":[0.169,0.253,0.334,0.406,0.473,0.534,0.624,0.765,0.95,1.154,1.346,1.598],"kgh":[7371,27877,33824,35212,31179,30965,61909,71321,78783,75595,55942,62778],"volPct":[1.8,6.2,7,7,6,5.8,11.2,12.4,13.1,12,8.5,9]},"design":{"feedM3h":662.4,"tankC":30,"desalterC":130,"furnaceInC":270,"furnaceOutC":360,"furnaceOutBara":2.8,"flashBara":2.4,"topBara":1.6,"topC":124,"keroseneC":177,"dieselC":268,"bottomC":345,"drumC":40,"overheadKgh":104300,"keroseneKgh":63200,"dieselKgh":133300,"bottomSteamKgh":4000,"dieselSteamKgh":2000,"strippedVolPct":4,"lightGasKmolh":25,"furnaceEff":0.88,"ambientC":30,"dutiesMW":{"E101":9.7,"E102":14,"E105":22,"E104":12}}};
+const TAGS = {"groups":[{"name":"Checks","tags":[{"tag":"TIME","name":"Simulated time","unit":"h","digits":2},{"tag":"MB-100","name":"Mass balance error since start","unit":"%","digits":4},{"tag":"XA-120","name":"Furnace trip (1 = tripped)","unit":"","digits":0},{"tag":"PSV-130","name":"Column relief valves (1 = open)","unit":"","digits":0}]},{"name":"Crude feed","tags":[{"tag":"FC-101","name":"Crude feed","unit":"m³/h","digits":1},{"tag":"FI-101","name":"Crude feed","unit":"t/h","digits":1},{"tag":"TI-001","name":"Crude tank temperature","unit":"°C","digits":1},{"tag":"LI-001","name":"Crude tank level","unit":"%","digits":1},{"tag":"PI-101","name":"Charge pump discharge","unit":"barg","digits":1},{"tag":"PI-102","name":"Charge pump pressure rise","unit":"bar","digits":1},{"tag":"JI-101","name":"Charge pump shaft power","unit":"kW","digits":0}]},{"name":"Heat exchangers","tags":[{"tag":"QI-100","name":"Heat recovered into the crude","unit":"MW","digits":1},{"tag":"QI-108","name":"Cold exchangers, total","unit":"MW","digits":1},{"tag":"QI-109","name":"Hot exchangers, total","unit":"MW","digits":1},{"tag":"TI-101","name":"Crude after E-101","unit":"°C","digits":1},{"tag":"TI-102","name":"Crude after E-102","unit":"°C","digits":1},{"tag":"TI-103","name":"Crude after E-103","unit":"°C","digits":1},{"tag":"TI-104","name":"Crude after E-104","unit":"°C","digits":1},{"tag":"TI-105","name":"Crude after E-105","unit":"°C","digits":1},{"tag":"TI-106","name":"Crude after E-106","unit":"°C","digits":1},{"tag":"QI-101","name":"E-101 duty, diesel product","unit":"MW","digits":1},{"tag":"QI-102","name":"E-102 duty, kerosene pumparound","unit":"MW","digits":1},{"tag":"QI-103","name":"E-103 duty, residue, last pass","unit":"MW","digits":1},{"tag":"QI-104","name":"E-104 duty, residue, second pass","unit":"MW","digits":1},{"tag":"QI-105","name":"E-105 duty, diesel pumparound","unit":"MW","digits":1},{"tag":"QI-106","name":"E-106 duty, residue, first pass","unit":"MW","digits":1}]},{"name":"Desalter","tags":[{"tag":"TI-110","name":"Desalter temperature","unit":"°C","digits":1},{"tag":"FC-110","name":"Wash water","unit":"m³/h","digits":1},{"tag":"LC-110","name":"Oil and water interface","unit":"%","digits":1},{"tag":"FI-110","name":"Brine out","unit":"m³/h","digits":1},{"tag":"AI-110","name":"Salt left in crude","unit":"g/m³","digits":1}]},{"name":"Furnace","tags":[{"tag":"TI-120","name":"Furnace inlet","unit":"°C","digits":1},{"tag":"TC-120","name":"Furnace outlet","unit":"°C","digits":1},{"tag":"PI-120","name":"Furnace outlet pressure","unit":"bara","digits":2},{"tag":"QI-120","name":"Heat into the crude","unit":"MW","digits":1},{"tag":"QI-121","name":"Fuel fired","unit":"MW","digits":1},{"tag":"FI-120","name":"Fuel gas","unit":"t/h","digits":2},{"tag":"VI-120","name":"Crude boiled at the outlet","unit":"vol%","digits":1}]},{"name":"Crude column","tags":[{"tag":"PC-130","name":"Column top pressure","unit":"barg","digits":2},{"tag":"TC-130","name":"Column top temperature","unit":"°C","digits":1},{"tag":"TI-131","name":"Kerosene draw temperature","unit":"°C","digits":1},{"tag":"TI-132","name":"Diesel draw temperature","unit":"°C","digits":1},{"tag":"TI-133","name":"Flash zone temperature","unit":"°C","digits":1},{"tag":"PI-133","name":"Flash zone pressure","unit":"bara","digits":2},{"tag":"TI-134","name":"Column bottom temperature","unit":"°C","digits":1},{"tag":"LC-134","name":"Column bottom level","unit":"%","digits":1},{"tag":"FI-130","name":"Reflux","unit":"t/h","digits":1},{"tag":"FC-133","name":"Kerosene pumparound","unit":"t/h","digits":1},{"tag":"FC-135","name":"Diesel pumparound","unit":"t/h","digits":1},{"tag":"QI-130","name":"Heat removed by pumparounds and reflux","unit":"MW","digits":1},{"tag":"FI-138","name":"Overflash","unit":"t/h","digits":1},{"tag":"FC-136","name":"Bottom stripping steam","unit":"t/h","digits":2},{"tag":"FC-137","name":"Diesel stripping steam","unit":"t/h","digits":2},{"tag":"AI-131","name":"Naphtha and kerosene cut","unit":"°C","digits":1},{"tag":"AI-132","name":"Kerosene and diesel cut","unit":"°C","digits":1},{"tag":"AI-133","name":"Diesel and residue cut","unit":"°C","digits":1}]},{"name":"Overhead system","tags":[{"tag":"TI-140","name":"Overhead drum temperature","unit":"°C","digits":1},{"tag":"LC-140","name":"Overhead drum level","unit":"%","digits":1},{"tag":"QI-140","name":"Condenser duty","unit":"MW","digits":1},{"tag":"QI-141","name":"Condenser duty less reflux","unit":"MW","digits":1},{"tag":"FI-141","name":"Off-gas to compressor","unit":"t/h","digits":1},{"tag":"FI-142","name":"Naphtha to tank","unit":"t/h","digits":1},{"tag":"FI-143","name":"Sour water","unit":"t/h","digits":1},{"tag":"FI-145","name":"Relief flow to flare","unit":"t/h","digits":1}]},{"name":"Products","tags":[{"tag":"FI-151","name":"LPG in the overhead","unit":"t/h","digits":1},{"tag":"FI-152","name":"Light naphtha in the overhead","unit":"t/h","digits":1},{"tag":"FI-153","name":"Heavy naphtha in the overhead","unit":"t/h","digits":1},{"tag":"FI-150","name":"Overhead product, total","unit":"t/h","digits":1},{"tag":"FC-131","name":"Kerosene draw","unit":"t/h","digits":1},{"tag":"FC-132","name":"Diesel draw","unit":"t/h","digits":1},{"tag":"FI-154","name":"Residue","unit":"t/h","digits":1},{"tag":"LI-161","name":"Naphtha tank level","unit":"%","digits":1},{"tag":"LI-162","name":"Kerosene tank level","unit":"%","digits":1},{"tag":"LI-163","name":"Diesel tank level","unit":"%","digits":1},{"tag":"LI-164","name":"Residue tank level","unit":"%","digits":1}]}],"commands":[{"tag":"HS-100","name":"Emergency stop","unit":"on/off"},{"tag":"HS-120","name":"Reset furnace trip","unit":"on/off"},{"tag":"P-101.RUN","name":"Crude charge pump","unit":"on/off"},{"tag":"P-102.RUN","name":"Reflux pump","unit":"on/off"},{"tag":"P-103.RUN","name":"Kerosene pumparound pump","unit":"on/off"},{"tag":"P-104.RUN","name":"Diesel pumparound pump","unit":"on/off"},{"tag":"P-105.RUN","name":"Kerosene pump","unit":"on/off"},{"tag":"P-106.RUN","name":"Diesel pump","unit":"on/off"},{"tag":"P-107.RUN","name":"Residue pump","unit":"on/off"},{"tag":"P-108.RUN","name":"Naphtha pump","unit":"on/off"},{"tag":"C-101.RUN","name":"Off-gas compressor","unit":"on/off"},{"tag":"E-107.AVAIL","name":"Overhead condenser cooling","unit":"%"},{"tag":"IA-100.AVAIL","name":"Instrument air","unit":"on/off"},{"tag":"TI-100","name":"Outside air temperature","unit":"°C"},{"tag":"E-101.FOUL","name":"Dirt in E-101","unit":"0 to 5"},{"tag":"E-102.FOUL","name":"Dirt in E-102","unit":"0 to 5"},{"tag":"E-103.FOUL","name":"Dirt in E-103","unit":"0 to 5"},{"tag":"E-104.FOUL","name":"Dirt in E-104","unit":"0 to 5"},{"tag":"E-105.FOUL","name":"Dirt in E-105","unit":"0 to 5"},{"tag":"E-106.FOUL","name":"Dirt in E-106","unit":"0 to 5"}]};
+const RESULTS = {"date":"2026-12-25","passed":17,"total":17,"tests":[{"group":"Finish test","name":"Every value within 3% of the design basis after 24 hours","ok":true,"note":"34 of 34. Furthest: Condensing the naphtha and steam, MW, -2.44%"},{"group":"Finish test","name":"Holds steady over the last 12 hours","ok":true,"note":"Largest movement 8.7e-4% (limit 0.1%)"},{"group":"Finish test","name":"Mass balances to 0.1%","ok":true,"note":"-8.7e-12% after 24 hours"},{"group":"Oil","name":"Boiled-off volume matches the 50-fraction model","ok":true,"note":"320 °C: 48.9 against 49.2 vol%, 340 °C: 54.0 against 54.3 vol%, 360 °C: 59.0 against 59.1 vol%"},{"group":"Tags","name":"Every listed tag reads a number, and none is missing from the list","ok":true,"note":"75 readings, 20 switches"},{"group":"Commands","name":"Bad commands are refused with a reason","ok":true,"note":"7 of 7 refused"},{"group":"Commands","name":"Auto to manual and back gives no bump","ok":true,"note":"Furnace outlet moved 0.000 °C"},{"group":"Commands","name":"The answer does not depend on simulation speed","ok":true,"note":"Half-second and ten-minute steps differ by at most 0.006% while the plant is moving"},{"group":"Behaviour","name":"Losing 10 °C of preheat costs about 4.6 MW","ok":true,"note":"4.59 MW, measured by fouling E-106"},{"group":"Behaviour","name":"Losing the condenser lifts the PSVs in about two minutes","ok":true,"note":"1.51 bar a minute from 1 to 3 barg, PSVs open after 2.3 minutes"},{"group":"Behaviour","name":"A 5 °C hotter furnace boils more crude and loads the condenser","ok":true,"note":"Boiled 57.1 to 58.3 vol%, condenser 33.3 to 34.8 MW"},{"group":"Behaviour","name":"Drawing more kerosene makes it heavier and its tray hotter","ok":true,"note":"Cut 230 to 240 °C, draw 177 to 185 °C"},{"group":"Behaviour","name":"Losing crude flow trips the furnace, and the trip cannot be reset early","ok":true,"note":"Tripped after 13 s on \"Low crude flow\", outlet reached 388 °C, reset refused"},{"group":"Behaviour","name":"The unit can be restarted after that trip","ok":true,"note":"Back within 0.00% of normal a day later"},{"group":"Behaviour","name":"Every control loop settles after a setpoint change","ok":true,"note":"28 changes across 14 loops, none left swinging"},{"group":"Abuse","name":"Random commands never break it or lose oil","ok":true,"note":"720 random commands in 60 runs. Worst mass balance error 4.2e-11%"},{"group":"Speed","name":"Fast enough for 600 times real time","ok":true,"note":"0.009 ms for each simulated second, so 600 times speed uses 0.6% of one processor core"}]};
+const $ = i => document.getElementById(i), el = (t, p = {}, ...k) => { const e = document.createElement(t); for (const [a, b] of Object.entries(p)) a in e && a !== 'list' ? e[a] = b : e.setAttribute(a, b); e.append(...k); return e; };
+const plant = createPlant(BASIS, TAGS), info = {}; for (const g of TAGS.groups) for (const t of g.tags) info[t.tag] = t;
+const plan = Object.fromEntries(TARGETS.map(r => [r[1], r[2]])), val = (t, d) => { const s = plant.read(t).toFixed(d); return Number(s) === 0 ? s.replace('-', '') : s; };
+let speed = 1, last = 0, changed = {}, owed = 0;
+const say = m => { $('msg').textContent = m; };
+const put = (t, v) => { const e = plant.set(t, v); if (!e) changed[t] = v; return e; };
+
+// upsets
+const nudge = (t, d) => put(t + '.SP', plant.read(t + '.SP') + d);
+[['Lose the overhead condenser', () => put('E-107.AVAIL', 0), 'Condenser cooling is off. Watch the column top pressure. Use 1× or 10×.'],
+ ['Stop the crude pump', () => put('P-101.RUN', 0), 'Crude pump stopped. Watch the furnace outlet, then the furnace trip.'],
+ ['Stop the reflux pump', () => put('P-102.RUN', 0), 'Reflux pump stopped. Watch the column top temperature and the diesel draw.'],
+ ['Furnace 5 °C hotter', () => nudge('TC-120', 5), 'Furnace setpoint raised by 5 °C. Watch the crude boiled and the condenser.'],
+ ['Draw 10 t/h more kerosene', () => nudge('FC-131', 10), 'Kerosene draw raised by 10 t/h. Watch its cut and its draw temperature.'],
+ ['Foul the hottest exchanger', () => put('E-106.FOUL', 1.5), 'E-106 is dirty. Watch the furnace inlet, then the fuel.'],
+ ['Reset the furnace trip', () => put('HS-120', 1), 'Trip reset. The furnace is relighting.'],
+].forEach(([n, f, m]) => $('try').append(el('button', { textContent: n, onclick: () => { const e = f(); say(e || m); paint(true); } })));
+
+// loops
+const rows = plant.loops().map(id => {
+  const t = info[id], v = el('td', { className: 'n v' }), sp = el('input', { type: 'number', step: 'any', id: 'sp-' + id, ariaLabel: t.name + ' setpoint' }), op = el('input', { type: 'number', min: 0, max: 100, step: 'any', id: 'op-' + id, ariaLabel: t.name + ' valve opening, percent' }), mode = el('button', { id: 'mode-' + id }), pos = el('td', { className: 'n pos' }, op, ' %');
+  const send = (i, tag) => { const e = put(id + tag, i.value); say(e || `${t.name}: ${tag === '.SP' ? 'setpoint' : 'valve'} set to ${i.value} ${tag === '.SP' ? t.unit : '%'}.`); i.blur(); paint(true); };
+  sp.onchange = () => send(sp, '.SP'); op.onchange = () => send(op, '.OUT'); mode.onclick = () => { put(id + '.MODE', plant.read(id + '.MODE') ? 'manual' : 'auto'); paint(true); };
+  $('loops').append(el('tr', {}, el('td', { className: 'nm' }, el('b', { textContent: t.name }), ' ', el('small', { textContent: `${id}, ${t.unit}` })), v, el('td', { className: 'n' }, sp), el('td', {}, mode), pos)); return { id, t, v, sp, op, mode };
+});
+// switches
+const sws = TAGS.commands.filter(c => !c.tag.startsWith('HS')).map(c => {
+  if (/RUN|IA/.test(c.tag)) { const b = el('button', { id: 'sw-' + c.tag, onclick: () => { put(c.tag, plant.read(c.tag) ? 0 : 1); paint(true); } }); $('sw').append(el('div', {}, el('span', {}, c.name, ' ', el('small', { textContent: c.tag.replace(/\..*/, '') })), b)); return () => { const on = plant.read(c.tag); b.textContent = on ? 'Running' : 'Stopped'; b.setAttribute('aria-pressed', !!on); b.setAttribute('aria-label', c.name); }; }
+  const [hi, u] = /FOUL/.test(c.tag) ? [5, ''] : c.tag === 'TI-100' ? [50, ' °C'] : [100, '%'], r = el('input', { type: 'range', min: 0, max: hi, step: hi === 5 ? 0.1 : 1, id: 'sw-' + c.tag }), o = el('output');
+  r.oninput = () => { put(c.tag, r.value); paint(true); }; $('sw').append(el('label', {}, el('span', { textContent: c.name }), el('span', { style: 'display:flex;align-items:center;flex:none' }, r, o))); return () => { r.value = plant.read(c.tag); o.textContent = +plant.read(c.tag).toFixed(1) + u; };
+});
+// tables
+const cells = []; for (const g of TAGS.groups) {
+  const b = el('tbody'); for (const t of g.tags) { const v = el('td', { className: 'n v' }), d = el('td', { className: 'n' }); b.append(el('tr', {}, el('td', { className: 't', textContent: t.tag }), el('td', {}, t.name, t.unit ? el('small', { textContent: ', ' + t.unit }) : ''), v, el('td', { className: 'n plan', textContent: plan[t.tag] ?? '' }), d)); cells.push([t, v, d]); }
+  $('groups').append(el('section', { className: 'card' }, el('h2', { textContent: g.name }), el('table', { className: 'live' }, el('thead', {}, el('tr', {}, el('th', { className: 't', textContent: 'Tag' }), el('th', { textContent: 'Reading' }), el('th', { className: 'n', textContent: 'Now' }), el('th', { className: 'n plan', textContent: 'Plan' }), el('th', { className: 'n', textContent: 'Off by' }))), b)));
+}
+const keys = ['FC-101', 'TI-120', 'TC-120', 'PC-130', 'TC-130', 'LC-140', 'FC-132', 'FI-145'].map(t => { const v = el('span'); $('key').append(el('div', {}, el('dt', { textContent: info[t].name }), el('dd', {}, v, ' ', el('small', { textContent: info[t].unit })))); return [t, v]; });
+// speed
+const sp = [['Pause', 0], ['1×', 1], ['10×', 10], ['100×', 100], ['600×', 600]].map(([n, v]) => { const b = el('button', { textContent: n, onclick: () => { speed = v; paint(true); } }); $('speeds').append(b); return [b, v]; });
+$('reset').onclick = () => { plant.start(); changed = {}; owed = 0; say('Back to normal running.'); paint(true); };
+$('esd').onclick = () => { const on = plant.read('HS-100'); put('HS-100', on ? 0 : 1); say(on ? 'Emergency stop released. Check crude is flowing, then reset the furnace trip.' : 'Emergency stop. Crude and fuel are off.'); paint(true); };
+
+function status() {
+  const r = plant.tripReason(), p = [];
+  if (plant.read('HS-100')) p.push('Emergency stop is on'); else if (r) p.push('Furnace tripped: ' + r.toLowerCase());
+  if (plant.read('PSV-130')) p.push('relief valves open to flare'); else if (plant.read('PC-130') > 2) p.push('column pressure high');
+  if (plant.read('LC-134') > 95) p.push('column bottom full'); if (plant.read('LC-140') < 2) p.push('overhead drum empty');
+  if (p.length) { const s = p.join(', '); return [s[0].toUpperCase() + s.slice(1), true]; }
+  const far = TARGETS.filter(([, t, x]) => Math.abs(plant.read(t) - x) > 0.03 * Math.abs(x)).length;
+  return [far ? `Running, ${far} of ${TARGETS.length} readings more than 3% off plan` : 'Normal running, every reading within 3% of plan', false];
+}
+function paint() {
+  const s = Math.floor(plant.read('TIME') * 3600 + 1e-6); $('clock').textContent = `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  const [m, a] = status(); if ($('state').textContent !== m) $('state').textContent = m; $('now').classList.toggle('alert', a);
+  for (const [t, v, d] of cells) { v.textContent = val(t.tag, t.digits); const x = plan[t.tag]; if (x !== undefined) { const o = (plant.read(t.tag) - x) / x * 100; d.textContent = (o > 0.05 ? '+' : '') + (Math.abs(o) < 0.05 ? 0 : o).toFixed(1) + '%'; d.className = 'n ' + (Math.abs(o) > 3 ? 'off' : 'ok'); } }
+  for (const r of rows) { const man = !plant.read(r.id + '.MODE'); r.v.textContent = val(r.id, r.t.digits); if (document.activeElement !== r.sp) r.sp.value = +plant.read(r.id + '.SP').toFixed(2); if (document.activeElement !== r.op) r.op.value = (man ? plant.read(r.id + '.OUT') : plant.read(r.id + '.POS')).toFixed(0); r.op.disabled = !man; r.sp.disabled = man; r.mode.textContent = man ? 'Manual' : 'Auto'; r.mode.setAttribute('aria-pressed', man); r.mode.setAttribute('aria-label', r.t.name + ' mode'); }
+  for (const [t, v] of keys) v.textContent = val(t, info[t].digits);
+  for (const f of sws) f(); for (const [b, v] of sp) b.setAttribute('aria-pressed', v === speed); $('esd').textContent = plant.read('HS-100') ? 'Release stop' : 'Emergency stop';
+}
+let lastPaint = 0; function frame(t) { const dt = Math.min(0.1, (t - last) / 1000); last = t; owed += dt * speed; const n = Math.floor(owed); if (n > 0) { plant.step(n); owed -= n; } if (t - lastPaint > 200) { lastPaint = t; paint(); } requestAnimationFrame(frame); }
+
+// tests
+$('tsum').textContent = `Test results: ${RESULTS.passed} of ${RESULTS.total} passed`;
+for (const t of RESULTS.tests) $('tlist').append(el('li', {}, el('span', { className: t.ok ? 'ok' : 'off', textContent: t.ok ? 'Passed ' : 'Failed ' }), t.name, el('small', { textContent: t.note })));
+$('run').onclick = () => { const b = $('run'); b.disabled = true; const next = dayTest(createPlant(BASIS, TAGS)); let h = 0; const go = () => { let r; for (let i = 0; i < 6 && !r; i++) { r = next(); h++; } if (!r) { $('tmsg').textContent = `Simulated ${Math.floor(h / 6)} of 24 hours`; setTimeout(go); return; }
+  const good = r.rows.filter(x => x.ok).length; $('tmsg').textContent = `${r.ok ? 'Passed' : 'Failed'}. ${good} of ${r.rows.length} values within 3% and steady. Mass balance error ${Math.abs(r.balance) < 1e-6 ? 'under 0.000001' : r.balance.toFixed(6)}%.`;
+  const tb = el('tbody'); for (const x of r.rows) tb.append(el('tr', {}, el('td', { textContent: x.what }), el('td', { className: 'n', textContent: x.target }), el('td', { className: 'n v', textContent: x.value.toFixed(x.target < 10 ? 2 : 1) }), el('td', { className: 'n ' + (x.ok ? 'ok' : 'off'), textContent: x.off.toFixed(1).replace('-0.0', '0.0') + '%' })));
+  $('tday').replaceChildren(el('table', {}, el('thead', {}, el('tr', {}, ...['Value', 'Plan', 'Engine', 'Off by'].map((x, i) => el('th', { textContent: x, className: i ? 'n' : '' })))), tb)); b.disabled = false; }; go(); };
+
+const hot = window.claude?.hot; hot?.snapshot?.(() => ({ changed, speed }));
+const boot = d => { if (d?.changed) { for (const [t, v] of Object.entries(d.changed)) if (t !== 'HS-120') put(t, v); speed = d.speed ?? 1; } paint(); requestAnimationFrame(t => { last = t; frame(t); }); };
+hot?.ready ? hot.ready(boot) : boot(hot?.data);
+}</script>
+</body>
+</html>
