@@ -1,9 +1,11 @@
 {
- "note": "Levels 1 to 3. Each mission asks for a prediction, lets the learner try, then explains. {TAG} in an explanation is the live reading. check says how the tests prove the answer in the engine; expect says which way each reading must move (1 up, -1 down).",
+ "note": "Levels 1 to 4 and 7. Levels 5 and 6 are in startup.json and faults.json. Each mission asks for a prediction, lets the learner try, then explains. {TAG} in an explanation is the live reading. check says how the tests prove the answer in the engine; expect says which way each reading must move (1 up, -1 down). A test step changes the plant (act), runs it for some minutes and compares what it shows with its limits; found is the size fitted at the start; size.most is the biggest that is not oversized, size.least the smallest that needs no luck.",
  "levels": [
   {"level":1,"name":"Tour","aim":"Follow one barrel of crude from the tank to the products. Know every unit and why it is there.","screen":"map"},
   {"level":2,"name":"Drawings","aim":"Read a tag on the PFD or P&ID and find it in the plant.","screen":"drawings"},
-  {"level":3,"name":"Run","aim":"Change one setpoint at a time and watch the change spread.","screen":"control"}
+  {"level":3,"name":"Run","aim":"Change one setpoint at a time and watch the change spread.","screen":"control"},
+  {"level":4,"name":"Machines","aim":"Open a machine at the plant’s live numbers, and tie its curve to what the plant asks of it.","screen":"machines"},
+  {"level":7,"name":"Design","aim":"Size it, fit it, then run the plant with it. A wrong size shows up as a real failure.","screen":"machines"}
  ],
  "missions": [
   {
@@ -186,6 +188,117 @@
    "watch": ["FC-101","QI-121","FI-154","AI-133","FI-138","FC-132"],
    "expect": {"QI-121":1,"FI-154":1},
    "explain": ["With only the feed raised, nearly all the extra crude left as residue. Good diesel was going to the residue tank: the diesel cut, AI-133, dropped by about 13 °C.","Raising the two draws by the same 6% brought the cut back to where it started. Now every product gets its share.","That links all three things you have practised. Draws set the cuts, exchangers set the furnace inlet, and the furnace has to pay for every extra tonne."]
-  }
- ]
+  },
+  {"id":"4-1","level":4,"name":"Walk along the pump curve",
+   "intro":"P-101 pushes 662 m³/h of cold crude through the whole preheat train. You are going to cut the feed to 580. The pump keeps turning at the same speed.",
+   "ask":{"q":"What happens to the pressure the pump adds?","options":[{"text":"It goes up"},{"text":"It stays the same","why":"The speed stays the same, but the pressure also depends on how much is flowing through the impeller."},{"text":"It goes down","why":"Less flow sounds like less push. A centrifugal pump works the other way round: the less it moves, the harder it pushes."}],"answer":0,"check":{"kind":"moves","tag":"PI-102","least":0.3}},
+   "steps":[
+    {"do":"tap","screen":"machines","want":"P-101","text":"Open P-101. On the head chart, find the dot: that is the pump right now."},
+    {"do":"set","screen":"control","tag":"FC-101","to":580,"text":"Open FC-101 and lower its setpoint to 580 m³/h."},
+    {"do":"wait","screen":"control","hours":0.5,"text":"Let the plant settle for half an hour."},
+    {"do":"tap","screen":"machines","want":"P-101","text":"Open P-101 again. The dot has slid left and up its curve."}],
+   "watch":["FC-101","PI-102","JI-101"],"expect":{"PI-102":1,"JI-101":-1},
+   "explain":["A centrifugal pump has one curve for each impeller and speed. Cutting the flow does not move the curve. It moves the plant to another point on it, further left and higher up.","The pump added 1.4 bar more, and nobody wanted it. The feed valve FV-101 burned it off by closing from 60% to 39%.","So flow fell by 12% but power by only about 5%. Throttling a valve saves little. Level 7 shows what does."]},
+  {"id":"4-2","level":4,"name":"Less diesel through E-101",
+   "intro":"E-101 cools the diesel with the cold crude feed. You are going to cut the diesel draw from 133 to 100 t/h. The exchanger itself does not change.",
+   "ask":{"q":"How does the diesel leave E-101, compared with now?","options":[{"text":"Hotter","why":"Less heat is moved in total, but there is also less diesel to cool. Each tonne spends longer against the same tubes."},{"text":"At the same temperature","why":"That would need the exchanger to shrink along with the diesel flow. It has the same tubes as before."},{"text":"Cooler"}],"answer":2,"check":{"kind":"moves","tag":"TI-111","least":2}},
+   "steps":[
+    {"do":"tap","screen":"machines","want":"E-101","text":"Open E-101. Look at where the hot and cold lines run on its chart."},
+    {"do":"set","screen":"control","tag":"FC-132","to":100,"text":"Open FC-132 and lower the diesel draw to 100 t/h."},
+    {"do":"wait","screen":"control","hours":2,"text":"Let the plant run for 2 hours."},
+    {"do":"tap","screen":"machines","want":"E-101","text":"Open E-101 again and compare the two lines."}],
+   "watch":["FC-132","QI-101","TI-111","TI-101"],"expect":{"QI-101":-1,"TI-111":-1,"TI-101":-1},
+   "explain":["The same tubes now serve a quarter less diesel, so each tonne gives up more of its heat. The diesel leaves about 26 °C cooler.","The heat moved still fell, from 9.7 to 7.5 MW, because there is less diesel to take heat from. The crude leaves E-101 colder.","That is how to read any exchanger: the area is fixed, and flows and temperatures arrange themselves around it."]},
+  {"id":"4-3","level":4,"name":"What the relief valves are for",
+   "intro":"Four relief valves, PSV-130, guard the column. In normal running nothing passes through them. You are going to stop the condenser fans with the furnace still firing.",
+   "ask":{"q":"The unit makes about 100 t/h of naphtha. How much vapour will the relief valves have to pass?","options":[{"text":"About 30 t/h","why":"The condenser was turning far more than that into liquid. When it stops, all of that vapour needs a way out."},{"text":"About 100 t/h","why":"That is only the naphtha that leaves as product. Most of the vapour at the top of the column goes round again as reflux."},{"text":"About 300 t/h"}],"answer":2,"check":{"kind":"relief","values":[30,100,300]}},
+   "steps":[
+    {"do":"tap","screen":"machines","want":"PSV-130","text":"Open PSV-130. Look at the relief load it works out from the plant’s condenser."},
+    {"do":"test","screen":"map","at":"PSV-130","text":"Now stop the condenser fans and watch the column for 10 minutes.","go":"Stop the fans","during":"The fans have stopped. Watch the column top pressure climb.","act":[["fail","condenser"]],"minutes":10,"speed":10,"show":[{"tag":"PC-130","name":"Highest column pressure"},{"tag":"FI-145","name":"Most gas to the flare"}]}],
+   "explain":["The furnace kept boiling crude, and nothing turned the vapour back into liquid. The temperature controller made it worse: it opened the reflux valve wide, and that naphtha boiled too.","So the valves had to pass close to three times the naphtha the unit makes. A relief valve is sized for the worst hour of the plant’s life, not for a normal one.","The valves opened at 3.5 barg and the pressure stayed under 4.06, the most the code allows here. Level 7 lets you try smaller ones."]},
+  {"id":"4-4","level":4,"name":"Give the compressor less to do",
+   "intro":"C-101 takes away the gas that the overhead condenser cannot turn into liquid. You are going to raise the column top pressure from 0.59 to 0.90 barg.",
+   "ask":{"q":"What happens to the gas C-101 has to move, in t/h?","options":[{"text":"It goes up","why":"Gas at higher pressure is denser, so the cylinder could move more. But the plant sends it less."},{"text":"It stays the same","why":"The amount of gas depends on how much the condenser can turn into liquid, and pressure changes that."},{"text":"It goes down"}],"answer":2,"check":{"kind":"moves","tag":"FI-141","least":0.2}},
+   "steps":[
+    {"do":"tap","screen":"machines","want":"C-101","text":"Open C-101. Compare the gas it can move with the gas the plant sends."},
+    {"do":"set","screen":"control","tag":"PC-130","to":0.9,"text":"Open PC-130 and raise its setpoint to 0.90 barg."},
+    {"do":"wait","screen":"control","hours":1,"text":"Let the plant run for 1 hour."},
+    {"do":"tap","screen":"machines","want":"C-101","text":"Open C-101 again. Its intake pressure is higher, and it could now move more."}],
+   "watch":["PC-130","FI-141","FI-142","FI-130"],"expect":{"FI-141":-1},
+   "explain":["At higher pressure more of the light material turns to liquid in the drum, so about a quarter less gas is left for the compressor.","The compressor gained at the same time: each stroke takes in a cylinder full of denser gas. The gap between what it can move and what it must move opened from both sides.","It is not free. Higher pressure makes the crude harder to boil, so the column lifts less naphtha."]},
+  {"id":"4-5","level":4,"name":"Rain on the diesel tank",
+   "intro":"Diesel flows into TK-163 at about 156 m³/h, and the breather valves BV-163 let the same volume of vapour out. Now cold rain falls on the hot tank.",
+   "ask":{"q":"The vapour inside cools and shrinks. How much air must the valves let in?","options":[{"text":"About 150 m³/h","why":"That is what filling pushes out. The weather moves far more than the pump does."},{"text":"About 1,000 m³/h","why":"Closer, but the tank holds 12,000 m³ of vapour and the rain cools all of it at once."},{"text":"More than 6,000 m³/h"}],"answer":2,"check":{"kind":"rain","values":[150,1000,6600]}},
+   "steps":[
+    {"do":"tap","screen":"machines","want":"BV-163","text":"Open BV-163. Try cold rain in the simulator and watch the vacuum pallet lift."},
+    {"do":"test","screen":"control","at":"PI-163","text":"Now let it rain on the real tank for 10 minutes.","go":"Let it rain","during":"Cold rain on the tank. Watch the pressure drop below zero.","act":[["rain",10]],"minutes":10,"speed":10,"show":[{"tag":"PI-163","name":"Deepest vacuum","low":true},{"tag":"FC-132","name":"Diesel coming in","at":"end"}]}],
+   "explain":["The vapour space is huge, so a few degrees of cooling shrinks it by thousands of cubic metres an hour. The tank breathes about forty times harder in rain than it does while filling.","The vacuum reached almost 5 mbar. This tank is built for 6, and at about 10 the roof is sucked in. That is the pressure of a 10 cm column of water.","A well-known way to lose a tank is to leave a plastic sheet over the vent after painting."]},
+  {"id":"4-6","level":4,"name":"More crude, same pipe",
+   "intro":"Line S-02 carries the cold crude from the pump: 320 m of 14 inch pipe. You are going to raise the feed from 662 to 700 m³/h, which is about 6% more.",
+   "ask":{"q":"How much more pressure is lost in the line?","options":[{"text":"About 3% more","why":"Loss rises faster than flow, not slower."},{"text":"About 6% more","why":"It would be if loss followed flow. Friction follows the speed almost squared."},{"text":"About 11% more"}],"answer":2,"check":{"kind":"line","line":"S-02","values":[3,6,11]}},
+   "steps":[
+    {"do":"tap","screen":"machines","want":"S-02","text":"Open S-02. Note the pressure lost."},
+    {"do":"set","screen":"control","tag":"FC-101","to":700,"text":"Open FC-101 and raise its setpoint to 700 m³/h."},
+    {"do":"wait","screen":"control","hours":0.5,"text":"Let the plant settle for half an hour."},
+    {"do":"tap","screen":"machines","want":"S-02","text":"Open S-02 again and compare the loss."}],
+   "watch":["FC-101","PI-102","JI-101"],"expect":{"PI-102":-1,"JI-101":1},
+   "explain":["Friction rises with nearly the square of the speed. A 6% push in flow cost about 11% more pressure, from 0.41 to 0.46 bar.","In this line that is small change. In the furnace tubes and exchangers, which take several bar, the same rule decides how much crude the unit can run.","The pump lost out twice: the system asked for more, and its own curve gave less. FV-101 opened from 60% to 82% to make up for it."]},
+  {"id":"7-1","level":7,"name":"Size the crude line",
+   "intro":"To save money, somebody fitted S-02 as an 8 inch pipe. The refinery now wants 700 m³/h through it.",
+   "found":{"S-02":{"nps":8}},
+   "ask":{"q":"You ask for 700 m³/h with the 8 inch pipe. What happens?","options":[{"text":"The plant reaches 700, and the pump uses more power","why":"The pump has no more pressure to give. The pipe has already used up what the control valve needs."},{"text":"The feed valve opens fully and the flow stays near 662"},{"text":"The pump trips","why":"The pump is not overloaded. It simply cannot push any more crude through a pipe this narrow."}],"answer":1,"check":{"kind":"stuck","tag":"FC-101","near":662}},
+   "steps":[
+    {"do":"tap","screen":"machines","want":"S-02","text":"Open S-02, the crude line from the charge pump."},
+    {"do":"size","screen":"machines","tag":"S-02","text":"Set the flow to 700 m³/h, pick a pipe size and send it to the plant."},
+    {"do":"test","screen":"control","at":"FC-101","text":"Ask the plant for 700 m³/h.","go":"Raise the feed to 700","during":"FC-101 is asking for 700 m³/h. Give it an hour.","act":[["FC-101.SP",700]],"minutes":60,"speed":600,"show":[{"tag":"FC-101","name":"Feed after an hour","at":"end","min":697,"why":"The pipe loses so much pressure that the pump cannot reach 700 m³/h, even with the valve wide open."},{"tag":"FC-101.OUT","name":"Feed valve open","at":"end","max":90,"why":"The flow is there, but the valve is almost fully open. It has nothing left to correct with when something changes."}]}],
+   "size":{"tag":"S-02","most":14,"hint":"Look for the smallest size inside both limits, speed and loss, at 700 m³/h with the usual 10% margin.","big":"A wider pipe loses less pressure, but the gain past 14 inch is tiny. The steel, the supports and the valves all cost more."},
+   "explain":["Pipe loss falls with nearly the fifth power of the bore. Going from 8 to 12 inch cuts it to about a seventh, and that is why one or two sizes decide everything.","The 10 inch pipe almost works: it gives 699 m³/h with the valve wide open. A line that only just passes the flow leaves the controller with nothing to control.","Real line lists carry a margin on flow for this reason. With 10% added, the usual limits for a pump discharge point to 12 inch."]},
+  {"id":"7-2","level":7,"name":"Size the relief valves",
+   "intro":"The column was fitted with three R valves instead of four T valves. Nobody noticed, because the plant runs just the same. Then the condenser fans stop.",
+   "found":{"PSV-130":{"n":3,"letter":"R"}},
+   "ask":{"q":"What do the three R valves do?","options":[{"text":"They open and hold the column at a safe pressure","why":"They open at the right pressure. They just cannot pass the vapour as fast as the furnace makes it."},{"text":"They open, but the pressure keeps climbing past what the column can stand"},{"text":"They do not open","why":"A spring sets the opening pressure, 3.5 barg, whatever the size of the hole."}],"answer":1,"check":{"kind":"breaks","harm":"burst"}},
+   "steps":[
+    {"do":"tap","screen":"machines","want":"PSV-130","text":"Open PSV-130 with the valves that are fitted now."},
+    {"do":"size","screen":"machines","tag":"PSV-130","text":"Choose how many valves and which orifice letter, then send them to the plant."},
+    {"do":"test","screen":"map","at":"PSV-130","text":"Now fail the condenser and see if your valves hold.","go":"Stop the fans","during":"The fans have stopped. The column pressure must stay under 4.06 barg.","act":[["fail","condenser"]],"minutes":10,"speed":10,"show":[{"tag":"PC-130","name":"Highest column pressure","max":4.06,"why":"The valves opened, but the pressure went past 4.06 barg, 16% over design. That is the most the code allows when several valves share the load."},{"tag":"FI-145","name":"Most gas to the flare"}]}],
+   "size":{"tag":"PSV-130","least":55000,"thin":"The pressure only just stayed under the limit, and only because the compressor was taking gas away as well. You may not count on that: on the bad day it could be down too. The valves alone must pass the whole load.","most":70000,"hint":"The simulator works out the area needed for this load. Choose valves that add up to more than that, but not by much.","big":"The valves hold the pressure easily. But valves this large empty the column so fast that they slam shut and open again, over and over. That is called chatter, and it wrecks the seats."},
+   "explain":["Both sets of valves open at 3.5 barg. Only the area is different, and area sets how fast vapour can leave. With three R valves the vapour came faster than it could go.","A relief valve that is too small gives no sign for years. It passes every normal day and fails on the one day it is needed. That is why the relief load is calculated for each case and not guessed.","The load came from the condenser duty and the reflux, both of them ordinary plant numbers. If the unit is ever pushed to a higher rate, the valves have to be checked again."]},
+  {"id":"7-3","level":7,"name":"Size the first exchanger",
+   "intro":"The refinery wants E-101 to recover 12 MW instead of 9.7. A colleague suggests keeping the length and going from 540 to 1,200 tubes.",
+   "ask":{"q":"What do 1,200 tubes of the same length do to the heat moved?","options":[{"text":"It goes up to about 12 MW","why":"The area more than doubles, but the crude now crawls. Slow crude lets its heat through badly."},{"text":"It more than doubles","why":"Heat follows area only while the heat transfer stays as good, and the diesel has only so much to give."},{"text":"It goes down"}],"answer":2,"check":{"kind":"sized","tag":"QI-101","size":{"E-101":{"N":1200,"L":4.3,"B":300}},"hours":3,"least":0.3}},
+   "steps":[
+    {"do":"tap","screen":"machines","want":"E-101","text":"Open E-101 as it is fitted now."},
+    {"do":"size","screen":"machines","tag":"E-101","text":"Change tubes, length or baffles until it moves at least 12 MW. Then send it to the plant."},
+    {"do":"test","screen":"control","at":"QI-101","text":"Run the plant with it for 3 hours.","go":"Run the plant","during":"Give the preheat train time to settle.","act":[],"minutes":180,"speed":600,"show":[{"tag":"QI-101","name":"Heat moved in E-101","at":"end","min":12,"why":"It does not move 12 MW in the plant. Check the crude speed in the tubes: below about 1.5 m/s extra tubes stop helping."},{"tag":"TI-120","name":"Crude to the furnace","at":"end"},{"tag":"FC-101.OUT","name":"Feed valve open","at":"end","max":80,"why":"The crude has to squeeze through so few tubes that the feed valve is running out of travel."}]}],
+   "size":{"tag":"E-101","most":240,"hint":"Keep the 540 tubes and their crude speed, and try making them longer.","big":"It moves the heat, but with far more tube than the job needs. Tubes are most of what an exchanger costs."},
+   "explain":["Longer tubes add area and keep the crude moving fast. More tubes add area but share the crude between them, so each one flows slower and passes heat badly.","About 40% more area bought about 25% more heat. Every extra metre works on a smaller temperature difference than the one before.","The furnace inlet gained less than 1 °C from it. The exchangers further along now meet warmer crude and do a little less. Judge an exchanger by what the whole train gains."]},
+  {"id":"7-4","level":7,"name":"Trim the charge pump",
+   "intro":"P-101 has a 480 mm impeller, and FV-101 throttles away what it does not need. You are going to trim the impeller so that the pump does less useless work.",
+   "ask":{"q":"You cut the impeller from 480 to 465 mm, only 3%. The flow stays at 662 m³/h. How much does the power fall?","options":[{"text":"About 1%","why":"Trimming works much harder than that. Pressure follows the diameter squared."},{"text":"About 7%"},{"text":"About 30%","why":"Too good to be true: that would need a cut the pump could not run with."}],"answer":1,"check":{"kind":"saves","tag":"JI-101","size":{"P-101":{"dia":465}},"values":[1,7,30]}},
+   "steps":[
+    {"do":"tap","screen":"machines","want":"P-101","text":"Open P-101 and find the impeller slider."},
+    {"do":"size","screen":"machines","tag":"P-101","text":"Trim the impeller. It still has to manage 680 m³/h on a busy day. Send it to the plant."},
+    {"do":"test","screen":"control","at":"JI-101","text":"Ask the plant for 680 m³/h.","go":"Raise the feed to 680","during":"FC-101 is asking for 680 m³/h. Give it an hour.","act":[["FC-101.SP",680]],"minutes":60,"speed":600,"show":[{"tag":"FC-101","name":"Feed after an hour","at":"end","min":677,"why":"The impeller is too small. It cannot push 680 m³/h through the train even with the feed valve wide open."},{"tag":"FC-101.OUT","name":"Feed valve open","at":"end","max":90,"why":"The flow is there, but the feed valve is nearly wide open. It has nothing left for the day the exchangers get dirty."},{"tag":"JI-101","name":"Pump power","at":"end"}]}],
+   "size":{"tag":"P-101","most":476,"hint":"In the simulator, set the control valve to about 85% open. Then find the smallest impeller that still delivers 680 m³/h.","big":"The plant gets its crude, but the pump still makes pressure that FV-101 burns off. There is more to save."},
+   "explain":["Pressure follows the diameter squared, and at a fixed flow the power follows it too. So a 3% trim saved about 40 kW, all day, every day.","Compare this with level 4, where cutting the flow by 12% saved only 5% of the power. The trim removes the waste, and the valve only hides it.","A trim cannot be undone, because the metal is gone. Leave the valve some travel for dirty exchangers and busy days."]},
+  {"id":"7-5","level":7,"name":"A compressor for the hot season",
+   "intro":"The condenser is cooled by outside air. In the hot season that air reaches 40 °C, less naphtha condenses, and C-101 has to take what is left. Its cylinder is 650 mm.",
+   "ask":{"q":"At 40 °C outside, with the 650 mm cylinder, what happens to the column pressure?","options":[{"text":"It rises, because C-101 cannot move all the gas"},{"text":"It stays at its setpoint, because PC-130 holds it","why":"PC-130 can only open its valve. Once it is wide open, the pressure depends on the compressor."},{"text":"It falls, because hot gas is thinner","why":"Hot gas is thinner, and that makes it worse: every stroke of the compressor takes in less."}],"answer":0,"check":{"kind":"hot","tag":"PC-130","set":["TI-100",40],"hours":2,"least":0.1}},
+   "steps":[
+    {"do":"tap","screen":"machines","want":"C-101","text":"Open C-101 as it is fitted now. It can move 4.1 t/h."},
+    {"do":"size","screen":"machines","tag":"C-101","text":"On the hot day the plant sends about 6.9 t/h. Choose a cylinder bore and send it to the plant."},
+    {"do":"test","screen":"control","at":"PC-130","text":"Bring the hot day: 40 °C outside for 2 hours.","go":"Make it 40 °C outside","during":"It is 40 °C at the condenser. The column should stay near 0.59 barg.","act":[["TI-100",40]],"minutes":120,"speed":600,"show":[{"tag":"PC-130","name":"Column pressure after 2 hours","at":"end","max":0.61,"why":"The compressor could not take the gas away fast enough, so the column pressure went up and stayed up."},{"tag":"FI-141","name":"Gas moved by C-101","at":"end"},{"tag":"FI-142","name":"Naphtha made","at":"end"}]}],
+   "size":{"tag":"C-101","most":870,"hint":"The gas moved follows the bore squared. You need about 1.7 times what 650 mm gives.","big":"It holds the pressure, but the cylinder is larger than even the hot day needs. For the rest of the year most of it would be recycled."},
+   "explain":["At 40 °C the condenser leaves nearly twice as much gas, and the old cylinder could not take it all. The pressure rose until the denser gas fitted, and that cost the unit naphtha.","Gas moved follows the bore squared, so the 1.7 times you needed is only about 30% more bore.","Design conditions decide everything here. Sized for a mild day, this compressor would hold back the whole unit every hot season."]},
+  {"id":"7-6","level":7,"name":"Size the tank’s breather valves",
+   "intro":"TK-163 was given one DN200 breather valve. It is plenty for the 156 m³/h of diesel that is pumped in. A thunderstorm is on its way.",
+   "found":{"BV-163":{"n":1,"dn":200}},
+   "ask":{"q":"Cold rain falls on the hot tank. What happens?","options":[{"text":"The valve opens and the tank is fine","why":"It opens, but one DN200 valve cannot let in 6,600 m³/h of air."},{"text":"The roof is pushed up","why":"Rain cools the vapour and it shrinks. The danger is vacuum, not pressure."},{"text":"The tank is sucked in"}],"answer":2,"check":{"kind":"breaks","harm":"roof"}},
+   "steps":[
+    {"do":"tap","screen":"machines","want":"BV-163","text":"Open BV-163 with the valve that is fitted now."},
+    {"do":"size","screen":"machines","tag":"BV-163","text":"Try cold rain in the simulator. Choose how many valves and what size, then send them to the plant."},
+    {"do":"test","screen":"control","at":"PI-163","text":"Let the storm come.","go":"Let it rain","during":"Cold rain on the tank. The vacuum must not pass 6 mbar.","act":[["rain",30]],"minutes":10,"speed":10,"show":[{"tag":"PI-163","name":"Deepest vacuum","low":true,"min":-6,"why":"The tank survived, but the vacuum passed the 6 mbar it is built for. A slightly colder storm would take the roof."}]}],
+   "size":{"tag":"BV-163","most":200000,"hint":"Watch the vacuum in the simulator with cold rain. It should stop well before the red band at 6 mbar.","big":"The tank is safe. But every extra valve is one more seat that can leak vapour, and one more to climb up and inspect."},
+   "explain":["A valve sized only for the pump is far too small. The weather sets the size, as it does for most large tanks.","Vacuum is the weak side. This tank stands 20 mbar from inside but only 6 from outside, because the thin roof buckles inwards like a drinks can.","API 2000 gives the breathing rate from the tank’s volume. The simulator used it with this tank, and the plant has now shown you why the number is so large."]}
+]
 }

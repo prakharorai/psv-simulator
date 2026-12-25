@@ -32,6 +32,7 @@
   {"tag":"E-109","kind":"aircooler","box":[900,1067,110,60],"short":"E-109","lab":[1016,1112,"r"],"pr":4,"cold":["TI-111",45],"assumed":1},
   {"tag":"TK-164","kind":"tank","box":[2030,790,100,170],"short":"Residue","lab":[2080,856,"c"],"pr":1,"level":"LI-164","T":"TI-113"},
   {"tag":"TK-163","kind":"tank","box":[2165,790,100,170],"short":"Diesel","lab":[2215,932,"c"],"pr":1,"level":"LI-163","T":45},
+  {"tag":"BV-163","kind":"breather","box":[2199,752,32,38],"short":"Breather valves","lab":[2238,766,"r"],"pr":3},
   {"tag":"TK-162","kind":"tank","box":[2300,790,100,170],"short":"Kerosene","lab":[2350,856,"c"],"pr":1,"level":"LI-162","T":45},
   {"tag":"TK-161","kind":"tank","box":[2435,790,100,170],"short":"Naphtha","lab":[2485,932,"c"],"pr":1,"level":"LI-161","T":"TI-140"},
   {"tag":"FC-101","kind":"valve","box":[235,743,45,34],"at":[250,760],"up":2,"lab":[284,760,"r"],"pr":5},

@@ -1,0 +1,13 @@
+// The PSV sizing simulator as the column's relief valves, PSV-130, with the condenser lost. The load is the plant's own vapour with the reflux valve wide open.
+{
+  const s = newState(), cool = CASES.find(c => c.id === 'cool'); CASES.length = 0; CASES.push(cool); for (const k of ['c', 'sel', 'nv', 'ap']) for (const id in s[k]) if (id !== 'cool') delete s[k][id];
+  cool.why = 'The condenser fans stop, but the furnace keeps boiling crude. The column top heats up, so its controller opens the reflux valve wide, and that naphtha boils again. All of it has to leave through these valves.'; cool.up = 'Condenser fans stop, furnace keeps firing'; cool.f[1] = ['ca', 'What failed', [['cw', 'Condenser fans, 100 % of duty']], 'cw'];
+  Object.assign(s, { cur: 'cool' }); Object.assign(s.b, { set: LIVE.set, mawp: LIVE.set, op: +Math.max(0.1, LIVE.op).toFixed(2), bp: 0.3, type: 'bal' }); Object.assign(s.l, { li: 3, lo: 60, hd: 0.2 }); s.b.type = 'conv'; s.b.bp = 0.2;
+  Object.assign(s.c.cool, { Qc: Math.round(LIVE.duty * 1000), ca: 'cw', fl: 'Custom', M: +LIVE.mw.toFixed(1), k: LIVE.k, Z: LIVE.Z, T: LIVE.T, lam: +(3.6 * LIVE.duty * 1e6 / LIVE.load).toFixed(1) }); s.nv.cool = SIZE.n; s.sel.cool = SIZE.letter;
+  plantHost.hot.data = s;
+  // how many valves share the load is half of the answer, so it sits beside the orifice letters
+  Bridge.ready = () => { const box = document.createElement('div'), H = document.createElement('h3'), row = document.createElement('div'), go = n => { const e = document.getElementById('b-nv'); e.value = n; e.dispatchEvent(new Event('input', { bubbles: true })); mark(); }; H.textContent = 'How many valves'; row.className = 'orf'; row.style.cssText = 'margin-top:10px;grid-template-columns:repeat(6,minmax(0,1fr))'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'How many valves share the load'); for (let n = 1; n <= 6; n++) { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.onclick = () => go(n); row.append(b); } const mark = () => [...row.children].forEach((b, i) => b.setAttribute('aria-pressed', String(i + 1 === now().n))); box.append(H, row); document.getElementById('orfT').closest('.ctl > div').before(box); mark(); document.addEventListener('input', () => setTimeout(mark, 0)); };
+  const now = () => { const S = plantHost.hot.now(); return size(CASES[0], S, true); };
+  Bridge.size = () => { const r = now(); return { n: r.n, letter: r.sel[0] }; };
+  Bridge.rows = L => { const r = now(), S = plantHost.hot.now(); return [['Set pressure', 'barg', 1, L.set, S.b.set], ['Column pressure', 'barg', 2, L.op, S.b.op], ['Condenser duty', 'MW', 1, L.duty, S.c.cool.Qc / 1000], ['Load if it fails', 't/h', 0, L.load / 1000, r.W / 1000]]; };
+}

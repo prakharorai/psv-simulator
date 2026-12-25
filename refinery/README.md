@@ -9,6 +9,7 @@ An invented 100,000 barrel a day refinery, in plain JavaScript. For training onl
 | 3. Control room | Unit overview, faceplates, trends, alarm list, event journal, emergency stop, 1× to 600× | `control-room.html` (run `npm run build` to make it) |
 | 4. Tour and drawings | 18 missions (levels 1 to 3), a PFD, five P&ID sheets and a stream table, with the map and the control room in the same page | `training.html` (run `npm run build` to make it) |
 | 5. Start-up and faults | A start-up from cold (level 5), nine hidden fault drills (level 6), a score with reasons and a timeline after each run | `training.html` |
+| 6. Machines and design | Six simulators in a machine room, opened at the plant's live numbers, with sizes sent back. 12 more missions (levels 4 and 7) | `training.html` and `machines/*.html` |
 
 `map.html`, `control-room.html` and `training.html` are left out of git on purpose: this repository is public and has GitHub Pages turned on, so a built page here would be live on the web.
 
@@ -24,6 +25,9 @@ plant.set('TC-120.SP', 365);              // '' if done, or the reason it was re
 plant.startCold();                        // or: empty, 30 C, full of air
 plant.fail('stuck-level');                // break something. plant.mend(id) puts it right
 plant.events(); plant.harm();             // what happened, and what was damaged
+plant.fit('PSV-130', { n: 3, letter: 'R' }); // give equipment another size. '' if fitted, or why not
+plant.machine('P-101');                   // its size and everything a simulator needs, live
+plant.coldRain(30);                       // 30 minutes of cold rain on the tanks
 ```
 
 Control loops take `.SP`, `.MODE` (auto or manual), `.OUT` (valve, manual only) and `.POS`. `TC-120.RAMP` limits how fast its setpoint moves, in °C an hour; `.GOAL` is where it is heading. Pumps take `.RUN`, exchangers `.FOUL`, the condenser `E-107.AVAIL`. All tags are in `data/tags.json`.
@@ -36,7 +40,8 @@ Control loops take `.SP`, `.MODE` (auto or manual), `.OUT` (valve, manual only) 
 | `engine/units.js` | Exchangers, crude pump, steam and water |
 | `engine/controls.js` | Control loops, valves, furnace trip |
 | `engine/plant.js` | The flowsheet, time step and tags |
-| `engine/faults.js` | The nine faults, the six kinds of damage, and the moments worth writing down |
+| `engine/sizes.js` | The seven items that can be resized, and what a size does to the plant |
+| `engine/faults.js` | The nine faults, the eight kinds of damage, and the moments worth writing down |
 | `data/design-basis.json` | Design basis |
 | `data/tags.json` | **The one tag list:** names, explanations, readings and where each is measured |
 | `engine/tags.js` | Looks tags up: what a tag is, where it is on the map, what its letters mean |
@@ -50,18 +55,22 @@ Control loops take `.SP`, `.MODE` (auto or manual), `.OUT` (valve, manual only) 
 | `screens/map-page.js`, `map.html` | The map's panel, search and key figures, and the Phase 2 page around it |
 | `screens/drawings.js`, `.css`, `.html` | Draws the sheets as SVG, and the viewer around them |
 | `screens/missions.js` | The mission rules (`createRun`) and the panel (`startMissions`) |
+| `screens/machine-room.js`, `.html` | The machine room: the list, the frame a simulator runs in, and sending sizes back |
+| `machines/manifest.mjs` | The six simulators: where each comes from, and the few changes made to its copy |
+| `machines/bridge.js` | Runs inside each simulator: hands it the plant's numbers, reports the size chosen |
+| `machines/pump.js` and five more | One small file for each simulator, turning it into that piece of the plant |
 | `screens/drills.js`, `startup.js` | The rules and scores of levels 6 and 5. They only read the plant |
 | `screens/drill-panel.js` | The panel for both |
 | `screens/debrief.js` | The score, trends and timeline after a run |
 | `screens/training.html` | The training page that joins every screen to one plant, before the build |
 | `engine/alarms.js` | The alarm system: delays, deadbands, acknowledgement, flood count, event journal |
-| `data/alarms.json` | 63 alarms, each with a priority, what it means and what to do |
+| `data/alarms.json` | 64 alarms, each with a priority, what it means and what to do |
 | `data/control-room.json` | Bar ranges, key indicators, and trend groups for the control room |
 | `screens/trends.js` | Trend recorder (2 h by the second, 2 days by the minute) and strip-chart drawing |
 | `screens/control-room.js`, `.html` | The control room page, before the build |
 | `tests/` | Checks, test runner and last results. `steps.js` and `loops.mjs` are the setpoint step tests |
 
-`npm test` runs everything (about five minutes): engine, tag list, map, missions, loop steps, control room, faults, start-up, then it builds the pages and tests `training.html` in a real browser. `npm run test:tags`, `test:map`, `test:missions`, `test:loops`, `test:room`, `test:faults`, `test:startup` and `test:page` run one set alone. The browser test needs Playwright with Chromium and says SKIPPED without it. Run `npm test` before saving.
+`npm test` runs everything (about seven minutes): engine, equipment sizes, tag list, map, missions, loop steps, control room, faults, start-up, then it builds the pages and tests the simulators and `training.html` in a real browser. `npm run test:sizes`, `test:machines`, `test:tags`, `test:map`, `test:missions`, `test:loops`, `test:room`, `test:faults`, `test:startup` and `test:page` run one set alone. The browser test needs Playwright with Chromium and says SKIPPED without it. Run `npm test` before saving.
 
 ## Choices made while building
 
@@ -94,7 +103,7 @@ Control loops take `.SP`, `.MODE` (auto or manual), `.OUT` (valve, manual only) 
 ## One tag list
 
 - **`data/tags.json` is the only place a tag is named or explained.** The map and the drawings hold places, and look everything else up. To add a tag, add it there first; the tests then fail until it is on the map, on a P&ID and in the control room.
-- **202 crude unit tags** must be on all three. Thirty more (`U-200` to `PR-05`, `R-01` to `R-18`) belong to the rest of the refinery and are on the map only. `TIME` and `MB-100` belong to the simulator.
+- **204 crude unit tags** must be on all three. Thirty more (`U-200` to `PR-05`, `R-01` to `R-18`) belong to the rest of the refinery and are on the map only. `TIME` and `MB-100` belong to the simulator.
 - **"On the map"** means the tag opens an item there. A reading opens the pipe or equipment where it is measured (`at` in the list), with its row marked. **"In the control room"** means it opens a plate with a live value. Not every tag is drawn on the overview; all are under "Find a tag".
 - **New in Phase 4:** a transmitter and a valve for each loop, so `FC-101` is measured by `FT-101` and moves `FV-101`. The engine still knows the loop as `FC-101`.
 - **Corrected:** the control room called the overhead drum `D-140`. It is `V-140` everywhere now.
@@ -115,6 +124,32 @@ Control loops take `.SP`, `.MODE` (auto or manual), `.OUT` (valve, manual only) 
 - **Progress** is kept in the browser (`crude-unit-missions` in localStorage). Keep the mission ids when editing.
 - **One page, one plant.** Each screen sits in its own shadow root so that styles cannot mix. `build.mjs` turns their window-size rules into box-size rules.
 - **Also fixed here:** the control room refused setpoints between its button steps (143 t/h of diesel, for example), and on a phone a tall faceplate ran off the top.
+
+## The machine room
+
+- **Seven items, six simulators.** Pump `P-101`, compressor `C-101`, exchanger `E-101`, relief valves `PSV-130`, breather valves `BV-163`, and pipes `S-02` and `S-11` in the line sizing simulator.
+- **Live numbers in.** A simulator opens in a frame with the plant's flow, pressure, temperature, fluid and fitted size. The bar above it shows plant and simulator side by side. `tests/machines.mjs` fails if they disagree, as built, at another feed rate, or with other sizes fitted.
+- **Sizes out.** "Send to the plant" calls `plant.fit`, which checks the size. The page listens only to the frame it opened, and the frames are sandboxed.
+- **The simulators are copies.** Your originals are never edited. `build.mjs` copies each one, makes the changes listed in `machines/manifest.mjs`, and stops if one no longer fits.
+- **Four sources are not in this repository,** because it is public and those simulators are private: pump, exchanger, PSV and line sizing. To build, save each artifact's HTML as `machines/src/<name>.html`; the links are in `machines/manifest.mjs`. Without them the build says SKIPPED and everything else still works. The compressor and breather valve are already public in `../compressor` and `../breather-valve`.
+- **Publishing.** The page needs its simulators beside it: `training.html` as `index.html`, and `machines/*.html` in a `machines` folder.
+
+### What a size does in the plant
+
+- **As built changes nothing.** `tests/sizes.mjs` checks every reading to the last digit. Starting the plant, a mission or a drill puts every size back.
+- **Two new kinds of damage.** The column goes past its test pressure (4.55 barg for 5 seconds), or the diesel tank is sucked in (10 mbar of vacuum).
+- **New tags.** `BV-163`, the breather valves, and `PI-163`, the diesel tank's pressure, with an alarm.
+- **Compressor.** It now takes more gas when its suction pressure rises, up to 1.6 times design. Below design pressure the built one is held at its design rate, because speed control is not modelled. This also changed Phase 5 a little: with nobody acting on a lost condenser, 14 alarms come in instead of 13. No drill's grade or score changed.
+- **Relief valves.** Four T valves are 67,096 mm² by the API letters. The plant's relief rate was already set in Phase 1, and it comes out about 14% below what the API formula gives for that area.
+- **Only E-101** can be resized. The other exchangers are several shells each, and the simulator rates one.
+- **Swaps are instant.** A real plant would shut down first. The page says so.
+
+## Levels 4 and 7
+
+- **Level 4** opens a machine, changes the plant, and opens it again. **Level 7** starts with a wrong size or a new demand. The learner sizes the item, sends it, and the plant is tested with it: fans stopped, feed raised, a 40 °C day, or cold rain.
+- **A design is judged by what the plant did,** against limits in `data/missions.json`. Too small fails with the real damage. Too big works, but is named as oversized. Relief valves that hold only because other equipment helped are turned down too.
+- **Hands off.** A test does not count if anything is changed by hand while it runs.
+- **Second point in level 7:** the right size on the first try, without the hint.
 
 ## The faults and the start-up
 

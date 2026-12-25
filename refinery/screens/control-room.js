@@ -178,7 +178,7 @@ export function startControlRoom(E) {
     const pumpTag = PUMPS.includes(tag) ? tag : null, loopTag = isLoop(tag) ? tag : null;
     let kids;
     if (loopTag) kids = loopPlate(tag); else if (pumpTag) kids = pumpPlate(tag); else if (equip(tag)) kids = equipPlate(tag); else kids = readingPlate(tag);
-    if (E.go) kids.push(el('div', { className: 'links' }, el('button', { textContent: 'On the map', onclick: () => E.go('map', asked) }), el('button', { textContent: 'On the P&ID', onclick: () => E.go('drawings', asked, 'pid') })));
+    if (E.go) kids.push(el('div', { className: 'links' }, el('button', { textContent: 'On the map', onclick: () => E.go('map', asked) }), el('button', { textContent: 'On the P&ID', onclick: () => E.go('drawings', asked, 'pid') }), ...(E.sized?.(tag) ? [el('button', { textContent: 'Machine room', onclick: () => E.go('machines', tag) })] : [])));
     fpEl.replaceChildren(close, ...kids.filter(Boolean)); fpEl.hidden = false; host.classList.add('fp-open'); fpEl.scrollTop = 0;
     if (wide() < 1100 && view !== 'overview' && view !== 'alarms') show('overview');
     fpTrend(); refresh(); E.onOpen?.(asked); return true;

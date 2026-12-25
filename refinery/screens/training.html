@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Crude unit training</title>
-<meta name="claude:search" content="Phase 5 of an interactive oil refinery simulator: short missions, a start-up from cold and nine hidden fault drills on a crude distillation unit. After each run a debrief shows the score, trends and a timeline of what failed, what the alarms said and what the learner did. A plant map, a process flow diagram (PFD), five P&ID sheets and a working control room share one live plant and one tag list, so any tag can be opened on every screen. Like a process engineering course or an operator training simulator.">
+<meta name="claude:search" content="Phase 6 of an interactive oil refinery simulator: 30 missions, a start-up from cold and nine hidden fault drills on a crude distillation unit. A plant map, PFD, five P&ID sheets and a control room share one live plant. In the machine room, pump, compressor, heat exchanger, PSV, breather valve and line sizing simulators open at the plant’s live numbers and send the chosen size back, so a badly sized relief valve really fails. Like a process engineering course or an operator training simulator.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -31,7 +31,7 @@ header{grid-column:1/-1;display:flex;align-items:center;gap:8px 18px;padding:7px
 @media(max-width:820px){body{grid-template:auto auto minmax(0,1fr) auto/minmax(0,1fr)}header{padding:4px 10px;gap:8px}h1{font-size:19px;margin-right:auto}#ptime{font-size:15px}#speed{min-height:38px;padding:4px 8px}#tabs{position:fixed;left:0;right:0;bottom:0;height:54px;margin:0;gap:0;background:var(--bar);z-index:12;padding:4px}#tabs button{flex:1;padding:4px 2px;font-size:15px;min-height:44px}#t-missions{display:block}.scr{grid-area:3/1;margin-bottom:54px}}
 </style>
 <header><h1>Crude unit training</h1>
-<nav id="tabs" aria-label="Screens"><button id="t-missions">Missions</button><button id="t-map">Map</button><button id="t-drawings">Drawings</button><button id="t-control">Control room</button><button id="t-debrief" hidden>Debrief</button></nav>
+<nav id="tabs" aria-label="Screens"><button id="t-missions">Missions</button><button id="t-map">Map</button><button id="t-drawings">Drawings</button><button id="t-control">Control room</button><button id="t-machines">Machines</button><button id="t-debrief" hidden>Debrief</button></nav>
 <div class="time"><span id="ptime" aria-label="Plant time">00:00:00</span><div id="speeds" role="group" aria-label="Simulation speed"></div><button id="speed" aria-label="Simulation speed">1×</button></div></header>
 <style>
 #mission{grid-area:2/1;overflow:auto;overscroll-behavior:contain;background:var(--paper);border-right:1.5px solid var(--line);padding:14px 16px 20px;line-height:1.42}#mission>*+*{margin-top:11px}
@@ -43,9 +43,9 @@ header{grid-column:1/-1;display:flex;align-items:center;gap:8px 18px;padding:7px
 .go{width:100%;background:var(--ink);color:var(--paper);border-color:var(--ink)}.note{color:var(--ink2);font-size:14.5px}
 .stepn{color:var(--ink2);font-size:14.5px;font-weight:600}.task{font-size:19px;font-weight:600;line-height:1.3;margin-top:2px!important}.fb:empty{display:none}.fb{color:var(--ink2);font-weight:500}.fb.bad{color:var(--bad)}.acts{display:flex;flex-wrap:wrap;gap:7px}.acts button{flex:1 1 auto}
 .pbar{height:12px;border-radius:3px;background:var(--line);overflow:hidden}.pbar i{display:block;height:100%;width:0;background:var(--ink)}.wait span{display:block;margin-top:4px;font-size:15px;color:var(--ink2);font-variant-numeric:tabular-nums}
-.verdict{background:var(--wash);border-radius:5px;padding:10px 12px}.verdict b{font-size:18px}.verdict p{margin-top:3px}.verdict.ok{background:var(--cut);color:var(--on)}#mission>h3{font-size:19px;margin-bottom:-6px}
+.verdict{background:var(--wash);border-radius:5px;padding:10px 12px}.verdict b{font-size:18px}.verdict p{margin-top:3px}.verdict.ok{background:var(--cut);color:var(--on)}.verdict.no{background:var(--ink);color:var(--paper)}.kept{font-weight:600}.ba .over{color:var(--bad)}#mission>h3{font-size:19px;margin-bottom:-6px}
 .ba{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}.ba th,.ba td{padding:5px 4px;border-bottom:1px solid var(--line);text-align:right;font-size:15px;vertical-align:top}.ba th:first-child{text-align:left}.ba thead th{font-size:14px;color:var(--ink2);vertical-align:bottom}.ba tbody th{font:500 14px/1.25 Barlow,Arial,sans-serif;color:var(--ink2)}.ba tbody th span,.ba tbody th small{font-size:13.5px}.ba tbody th small{margin-left:4px}.ba td{font-weight:600;white-space:nowrap}.ba .tl{display:block;min-height:24px;padding:0;border:0;background:none;font-size:15px;color:var(--ink)}.ba .tl:hover{text-decoration:underline}.dir{font-size:10px;margin-right:3px}.ba.two td{font-size:14px}
-@media(max-width:820px){#mission{grid-area:2/1/4/2;border:0;margin-bottom:54px;z-index:6;padding:10px 14px 18px}body[data-m=try] #mission{grid-area:2/1;margin:0;max-height:46vh;border-bottom:1.5px solid var(--ink2);padding:7px 12px 9px;z-index:auto}body[data-m=try] #mission>*+*{margin-top:5px}body[data-m=try] .mhead h2,body[data-m=try] .phases,body[data-m=try] .back{display:none}body[data-m=try] .task{font-size:16.5px}body[data-m=try] .acts button{min-height:40px;padding-block:5px}body[data-m=try] .ba{display:none}body[data-m=try] .stepn{float:right}body[data-m=away] #mission{display:none}}
+@media(max-width:820px){#mission{grid-area:2/1/4/2;border:0;margin-bottom:54px;z-index:6;padding:10px 14px 18px}body[data-m=try] #mission{grid-area:2/1;margin:0;max-height:46vh;border-bottom:1.5px solid var(--ink2);padding:7px 12px 9px;z-index:auto}body[data-m=try] #mission>*+*{margin-top:5px}body[data-m=try] .mhead h2,body[data-m=try] .phases,body[data-m=try] .back{display:none}body[data-m=try] .task{font-size:16.5px}body[data-m=try] .acts button{min-height:40px;padding-block:5px}body[data-m=try] .ba:not(.tr){display:none}body[data-m=try] .stepn{float:right;margin-left:10px}body[data-m=try] .stepn:has(+.verdict){display:none}body[data-m=away] #mission{display:none}}
 </style>
 <style>
 .best{flex:none;font:600 15px "Barlow Semi Condensed",Barlow,sans-serif;color:var(--ink2);white-space:nowrap}.plain{display:grid;gap:7px}.plain li{padding-left:16px;position:relative}.plain li::before{content:"";position:absolute;left:2px;top:.55em;width:7px;height:7px;background:var(--ink);border-radius:50%}
@@ -69,7 +69,7 @@ header{grid-column:1/-1;display:flex;align-items:center;gap:8px 18px;padding:7px
 @container(max-width:640px){.db{padding-inline:14px}.dbh{margin-inline:-14px;padding:14px}.dbt thead,.dba thead{display:none}.dbt tr{display:grid;grid-template-columns:64px minmax(0,1fr);border-bottom:1px solid var(--line);padding:5px 0}.dbt td{border:0;padding:0}.dbt .no{display:none}.dbt .c::before{content:attr(data-l);display:block;font-size:13px;color:var(--ink2)}.dba tr{display:block;padding:10px 0;border-bottom:1px solid var(--line)}.dba td{display:block;border:0;padding:3px 0;width:auto!important}.dba td[data-l]::before{content:attr(data-l) ": ";color:var(--ink2)}.dba button{margin-bottom:4px}}
 </style>
 <main id="mission" aria-label="Missions"></main>
-<div class="scr" id="s-map"></div><div class="scr" id="s-drawings" hidden></div><div class="scr" id="s-control" hidden></div><div class="scr" id="s-debrief" hidden></div>
+<div class="scr" id="s-map"></div><div class="scr" id="s-drawings" hidden></div><div class="scr" id="s-control" hidden></div><div class="scr" id="s-machines" hidden></div><div class="scr" id="s-debrief" hidden></div>
 <div id="ghost" role="alert" hidden></div>
 <script>{
 /*ENGINE*/
@@ -77,27 +77,28 @@ const $ = i => document.getElementById(i), el = (t, p = {}, ...k) => { const e =
 // ---------- one plant for every screen ----------
 const plant = createPlant(BASIS, TAGS), map = joinMap(MAP, TAGS), alarms = createAlarms(t => plant.read(t), ALARMS), eye = Object.freeze({ read: t => plant.read(t) });
 const rec = createRecorder(t => plant.read(t), [...plant.readings().filter(t => t !== 'TIME'), ...plant.loops().flatMap(l => [l, l + '.SP', l + '.POS'])]);
-const second = () => { plant.step(1); alarms.check(); rec.record(); return drills?.second(); };
-let drills = null;
+const second = () => { plant.step(1); alarms.check(); rec.record(); const over = missions?.second(); return drills?.second() || over; };
+let drills = null, missions = null;
 function cold() { plant.startCold(); alarms.reset(); alarms.armLater(); rec.reset(); }                                       // empty, at 30 °C, full of air
-function normal() { plant.start(); alarms.reset(); rec.reset(); for (let i = 0; i < 1800; i++) second(); }        // half an hour of steady running behind you
+function normal(m) { plant.start(); for (const [t, z] of Object.entries(m?.found || {})) plant.fit(t, z); alarms.reset(); rec.reset(); for (let i = 0; i < 1800; i++) second(); }        // half an hour of steady running behind you
 normal();
 
-// ---------- three screens, each in its own box so that their styles cannot mix ----------
-const NAMES = ['map', 'drawings', 'control', 'debrief']; let cur = 'map', speed = 1, paused = false, missions = null, going = false;
+// ---------- four screens, each in its own box so that their styles cannot mix ----------
+const NAMES = ['map', 'drawings', 'control', 'machines', 'debrief']; let cur = 'map', speed = 1, paused = false, going = false; const sized = t => plant.sized().includes(t);
 const mount = (id, html) => { const h = $('s-' + id), r = h.attachShadow({ mode: 'open' }); r.innerHTML = html; return { host: h, root: r }; };
 const heard = (screen, tag, sheet) => { missions?.tap(screen, tag, sheet); };
-const mapPage = startMapPage({ ...mount('map', SHELLS.map), eye, trip: () => plant.tripReason(), tags: TAGS, map, embedded: true, go, onPick: t => heard('map', t) });
-const draw = startDrawings({ ...mount('drawings', SHELLS.drawings), read: eye.read, tags: TAGS, map, drawings: DRAWINGS, fails: Object.fromEntries(plant.loops().map(l => [l, plant.loop(l).fail])), go, onPick: (t, s) => heard('drawings', t, s) });
-const room = startControlRoom({ ...mount('control', SHELLS.control), plant, alarms, rec, room: ROOM, tags: TAGS, alarmData: ALARMS, map, tests: LOOPTESTS, faults: DRILLS.drills, go });
+const mapPage = startMapPage({ ...mount('map', SHELLS.map), eye, trip: () => plant.tripReason(), tags: TAGS, map, embedded: true, go, sized, onPick: t => heard('map', t) });
+const draw = startDrawings({ ...mount('drawings', SHELLS.drawings), read: eye.read, tags: TAGS, map, drawings: DRAWINGS, fails: Object.fromEntries(plant.loops().map(l => [l, plant.loop(l).fail])), go, sized, onPick: (t, s) => heard('drawings', t, s) });
+const room = startControlRoom({ ...mount('control', SHELLS.control), plant, alarms, rec, room: ROOM, tags: TAGS, alarmData: ALARMS, map, tests: LOOPTESTS, faults: DRILLS.drills, go, sized });
+const shop = startMachineRoom({ ...mount('machines', SHELLS.machines), plant, reg: createTags(TAGS), log: (tag, text) => alarms.log({ type: 'operator', tag, text }), onOpen: t => heard('machines', t), onSend: (t, z) => missions?.sent(t, z) });
 const debrief = startDebrief({ box: $('s-debrief'), el, reg: createTags(TAGS) });
 { const r = $('s-control').shadowRoot; r.querySelector('.banner').append(r.getElementById('esd')); }
 
 function toScreen(id, quiet) { cur = id; for (const n of NAMES) { $('s-' + n).hidden = n !== id; } if (phone()) document.body.dataset.m = missions?.state()?.phase === 'try' || drills?.active() ? 'try' : 'away'; tabs(); if (!quiet) missions?.moved(); refresh(); if (id === 'map') mapPage.map.redraw(); }
 function tabs() { const on = phone() && ['list', 'full'].includes(document.body.dataset.m) ? 'missions' : cur; for (const n of ['missions', ...NAMES]) $('t-' + n).setAttribute('aria-current', String(n === on)); }
 const phone = () => innerWidth <= 820;
-// open any tag on any screen
-function go(screen, tag, sheet) { if (!NAMES.includes(screen) || screen === 'debrief') return; toScreen(screen, true); if (screen === 'map') { if (!mapPage.open(tag)) toast(`${tag} is not on the map`); } else if (screen === 'drawings') { if (!draw.show(tag, sheet)) toast(`${tag} is a whole system, so it has no place of its own on these sheets`); } else room.open(tag); missions?.moved(); }
+// open any tag on any screen. In the machine room a size can be chosen beforehand
+function go(screen, tag, sheet) { if (!NAMES.includes(screen) || screen === 'debrief') return; toScreen(screen, true); if (screen === 'machines') { if (sized(tag)) { shop.open(tag, typeof sheet === 'object' ? sheet : null); heard('machines', tag); } else toast(`${tag} has no simulator`); missions?.moved(); return; } if (screen === 'map') { if (!mapPage.open(tag)) toast(`${tag} is not on the map`); } else if (screen === 'drawings') { if (!draw.show(tag, sheet)) toast(`${tag} is a whole system, so it has no place of its own on these sheets`); } else room.open(tag); missions?.moved(); }
 function toast(t) { const g = $('ghost'); g.textContent = t; g.hidden = false; clearTimeout(toast.k); toast.k = setTimeout(() => { g.hidden = true; }, 3500); }
 for (const n of NAMES) $('t-' + n).onclick = () => toScreen(n);
 $('t-missions').onclick = () => { const s = missions.state(); if (drills.active()) { document.body.dataset.m = 'full'; tabs(); } else if (!s) missions.list(); else { document.body.dataset.m = 'full'; tabs(); } };
@@ -108,13 +109,14 @@ SPEED.forEach(s => $('speeds').append(el('button', { textContent: s ? `${s}×` :
 
 // ---------- missions ----------
 const mode = m => { document.body.dataset.m = m; };
-missions = startMissions({ more: () => drills?.sections(), data: MISSIONS, tags: TAGS, plant, el, go, normal() { normal(); setSpeed(1); refresh(); }, mode, shape: tabs, screen: () => cur, toScreen, speed: () => (paused ? 0 : speed),
-  arrive(m) { const l = MISSIONS.levels.find(x => x.level === m.level); mode('try'); mapPage.close(); draw.close(); room.close(); toScreen(l.screen, true); if (l.screen === 'map') requestAnimationFrame(() => mapPage.map.view(m.view || 'unit')); if (m.sheet) draw.sheet(m.sheet); if (l.screen === 'control') room.show('overview'); } });
+missions = startMissions({ more: () => drills?.sections(), data: MISSIONS, tags: TAGS, plant, el, go, normal(m) { normal(m); setSpeed(1); shop.close(); refresh(); }, mode, shape: tabs, screen: () => cur, toScreen, speed: () => (paused ? 0 : speed), setSpeed, shutMachine: () => shop.close(), machine: () => shop.current(),
+  io: { act: q => perform(plant, q), harm: () => plant.harm(), moves: () => alarms.journal().filter(e => e.type === 'operator').length, sizes: () => Object.fromEntries(plant.sized().map(t => [t, plant.machine(t).size])) }, startUp: () => drills.introStart(),
+  arrive(m) { const l = MISSIONS.levels.find(x => x.level === m.level); mode('try'); mapPage.close(); draw.close(); room.close(); toScreen(l.screen, true); if (l.screen === 'map') requestAnimationFrame(() => mapPage.map.view(m.view || 'unit')); if (m.sheet) draw.sheet(m.sheet); if (l.screen === 'control') room.show('overview'); if (l.screen === 'machines') shop.close(); } });
 drills = startDrillPanel({ drills: DRILLS, startup: STARTUP, tests: FAULTTESTS, startTests: STARTTESTS, plant, alarms, rec, reg: createTags(TAGS), el, go, mode, toast, setSpeed, debrief, normal() { normal(); setSpeed(1); refresh(); }, cold() { cold(); setSpeed(1); refresh(); }, shape: tabs, speed: () => (paused ? 0 : speed), list: () => missions.list(), trainer: room.trainer,
   toControl() { mapPage.close(); draw.close(); room.close(); toScreen('control', true); room.show('overview'); mode('try'); }, toDebrief() { $('t-debrief').hidden = false; toScreen('debrief', true); if (phone()) { mode('away'); tabs(); } } });
 missions.list();
 
-function refresh() { $('ptime').textContent = clock(plant.read('TIME') * 3600); if (cur === 'map') mapPage.values(); else if (cur === 'drawings') draw.refresh(); else if (cur === 'control') room.refresh(); missions?.tick(); drills?.live(); }
+function refresh() { $('ptime').textContent = clock(plant.read('TIME') * 3600); if (cur === 'map') mapPage.values(); else if (cur === 'drawings') draw.refresh(); else if (cur === 'control') room.refresh(); else if (cur === 'machines') shop.refresh(); missions?.tick(); drills?.live(); }
 let last = 0, owed = 0, seen = 0;
 function frame(t) {
   const dt = Math.min(.25, (t - last) / 1000); last = t;
@@ -127,7 +129,7 @@ const hot = window.claude?.hot; hot?.snapshot?.(() => ({ cur, speed, paused, mis
 const boot = d => { setSpeed(1); if (d?.sheet) draw.sheet(d.sheet); if (d?.mission) missions.start(d.mission.id); const h = location.hash.slice(1); const at = d?.cur || h; toScreen(NAMES.includes(at) && at !== 'debrief' ? at : 'map', true); if (phone() && !NAMES.includes(h)) { mode(d?.mission ? 'full' : 'list'); tabs(); } if (d?.speed) setSpeed(d.paused ? 0 : d.speed); requestAnimationFrame(t => { last = t; frame(t); }); };
 addEventListener('hashchange', () => { const h = location.hash.slice(1); if (NAMES.includes(h) && (h !== 'debrief' || !$('t-debrief').hidden)) toScreen(h); });
 hot?.ready ? hot.ready(boot) : boot(hot?.data);
-window.training = { stages: STARTUP.stages.map(s => s.name), drills, debrief, alarms, second, go, missions, mapPage, draw, room, plant, reg: createTags(TAGS), toScreen, setSpeed, screen: () => cur };       // for the tests, and for anyone curious in the console
+window.training = { stages: STARTUP.stages.map(s => s.name), drills, debrief, alarms, second, go, missions, mapPage, draw, room, shop, plant, reg: createTags(TAGS), toScreen, setSpeed, screen: () => cur };       // for the tests, and for anyone curious in the console
 }</script>
 </body>
 </html>

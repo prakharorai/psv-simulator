@@ -26,6 +26,8 @@ export const HARM = {
   flood: { name: 'Column flooded and its bottom trays damaged', why: 'Liquid rose from the column bottom past the feed inlet and the lower trays.' },
   water: { name: 'Water flashed in the column and lifted the trays', why: 'More than 10 t/h of water turned to steam in the hot oil. Water swells about 1,600 times when it boils.' },
   liquid: { name: 'Liquid reached the off-gas compressor', why: 'The overhead drum overfilled. A gas compressor cannot swallow liquid, so it was wrecked.' },
+  burst: { name: 'Column pushed past its test pressure', why: 'Pressure went above 4.55 barg, 1.3 times what the column is built for. The open relief valves could not pass the vapour fast enough. Flanges leak here, and the shell may be stretched.' },
+  roof: { name: 'Diesel tank sucked in', why: 'Vacuum in the tank passed 10 mbar. The breather valve could not let air in fast enough, and a tank roof is far weaker against vacuum than it looks.' },
   mixture: { name: 'Fuel met air inside the unit', why: 'Fuel gas or oil was let in while there was still more than 5% oxygen in the column. One spark is enough.' },
 };
 // Moments worth writing down. [id, is it true now, what to say when it starts, what to say when it ends, seconds it must last]
@@ -37,6 +39,8 @@ export const FACTS = [
   ['naphtha', p => p.s.cut1 > 178 && p.s.flow.over > 10000, 'Kerosene is going overhead into the naphtha', 'Naphtha is light enough again', 30],
   ['drum', p => p.drum() > 0.95, 'Overhead drum full', 'Overhead drum level coming down', 5],
   ['press', p => p.s.P - 1.01325 > 1.5, 'Column pressure more than double normal', 'Column pressure under control', 5],
+  ['limit', p => p.s.P - 1.01325 > 4.06, 'Column above 4.06 barg, the most the code allows while relieving', 'Column back under the code limit', 5],
+  ['vacuum', p => p.s.vent.p < -6, 'Diesel tank past its vacuum design of 6 mbar', 'Diesel tank vacuum back inside design', 5],
   ['bottom', p => p.level() > 1, 'Column bottom overfull: liquid above the steam inlet', 'Column bottom back within its range', 5],
   ['black', p => p.s.flow.ent > 1000, 'Residue carried up into the diesel', 'Diesel clean again', 5],
   ['carry', p => p.s.carry > 1000, 'Water leaving the desalter with the crude', 'No more water in the crude', 5],

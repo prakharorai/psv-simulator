@@ -31,7 +31,7 @@
    "group": "Tags",
    "name": "Every listed tag reads a number, and none is missing from the list",
    "ok": true,
-   "note": "88 readings, 35 switches"
+   "note": "89 readings, 35 switches"
   },
   {
    "group": "Commands",
@@ -61,7 +61,7 @@
    "group": "Behaviour",
    "name": "Losing the condenser lifts the PSVs in about two minutes",
    "ok": true,
-   "note": "1.52 bar a minute from 1 to 3 barg, PSVs open after 2.2 minutes"
+   "note": "1.49 bar a minute from 1 to 3 barg, PSVs open after 2.3 minutes"
   },
   {
    "group": "Behaviour",
@@ -97,13 +97,13 @@
    "group": "Abuse",
    "name": "Random commands never break it or lose oil",
    "ok": true,
-   "note": "720 random commands in 60 runs. Worst mass balance error 4.6e-12%"
+   "note": "720 random commands in 60 runs. Worst mass balance error 1.9e-11%"
   },
   {
    "group": "Speed",
    "name": "Fast enough for 600 times real time",
    "ok": true,
-   "note": "0.017 ms for each simulated second, so 600 times speed uses 1.0% of one processor core"
+   "note": "0.012 ms for each simulated second, so 600 times speed uses 0.7% of one processor core"
   }
  ]
 }

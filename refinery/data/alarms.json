@@ -78,6 +78,7 @@
     { "tag": "LI-161", "kind": "H", "limit": 90, "db": 1, "delay": 0, "pri": 3, "text": "Naphtha tank nearly full", "act": "Line up another tank." },
     { "tag": "LI-162", "kind": "H", "limit": 90, "db": 1, "delay": 0, "pri": 3, "text": "Kerosene tank nearly full", "act": "Line up another tank." },
     { "tag": "LI-163", "kind": "H", "limit": 90, "db": 1, "delay": 0, "pri": 3, "text": "Diesel tank nearly full", "act": "Line up another tank." },
-    { "tag": "LI-164", "kind": "H", "limit": 90, "db": 1, "delay": 0, "pri": 3, "text": "Residue tank nearly full", "act": "Line up another tank." }
-  ]
+    { "tag": "LI-164", "kind": "H", "limit": 90, "db": 1, "delay": 0, "pri": 3, "text": "Residue tank nearly full", "act": "Line up another tank." },
+  {"tag":"PI-163","kind":"L","limit":-5.4,"db":0.5,"delay":0,"pri":1,"text":"Diesel tank close to being sucked in","act":"Stop pumping out and let more diesel in. Check that the breather valves BV-163 are open and clear."}
+ ]
 }

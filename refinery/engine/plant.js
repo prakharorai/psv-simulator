@@ -4,6 +4,7 @@ import { K0, N, makeOil, flash, below, findCut } from './crude.js';
 import { clamp, lag, hxDuty, hxUA, hxFactor, pumpHead, pumpEff, pumpFlow, pump, hSteam, hWater, psWater } from './units.js';
 import { makeLoop, runLoop, furnaceTrip } from './controls.js';
 import { FAULTS, FACTS, runFaults } from './faults.js';
+import { SIZED, AS_BUILT, TANK, MOTOR, effects, rate, swallow, pipeDrop, reliefArea, breathe, coldRain, CRUDE, DIRT } from './sizes.js';
 
 const MW = 3.6e6;                       // kJ/h in one MW
 const ATM = 1.01325, GASV = 1069;       // bara; m3 of vapour space in the column
@@ -20,7 +21,7 @@ export function createPlant(basis, tagList) {
   const mol = m => { let s = 0; for (let i = 0; i < N; i++) s += m[i] / o.MW[i]; return s; };
   const vec = () => new Float64Array(N);
   D.feedKgh = o.total;
-  let s, L, err = '';                   // state, loops, last refused command
+  let s, L, k, err = '';                   // state, loops, last refused command
 
   // ---------- helpers used by both the design sums and the time step ----------
   const vap = vec(), zc = vec();
@@ -97,6 +98,11 @@ export function createPlant(basis, tagList) {
     C.fuel0 = C.Q0 * MW / D.furnaceEff / FUEL_LHV;                   // kg/h
   })();
 
+  // the design point, as the size sums want it
+  const topMol = D => mol(C.d) + mol(Float64Array.from(C.xD, x => x * C.R0)) + (D.bottomSteamKgh + D.dieselSteamKgh) / 18.02 + D.lightGasKmolh, topKgh = D => D.overheadKgh + C.R0 + D.bottomSteamKgh + D.dieselSteamKgh + D.lightGasKmolh * GASMW;
+  const SIZING = { feed: D.feedM3h, crude: { kgh: o.total, rho: rhoFeed, mu: CRUDE.mu(D.tankC) }, top: { kgh: topKgh(D), rho: D.topBara * 100 * topKgh(D) / topMol(D) / 8.314 / (D.topC + K0), mu: 0.0105 },
+    E101: { Thi: D.dieselC, Fh: D.dieselKgh / 1000, Tci: D.tankC, Fc: o.total / 1000, cph: C.cpG, cpc: C.hxQ[0] * MW / o.total / (C.t[1] - C.t[0]) } };
+
   // ---------- control loops ----------
   const loopDefs = () => {
     const f = (id, sp, hi, kp, ti, act, out, x = {}) => makeLoop({ id, sp, lo: 0, hi, kp, ti, act, out, stroke: 12, fail: 'closed', ...x });
@@ -118,10 +124,10 @@ export function createPlant(basis, tagList) {
     ];
   };
   const PUMPS = ['P-101', 'P-102', 'P-103', 'P-104', 'P-105', 'P-106', 'P-107', 'P-108'], SPARE = ['P-101B', 'P-102B'];
-  const either = p => Math.max(s.speed[p], s.speed[p + 'B']);          // a duty pump and its standby share one pipe
+  const either = p => Math.max(s.speed[p], s.speed[p + 'B']), lead = () => either('P-101') * k.pump, chargeKW = () => s.feedVol / 3600 * pumpHead(s.feedVol, lead()) * 100 / (pumpEff(s.feedVol / k.pump) * (1 - 0.35 * (1 - k.pump)));          // a duty pump and its standby share one pipe
 
   function start() {
-    err = ''; L = {}; for (const l of loopDefs()) L[l.id] = l;
+    err = ''; L = {}; for (const l of loopDefs()) L[l.id] = l; const size = AS_BUILT(); k = effects(size, SIZING);
     s = {
       time: 0, stop: false, trip: '', tripT: 0, air: 1, cool: 1, offRun: 1, run: {}, speed: {}, foul: HX.map(() => 0),
       feed: o.total, feedVol: D.feedM3h, tank: 60000 * 0.85, amb: D.ambientC,
@@ -137,6 +143,7 @@ export function createPlant(basis, tagList) {
       fx: {}, lock: {}, failed: [], events: [], fact: {}, harm: {}, bad: { nap: 0, ker: 0, die: 0, res: 0 }, slop: 0, lost: 0,
       steam: 1, gasOn: 1, water: 1, flareOn: 1, circ: 0, toTank: 1, byp: 0, clean: HX.map(() => 0), grid: 1,
       skin: D.furnaceOutC + 120, soak: 1, coke: 0, cokeRate: 0, carry: 0, surge: 0, wet: 0, wetMax: 0, air2: 0, liq: 0, freeze: -50, flash: 115,
+      size, hot: 0, push: 0, rain: 0, vent: { p: 0, out: 0, inn: 0, rain: 0, qIn: 0, qOut: 0 },
     };
     s.flow.ent = 0; for (const p of PUMPS) { s.run[p] = 1; s.speed[p] = 1; } for (const p of SPARE) s.run[p] = s.speed[p] = 0;
     s.inv0 = inventory(); measure(); for (const k in L) L[k].pv = pvOf[k]();
@@ -156,6 +163,9 @@ export function createPlant(basis, tagList) {
     return read('TIME');
   }
   const eye = { get s() { return s; }, C, D, FUELMAX: FIRE * MW / FUEL_LHV, drum: () => s.drum.reduce((a, b) => a + b, 0) / 34500, level: () => s.sump / 31200 };
+  // What the off-gas compressor can move, as a share of the design point. It takes more when its suction pressure rises.
+  // Below design pressure the built one is held at its design rate: an allowance for speed control, which is not modelled
+  const moves = P => k.comp * Math.max(swallow(P), k.comp >= 1 ? 1 : 0);
   const say = (type, text, tag) => { s.events.push({ t: s.time, type, text, ...(tag ? { tag } : {}) }); if (s.events.length > 500) s.events.shift(); };
   const hurt = id => { if (!s.harm[id]) { s.harm[id] = s.time; say('harm', id); } };
   const inventory = () => s.sump + s.inert * GASMW + s.drum.reduce((a, b) => a + b, 0) + s.gas.reduce((a, b) => a + b, 0);
@@ -186,14 +196,15 @@ export function createPlant(basis, tagList) {
 
     // crude feed, exchangers and desalter
     const suction = clamp(s.tank / 60000 / 0.03, 0, 1);
-    const q = suction < 1 ? 0 : pumpFlow(n['P-101'], V['FC-101'], s.P + 1.2 - 1.4, C.fr * (1 + 0.08 * s.coke), C.cv);
+    const q = suction < 1 ? 0 : pumpFlow(n['P-101'] * k.pump, V['FC-101'], s.P + 1.2 - 1.4, C.fr * (1 + 0.08 * s.coke) + k.fr, C.cv);
     s.feedVol = lag(s.feedVol, q, dt, 4); if (s.feedVol < 0.5) s.feedVol = 0;
     const m = s.feed = s.feedVol * rhoFeed, mr = m / o.total;
+    s.hot = k.pump > 1 && chargeKW() > 1.1 * MOTOR ? s.hot + dt : 0; if (s.hot > 30) { s.hot = 0; s.run['P-101'] = s.run['P-101B'] = 0; say('trip', 'Charge pump motor tripped on overload', 'P-101'); }
     const resOut = Math.min(n['P-107'] * V['LC-134'] * C.res / 0.5, s.sump / h * 0.5), back = s.circ ? resOut : 0;     // while circulating, the bottoms go back to the pump suction
     s.tank -= (s.feedVol - back / rhoFeed) * h; const suck = m > 1 ? D.tankC + (Math.min(90, s.resOutC ?? D.tankC) - D.tankC) * Math.min(1, back / m) : D.tankC;
     const gOut = F.die, cc = i => m * o.cpCrude(s.t[i] + K0) / MW, ch = [gOut * C.cpG, s.paKf * C.cpK, resOut * C.cpR, resOut * C.cpR, s.paGf * C.cpG, resOut * C.cpR].map(x => x / MW);
     const wx = i => (i > 2 ? s.carry * 4.4 / MW : 0), tin = [suck, s.t[1], s.t[2], s.des, s.t[4], s.t[5]], E = s.hxQ;
-    const du = (i, th) => { E[i] = s.clean[i] > 0 ? 0 : hxDuty(C.ua[i] * hxFactor(ch[i] / C.cw[i], mr, s.foul[i]), ch[i], cc(i) + wx(i), th, tin[i]); return s.hotC[i] = ch[i] > 1e-6 ? th - E[i] / ch[i] : th; };
+    const du = (i, th) => { E[i] = s.clean[i] > 0 ? 0 : hxDuty(C.ua[i] * (i ? 1 : k.ua) * hxFactor(ch[i] / C.cw[i], mr, s.foul[i]), ch[i], cc(i) + wx(i), th, tin[i]); return s.hotC[i] = ch[i] > 1e-6 ? th - E[i] / ch[i] : th; };
     const r1 = du(5, s.sumpK - K0), r2 = du(3, r1); s.resOutC = du(2, r2); du(0, s.dieK - K0); du(1, s.kerK - K0); du(4, s.dieK - K0);
     if (m > 1) for (let i = 0; i < 6; i++) s.t[i + 1] = lag(s.t[i + 1], o.tCrude(o.hCrude(tin[i] + K0) + E[i] * MW / m * cc(i) / (cc(i) + wx(i))) - K0, dt, 40 / Math.max(mr, 0.05));
     s.des += (s.t[3] - s.des) * (1 - Math.exp(-s.feedVol * h / 300));
@@ -254,7 +265,7 @@ export function createPlant(basis, tagList) {
     if (mr > 0.05) s.cut1 = clamp(s.cut1 + net * h / 1.9e5, -20, 330); s.Qcol = s.paK + s.paG + s.refQ;
 
     // condenser and overhead drum
-    const Pd = Math.max(s.P - 0.3, 0.9), Td = s.drumK - K0; for (let i = 0; i < N; i++) zc[i] = full[i] / o.MW[i];
+    const Pd = Math.max(s.P - 0.3 - k.top * ((mD + Rv) / (D.overheadKgh + C.R0)) ** 2, 0.9), Td = s.drumK - K0; for (let i = 0; i < N; i++) zc[i] = full[i] / o.MW[i];
     flash(o, zc, s.drumK, Pd, s.nw + lg, unc); let nu = 0; for (let i = 0; i < N; i++) nu += unc[i];
     s.nw = lag(s.nw, Math.min(sw, Math.min(psWater(Td) / Pd, 0.98) * (nu + s.nw + lg)), dt, 3);
     let Hd = 0; for (let i = 0; i < N; i++) { const v = unc[i] * o.MW[i]; Hd += v * o.hV(i, s.drumK) + (full[i] - v) * o.hL(i, s.drumK); }
@@ -266,7 +277,8 @@ export function createPlant(basis, tagList) {
     // vapour space: off-gas, relief valves, pressure. While circulating, a small vent takes gas to the flare
     let ng = s.gasW + s.inert + s.air2; for (let i = 0; i < N; i++) ng += s.gas[i] / o.MW[i];
     const barg = s.P - ATM; if (s.psv ? barg < 3.5 * 0.93 : barg >= 3.5) { s.psv = s.psv ? 0 : 1; if (s.psv) { s.psvLifts++; say('trip', 'Relief valves PSV-130 opened', 'PSV-130'); hurt('relief'); } else say('fact', 'Relief valves PSV-130 shut again', 'PSV-130'); }
-    const off = Math.min(C.cvOff * V['PC-130'] * Math.max(0, s.P - 1.05), C.offMax * Math.max(s.offRun, s.circ && s.flareOn ? 0.4 : 0)), rel = s.psv * 780 * s.P;
+    const off = Math.min(C.cvOff * V['PC-130'] * Math.max(0, s.P - 1.05), C.offMax * Math.max(s.offRun * moves(Pd), s.circ && s.flareOn ? 0.4 : 0)), rel = s.psv * 780 * k.psv * s.P;
+    s.push = barg > 4.55 ? s.push + dt : 0; if (s.push > 5) hurt('burst');                       // past the hydrotest, 1.3 times design
     const fo = Math.min(off * h / ng, 0.4), fr = Math.min(rel * h / ng, 0.4); F.off = 0; F.flare = 0;
     for (let i = 0; i < N; i++) { const g = s.gas[i]; F.off += g * fo / h; F.flare += g * fr / h; s.gas[i] = g * (1 - fo - fr) + unc[i] * o.MW[i] * h; }
     s.gasW = s.gasW * (1 - fo - fr) + s.nw * h; const makeup = s.P < 1.15 && s.gasOn ? 600 : 0; F.off += s.inert * fo * GASMW / h; F.flare += s.inert * fr * GASMW / h; s.inert = s.inert * (1 - fo - fr) + (lg + makeup) * h;   // fuel gas keeps air out at low pressure
@@ -281,6 +293,8 @@ export function createPlant(basis, tagList) {
     if (mr > 0.3) s.flash = lag(s.flash, clamp(115 - 50 * (1 - Math.min(1.1, sf / C.strip0)), 20, 125), dt, 300);
     const spoilt = { nap: s.cut1 > 178 || s.cut1 < 120, ker: s.freeze > -47 || s.cut1 < 145, die: F.ent > 0.01 * mG || s.cut3 > 385, res: s.flash < 85 }, prod = { nap, ker: mK, die: mG + F.ent, res: resOut - back }, vol = { nap: 730, ker: 796, die: 853, res: 969 };
     for (const k in prod) { const q = prod[k] * h; if (!s.toTank) s.slop += q; else { s.tanks[k] += q / vol[k]; if (spoilt[k] && prod[k] > 1000) s.bad[k] += q; } }
+    // the diesel tank breathes: diesel coming in pushes vapour out, cold rain shrinks the vapour and pulls air in
+    if (s.rain > 0) s.rain = Math.max(0, s.rain - dt); if (!s.harm.roof) { const went = breathe(s.vent, s.size['BV-163'], s.toTank ? prod.die / vol.die : 0, Math.max(400, TANK.V - s.tanks.die) + TANK.roofV, s.rain > 0, dt); if (went) { hurt('roof'); Object.assign(s.vent, { p: 0, out: 0, inn: 0, qIn: 0, qOut: 0 }); } }
     s.lost += Math.max(0, D.dieselKgh - (spoilt.die ? 0 : mG)) * h;                              // diesel not made
     s.acc.in += (m - back + (lg + makeup) * GASMW) * h; s.acc.out += (nap + F.off + F.flare + mK + mG + F.ent + resOut - back) * h;
     for (const [id, f, yes, no, hold] of FACTS) { const q = s.fact[id], now = !!f(eye); if (now === q.on) q.t = 0; else if ((q.t += dt) >= hold) { q.on = now; q.t = 0; say('fact', now ? yes : no); } }
@@ -289,9 +303,9 @@ export function createPlant(basis, tagList) {
 
   // ---------- tags ----------
   const live = {
-    'TIME': () => s.time / 3600, 'LI-001': () => s.tank / 600, 'TI-001': () => D.tankC, 'PI-101': () => either('P-101') ? Math.max(0, 1.4 - ATM + pumpHead(s.feedVol, either('P-101'))) : 0.39,
-    'PI-102': () => either('P-101') ? Math.max(0, pumpHead(s.feedVol, either('P-101'))) : 0,
-    'JI-101': () => s.feedVol > 1 ? s.feedVol / 3600 * pumpHead(s.feedVol, either('P-101')) * 100 / pumpEff(s.feedVol) : 0, 'FI-101': () => s.feed / 1000,
+    'TIME': () => s.time / 3600, 'LI-001': () => s.tank / 600, 'TI-001': () => D.tankC, 'PI-101': () => either('P-101') ? Math.max(0, 1.4 - ATM + pumpHead(s.feedVol, lead())) : 0.39,
+    'PI-102': () => either('P-101') ? Math.max(0, pumpHead(s.feedVol, lead())) : 0,
+    'JI-101': () => s.feedVol > 1 ? chargeKW() : 0, 'PI-163': () => s.vent.p, 'FI-101': () => s.feed / 1000,
     'QI-100': () => s.hxQ.reduce((a, b) => a + b, 0), 'QI-108': () => s.hxQ[0] + s.hxQ[1] + s.hxQ[2], 'QI-109': () => s.hxQ[3] + s.hxQ[4] + s.hxQ[5],
     'TI-110': () => s.des, 'AI-110': () => 60 * Math.max(0.05, 1 - 0.95 * (s.grid ? 1 : 0.4) * Math.min(1, s.wash / 33 * 662.4 / Math.max(s.feedVol, 1)) ** 0.3), 'FI-110': () => s.brine,
     'TI-120': () => s.t[6], 'QI-120': () => s.feed * (mixH(s.outK, s.P + 0.8 + 0.4 * (s.feed / o.total) ** 2) - o.hCrude(s.t[6] + K0)) / MW, 'QI-121': () => s.fuel * FUEL_LHV / MW, 'FI-120': () => s.fuel / 1000, 'VI-120': () => s.boiled, 'PI-120': () => s.P + 0.8 + 0.4 * (s.feed / o.total) ** 2, 'XA-120': () => s.trip ? 1 : 0,
@@ -330,11 +344,29 @@ export function createPlant(basis, tagList) {
     if (s.lock[tag] && v > 0) return s.lock[tag];
     try { f[1](v); return ''; } catch (e) { return e.message; }
   }
+  // ---------- equipment sizes ----------
+  // Fits another size there and then. A real plant would shut down first. Returns '' or a plain reason why not
+  function fit(tag, size) {
+    const d = SIZED[tag]; if (!d) return `${tag} cannot be resized`; const z = Object.fromEntries(Object.keys(d.base).map(q => [q, size?.[q]])), e = d.check(z); if (e) return e;
+    s.size[tag] = z; k = effects(s.size, SIZING); say('size', `${tag} now has a new size: ${d.say(z)}`, tag); return '';
+  }
+  // Everything a simulator needs to open one item at what the plant is doing now
+  function machine(tag) {
+    const d = SIZED[tag], z = d && s.size[tag]; if (!d) return null; const base = { tag, machine: d.machine, size: { ...z }, built: { ...d.base }, says: d.say(z), time: s.time }, x = {};
+    if (tag === 'P-101') Object.assign(x, { flow: s.feedVol, suction: 1.4 - ATM, outlet: live['PI-101'](), rise: live['PI-102'](), power: live['JI-101'](), on: either('P-101') > 0.5, valve: L['FC-101'].pos, back: s.P + 1.2 - ATM, friction: C.fr * (1 + 0.08 * s.coke) + k.fr, cv: C.cv, rho: rhoFeed, T: D.tankC, motor: MOTOR, curve: { ...pump } });
+    if (tag === 'C-101') { let n = s.gasW + s.inert + s.air2, m = s.gasW * 18.02 + s.inert * GASMW + s.air2 * 29; for (let i = 0; i < N; i++) { n += s.gas[i] / o.MW[i]; m += s.gas[i]; } const mw = m / n; Object.assign(x, { kgh: s.flow.off, mw, suction: Math.max(s.P - 0.3, 0.9), T: s.drumK - K0, rated: C.offMax * mw, most: C.offMax * moves(Math.max(s.P - 0.3, 0.9)) * mw, on: s.offRun > 0, header: 6 }); }
+    if (tag === 'E-101') Object.assign(x, SIZING.E101, { Thi: s.dieK - K0, Fh: s.flow.die / 1000, Tci: D.tankC, Fc: s.feed / 1000, Q: s.hxQ[0], Tho: s.hotC[0], Tco: s.t[1], dirt: DIRT, extra: s.foul[0] / rate(d.base, SIZING.E101).U, furnaceIn: s.t[6] });
+    if (tag === 'PSV-130') { const most = 2 * C.R0, kg = s.flow.over + most, st = s.flow.st1 + s.flow.st2, n = s.flow.over / 98 + most / 98 + st / 18.02; Object.assign(x, { set: 3.5, op: s.P - ATM, duty: s.Qc, load: kg + st, mw: (kg + st) / n, T: 166, k: 1.05, Z: 0.9, area: reliefArea(z), open: s.psv, reflux: s.reflux }); }
+    if (tag === 'BV-163') Object.assign(x, { level: s.tanks.die / TANK.V, fill: s.toTank ? (s.flow.die + s.flow.ent) / 853 : 0, p: s.vent.p, inn: s.vent.qIn, out: s.vent.qOut, rain: s.rain > 0, coldRain, tank: TANK });
+    if (tag === 'S-02') Object.assign(x, { kgh: s.feed, flow: s.feedVol, rho: rhoFeed, mu: SIZING.crude.mu, T: D.tankC, P: live['PI-101'](), ...pipeDrop(tag, z.nps, s.feed, rhoFeed, SIZING.crude.mu) });
+    if (tag === 'S-11') { const kg = s.flow.over + s.reflux + s.flow.st1 + s.flow.st2 + D.lightGasKmolh * GASMW, mw = topKgh(D) / topMol(D), rho = s.P * 100 * mw / 8.314 / s.topK; Object.assign(x, { kgh: kg, mw, rho, mu: 0.0105, T: s.topK - K0, P: s.P - ATM, ...pipeDrop(tag, z.nps, kg, rho, 0.0105) }); }
+    return { ...base, live: x };
+  }
   start();
   // read-only facts about one loop, for faceplates
   const loop = id => { const l = L[id]; return l && { lo: l.lo, hi: l.hi, kp: l.kp, ti: l.ti, act: l.act, fail: l.fail, stroke: l.stroke }; };
   // break or mend something. Nothing here decides what happens next
   function fail(id) { const f = FAULTS[id]; if (!f) throw new Error('No such fault: ' + id); if (s.failed.includes(id)) return; f.on(s, L); s.failed.push(id); say('fault', f.says, f.tag); }
   function mend(id) { const i = s.failed.indexOf(id); if (i < 0) return; FAULTS[id].off(s, L); s.failed.splice(i, 1); }
-  return { start, startCold, fail, mend, failed: () => s.failed.slice(), events: () => s.events, harm: () => ({ ...s.harm }), tally: () => ({ bad: { ...s.bad }, slop: s.slop, lost: s.lost, coke: s.coke, lifts: s.psvLifts, wet: s.wet }), standbys: () => SPARE.slice(), step, set, read, loop, tags: () => tagList, loops: () => Object.keys(L),pumps: () => PUMPS.slice(), commands: () => Object.keys(cmd), readings: () => Object.keys(live), tripReason: () => s.trip, design: C };
+  return { start, startCold, fail, mend, failed: () => s.failed.slice(), events: () => s.events, harm: () => ({ ...s.harm }), tally: () => ({ bad: { ...s.bad }, slop: s.slop, lost: s.lost, coke: s.coke, lifts: s.psvLifts, wet: s.wet }), standbys: () => SPARE.slice(), step, set, read, loop, fit, machine, sized: () => Object.keys(SIZED), coldRain(minutes = 30) { s.rain = minutes * 60; say('fact', 'Cold rain on the tank farm', 'TK-163'); }, tags: () => tagList, loops: () => Object.keys(L),pumps: () => PUMPS.slice(), commands: () => Object.keys(cmd), readings: () => Object.keys(live), tripReason: () => s.trip, design: C };
 }

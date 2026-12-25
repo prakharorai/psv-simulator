@@ -15,12 +15,11 @@ export function startDrillPanel(E) {
 
   // ---------- the two extra levels in the list ----------
   function sections() {
-    return [el('p', { className: 'note', textContent: 'Level 4, the machines, comes with Phase 6.' }),
-      el('section', { className: 'lvl' }, el('h3', { textContent: 'Level 5: start-up' }), el('p', { textContent: 'Take the crude unit from cold to on-spec products, and see why the order matters.' }), el('ul', {}, el('li', {}, el('button', { className: 'mbtn', onclick: introStart }, el('span', { textContent: 'Start up from cold' }), pts('startup'))))),
-      el('section', { className: 'lvl' }, el('h3', { textContent: 'Level 6: faults' }), el('p', { textContent: 'Something breaks and nobody tells you what. Find it, act, and read what your moves did.' }), el('ul', {}, ...ORDER.map((d, i) => el('li', {}, el('button', { className: 'mbtn', onclick: () => intro(d) }, el('span', { textContent: `Drill ${i + 1}${done[d.id] ? `: ${low(d.name)}` : ''}` }), pts(d.id)))),
+    return [el('section', { className: 'lvl' }, el('h3', { textContent: 'Level 5: start-up' }), el('p', { textContent: 'Take the crude unit from cold to on-spec products, and see why the order matters.' }), el('ul', {}, el('li', {}, el('button', { className: 'mbtn', onclick: introStart }, el('span', { textContent: 'Start up from cold' }), pts('startup'))))),
+      el('section', { className: 'lvl', id: 'lvl-6' }, el('h3', { textContent: 'Level 6: faults' }), el('p', { textContent: 'Something breaks and nobody tells you what. Find it, act, and read what your moves did.' }), el('ul', {}, ...ORDER.map((d, i) => el('li', {}, el('button', { className: 'mbtn', onclick: () => intro(d) }, el('span', { textContent: `Drill ${i + 1}${done[d.id] ? `: ${low(d.name)}` : ''}` }), pts(d.id)))),
         el('li', {}, el('button', { className: 'mbtn', onclick: surprise }, el('span', { textContent: 'Surprise me' }))), el('li', {}, el('button', { className: 'mbtn', onclick: () => showAll() }, el('span', { textContent: 'Every fault, saved and lost (gives the answers)' })))))];
   }
-  const toList = () => { E.list(); [...box.querySelectorAll('.lvl')].at(-1)?.scrollIntoView({ block: 'start' }); };
+  const toList = () => { E.list(); box.querySelector('#lvl-6')?.scrollIntoView({ block: 'start' }); };
   const surprise = () => { const fresh = ORDER.filter(d => !done[d.id]), from = fresh.length ? fresh : ORDER; intro(from[Math.floor(Math.random() * from.length)], true); };
   function showAll() { leave(); toList(); E.debrief.all(drills.drills, tests, d => { E.debrief.drill(d, tests.drills[d.id], null, [['Back to all nine', showAll]]); }); E.toDebrief(); }
 

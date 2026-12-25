@@ -6,7 +6,7 @@
   {
    "name": "Every alarm reads a real tag and says what to do",
    "ok": true,
-   "note": "63 alarms: 17 high, 25 medium, 21 low"
+   "note": "64 alarms: 18 high, 25 medium, 21 low"
   },
   {
    "name": "High limits sit above low limits, and normal running is inside them all",
@@ -56,7 +56,7 @@
   {
    "name": "Fast enough for 600 times real time with alarms and trends",
    "ok": true,
-   "note": "0.090 ms a simulated second with 63 alarms and 115 trended values: 5.4% of one core at 600×"
+   "note": "0.061 ms a simulated second with 64 alarms and 116 trended values: 3.6% of one core at 600×"
   },
   {
    "name": "The control room changes the plant only through logged commands",
@@ -76,7 +76,7 @@
   {
    "name": "Every trend and indicator tag exists",
    "ok": true,
-   "note": "38 tags"
+   "note": "39 tags"
   },
   {
    "name": "Finish: a 5 °C hotter furnace boils more crude and loads the condenser",

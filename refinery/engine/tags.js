@@ -2,7 +2,7 @@
 // Knows nothing about drawing. A tag is "crude" (must be on all three screens), "refinery" (outside the crude unit) or "sim" (the simulator's own).
 const VAR = { F: 'flow', T: 'temperature', P: 'pressure', L: 'level', A: 'analysis', I: 'electric current', Q: 'heat', J: 'power', V: 'vapour share', H: 'hand', X: 'trip' };
 const JOB = { C: 'controller', T: 'transmitter', V: 'control valve', I: 'indicator', S: 'switch', A: 'alarm', G: 'gauge on the vessel' };
-const KIT = { TK: 'tank', P: 'pump', E: 'heat exchanger or cooler', D: 'desalter', F: 'furnace', T: 'tower', V: 'vessel', C: 'compressor', X: 'flare', S: 'stream (a pipe and what flows in it)', U: 'unit', PSV: 'pressure safety valve', R: 'refinery stream', PR: 'product', IA: 'instrument air', SM: 'steam supply', FG: 'fuel gas supply', CW: 'cooling water' };
+const KIT = { TK: 'tank', P: 'pump', E: 'heat exchanger or cooler', D: 'desalter', F: 'furnace', T: 'tower', V: 'vessel', C: 'compressor', X: 'flare', S: 'stream (a pipe and what flows in it)', U: 'unit', PSV: 'pressure safety valve', BV: 'breather valve', R: 'refinery stream', PR: 'product', IA: 'instrument air', SM: 'steam supply', FG: 'fuel gas supply', CW: 'cooling water' };
 
 export function createTags(T) {
   const by = new Map(), add = e => { if (by.has(e.tag)) Object.assign(by.get(e.tag), { ...e, ...by.get(e.tag) }); else by.set(e.tag, e); };

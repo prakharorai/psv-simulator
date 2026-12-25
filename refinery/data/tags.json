@@ -100,6 +100,7 @@
   {"tag":"LI-161","name":"Naphtha tank level","unit":"%","digits":1,"at":"TK-161"},
   {"tag":"LI-162","name":"Kerosene tank level","unit":"%","digits":1,"at":"TK-162"},
   {"tag":"LI-163","name":"Diesel tank level","unit":"%","digits":1,"at":"TK-163"},
+  {"tag":"PI-163","name":"Diesel tank pressure","unit":"mbar","digits":1,"at":"TK-163"},
   {"tag":"LI-164","name":"Residue tank level","unit":"%","digits":1,"at":"TK-164"},
   {"tag":"AI-162","name":"Kerosene freezing point","unit":"°C","digits":1,"at":"S-21"},
   {"tag":"AI-163","name":"Residue in the diesel","unit":"%","digits":1,"at":"S-27"},
@@ -187,7 +188,8 @@
   {"tag":"E-108","name":"Kerosene rundown cooler","what":"Cools kerosene before the tank. Not in the engine yet, so it has no live readings. It is drawn because kerosene cannot be stored at 177 °C. The 45 °C after it is an assumed value.","read":["FC-131","TI-131"]},
   {"tag":"E-109","name":"Diesel rundown cooler","what":"Cools diesel after E-101, before the tank. Not in the engine yet, so only the temperature going in is live. The 45 °C after it is an assumed value.","read":["FC-132","TI-111"]},
   {"tag":"TK-164","name":"Residue tank","what":"Holds what did not boil: nearly half the crude. Later the vacuum unit turns part of it into cracker feed and the rest into bitumen. In a real plant this tank is kept hot so the residue stays pumpable.","read":["LI-164","FI-154","TI-113","AI-164","HS-160"]},
-  {"tag":"TK-163","name":"Diesel tank","what":"Diesel, boiling between about 230 and 360 °C. It still holds too much sulphur to sell. The diesel treater removes it in a later release.","read":["LI-163","FC-132","AI-163","HS-160"]},
+  {"tag":"TK-163","name":"Diesel tank","what":"Diesel, boiling between about 230 and 360 °C. It still holds too much sulphur to sell. The diesel treater removes it in a later release.","read":["LI-163","PI-163","FC-132","AI-163","HS-160"]},
+  {"tag":"BV-163","name":"Diesel tank breather valves","what":"Two weighted lids on the tank roof. One lets vapour out while the tank fills, the other lets air in when it empties or when cold rain shrinks the vapour. Without them the roof would tear or be sucked in: a big tank can stand far less vacuum than most people think.","read":["PI-163","LI-163","FC-132"]},
   {"tag":"TK-162","name":"Kerosene tank","what":"Kerosene, boiling between about 165 and 230 °C. After treating it becomes jet fuel.","read":["LI-162","FC-131","AI-162","HS-160"]},
   {"tag":"TK-161","name":"Naphtha tank","what":"The lightest liquid from the column. Part goes to the gas plant and the rest to the reformer, and most of it ends up in gasoline.","read":["LI-161","FI-142","HS-160"]}
  ],

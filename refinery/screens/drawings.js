@@ -18,9 +18,10 @@ const SYM = {
   aircooler: (x, y, w, h) => { const b = h * .58, n = w > 130 ? 2 : 1; let z = `M${x} ${y + b / 2}`; for (let j = 1; j < 10; j++) z += `L${x + w * j / 10} ${y + (j % 2 ? b * .2 : b * .8)}`; return `<rect x="${x}" y="${y}" width="${w}" height="${b}"/><path class="thin" d="${z}L${x + w} ${y + b / 2}"/>${Array.from({ length: n }, (_, j) => { const X = x + w * (j + .5) / n, Y = y + b + 14; return `<path class="thin" d="M${X} ${y + b}v14"/><ellipse class="thin" cx="${X - 13}" cy="${Y}" rx="13" ry="4"/><ellipse class="thin" cx="${X + 13}" cy="${Y}" rx="13" ry="4"/>`; }).join('')}`; },
   comp: (x, y, w, h) => `<path d="M${x} ${y}L${x + w} ${y + h * .25}V${y + h * .75}L${x} ${y + h}Z"/>`,
   psv: (x, y, w, h) => { const X = x + 16, Y = y + h * .3; return `<path d="M${X} ${Y}L${X - 10} ${y + h}H${X + 10}Z"/><path d="M${X} ${Y}L${x + w} ${Y - 9}V${Y + 9}Z"/><path class="open" d="M${X} ${Y}V${Y - 6}l-7 -4l14 -5l-14 -5l14 -5l-7 -4v-5"/>`; },
+  breather: (x, y, w, h) => { const X = x + w / 2, Y = y + h * .55; return `<path d="M${X} ${y + h}V${Y}"/><path d="M${x} ${y + h * .3}H${x + w}V${Y}H${x}Z"/><path class="thin" d="M${x - 4} ${y + h * .3}v-6h${w * .42}v6M${x + w + 4} ${Y}v6h${-w * .42}v-6"/>`; },
   flare: (x, y, w, h) => `<path d="M${x + w * .32} ${y + 6}H${x + w * .68}L${x + w * .8} ${y + h}H${x + w * .2}Z"/><path class="thin" d="M${x + w / 2 - 7} ${y + 4}q-6 -16 7 -32q13 16 7 32z"/>`,
 };
-const KIND = { tank: 'tank', pump: 'pump', hx: 'hx', desalter: 'desalter', furnace: 'furnace', column: 'column', stripper: 'column', aircooler: 'aircooler', drum: 'drum', psv: 'psv', flare: 'flare', comp: 'comp' };
+const KIND = { tank: 'tank', pump: 'pump', hx: 'hx', desalter: 'desalter', furnace: 'furnace', column: 'column', stripper: 'column', aircooler: 'aircooler', drum: 'drum', psv: 'psv', breather: 'breather', flare: 'flare', comp: 'comp' };
 
 // ---------- one sheet, as SVG text ----------
 export function drawSheet(id, D, M, tags, fails) {
@@ -127,7 +128,7 @@ export function startDrawings(E) {
     const code = mk('div', { className: 'code' }, ...reg.decode(tag).map(([c, w]) => mk('span', {}, mk('b', { textContent: c }), w)));
     panel.replaceChildren(mk('button', { className: 'x', textContent: '×', ariaLabel: 'Close', onclick: () => open(null) }), mk('span', { className: 'id', textContent: tag }), mk('span', { className: 'rel', textContent: WORDS[e.type] }), mk('h2', { textContent: e.name }), code, mk('p', { textContent: about }), fail ? mk('p', { textContent: fail }) : '',
       l && e.type === 'controller' ? mk('p', { className: 'note', textContent: `One loop, three tags: ${e.sensor} measures, ${e.tag} decides, ${e.valve} moves.` }) : '', list.length ? rows(list.slice(0, 7)) : '',
-      mk('div', { className: 'links' }, mk('button', { textContent: 'On the map', onclick: () => E.go?.('map', tag) }), mk('button', { textContent: 'Control room', onclick: () => E.go?.('control', tag) }), ...also.map(s => mk('button', { textContent: titles[s], onclick: () => show(tag, s) }))));
+      mk('div', { className: 'links' }, mk('button', { textContent: 'On the map', onclick: () => E.go?.('map', tag) }), mk('button', { textContent: 'Control room', onclick: () => E.go?.('control', tag) }), ...(E.sized?.(tag) ? [mk('button', { textContent: 'Machine room', onclick: () => E.go('machines', tag) })] : []), ...also.map(s => mk('button', { textContent: titles[s], onclick: () => show(tag, s) }))));
     panel.hidden = false; panel.scrollTop = 0; if (user) E.onPick?.(tag, cur);
   }
   // open a tag on the sheet asked for, or the best one: 'pid' means any P&ID, equipment first where it is drawn as equipment
