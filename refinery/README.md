@@ -54,7 +54,7 @@ Control loops take `.SP`, `.MODE` (auto or manual), `.OUT` (valve, manual only) 
 - **Assumed, not calculated:** 45 °C after the kerosene and diesel rundown coolers (`E-108`, `E-109`), which the engine does not have. Stripping steam is 300 °C, as in the engine.
 - **Grey pipes** have no temperature in the engine. **White pipes** have no flow.
 - **Other units** show the crude unit's live flows times the yields in the build plan. They are not simulated.
-- **Refinery name.** Not chosen yet. The title is in `screens/map.html`.
+- **Name.** Decided: the title stays "Refinery plant map". The refinery has no other name, so do not invent one for later screens.
 
 ## Known gaps, for Phase 5
 
