@@ -13,8 +13,8 @@ const num = (v, d) => { const s = v.toFixed(d); return Number(s) === 0 ? s.repla
 // what a reading is called and how it is shown
 function tell(tag) {
   const [id, part] = tag.split('.'), v = eye.read(tag), t = info[tag] || info[id];
-  if (part === 'RUN') return ['Now', v ? 'Running' : 'Stopped', '', id]; if (part === 'MODE') return ['Mode', v ? 'Automatic' : 'Manual', '', id]; if (part === 'POS') return ['Valve open', num(v, 0), '%', id]; if (part === 'SP') return ['Setpoint', num(v, t.digits), t.unit, id];
-  if (part === 'FOUL') return ['Dirt, 0 clean to 5', num(v, 1), '', id]; if (tag === 'IA-100.AVAIL') return ['Instrument air', v ? 'Available' : 'Lost', '', id]; if (tag === 'E-107.AVAIL') return ['Fans available', num(v, 0), '%', id];
+  if (part === 'RUN') return [/B$/.test(id) ? 'Standby pump' : 'Now', v ? 'Running' : 'Stopped', '', id]; if (part === 'MODE') return ['Mode', v ? 'Automatic' : 'Manual', '', id]; if (part === 'POS') return ['Valve open', num(v, 0), '%', id]; if (part === 'SP') return ['Setpoint', num(v, t.digits), t.unit, id];
+  if (part === 'FOUL') return ['Dirt, 0 clean to 5', num(v, 1), '', id]; if (t.states) return [t.name, t.states[v > 0 ? 1 : 0], '', id]; if (part === 'BYP') return ['Bypass open', num(v, 0), '%', id]; if (tag === 'E-107.AVAIL') return ['Fans available', num(v, 0), '%', id];
   if (tag === 'HS-100') return ['Emergency stop', v ? 'Pressed' : 'Off', '', tag]; if (tag === 'HS-120') return ['Trip reset button', trip() ? 'Trip waiting to be reset' : 'Nothing to reset', '', tag];
   if (tag === 'PSV-130') return ['Relief valves', v ? 'Open' : 'Shut', '', tag]; if (tag === 'XA-120') return ['Trip', v ? 'Tripped' : 'Healthy', '', tag]; return [t.name, num(v, t.digits ?? 0), t.unit, tag];
 }
@@ -79,7 +79,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && !pop.hidden && home
 
 $('ramp').style.background = `linear-gradient(90deg,${Array.from({ length: 21 }, (_, i) => heat(20 + i * 17.5)).join(',')})`;
 const kpis = [['Crude feed', 'FI-101'], ['Furnace outlet', 'TC-120'], ['Column top', 'PC-130'], ['Heat recovered', 'QI-100'], ['Naphtha', 'FI-142'], ['Kerosene', 'FC-131'], ['Diesel', 'FC-132'], ['Residue', 'FI-154']].map(([n, t]) => { const b = el('b'); $('kpi').append(el('div', { className: 'k' }, el('span', { textContent: n }), b, el('small', { textContent: info[t].unit }))); return [t, b]; });
-function status() { const r = trip(), p = []; if (r) p.push('Furnace tripped: ' + r.toLowerCase()); if (eye.read('PSV-130')) p.push('relief valves open to flare'); else if (eye.read('PC-130') > 2) p.push('column pressure high'); if (!r && eye.read('FC-101') < 5) p.push('no crude flow'); const s = p.join(', '); return s ? [s[0].toUpperCase() + s.slice(1), 1] : ['Running normally', 0]; }
+function status() { const r = trip(), p = []; if (r === 'Not lit yet') return ['Cold, furnace not lit', 0]; if (!r && eye.read('HS-150') > 0) return ['Starting up, oil going round and round', 0]; if (r) p.push('Furnace tripped: ' + r.toLowerCase()); if (eye.read('PSV-130')) p.push('relief valves open to flare'); else if (eye.read('PC-130') > 2) p.push('column pressure high'); if (!r && eye.read('FC-101') < 5) p.push('no crude flow'); const s = p.join(', '); return s ? [s[0].toUpperCase() + s.slice(1), 1] : [eye.read('FC-101') > 560 ? 'Running' : 'Running at a low rate', 0]; }
 function values() { map.look(); for (const f of live) f(); for (const [t, b] of kpis) b.textContent = num(eye.read(t), info[t].digits); const [m, a] = status(); if ($('state').textContent !== m) $('state').textContent = m; $('state').classList.toggle('alert', !!a); }
 
 let sky = {}; const theme = () => { const s = getComputedStyle(document.documentElement), q = el('i'); home.append(q); const v = n => { q.style.color = `var(${n})`; return getComputedStyle(q).color; }; sky = { floor: v('--sky'), block: v('--plot') }; q.remove(); map.redraw(); }; theme();

@@ -1,0 +1,73 @@
+{
+ "note": "Level 5: the crude unit from cold to on-spec products, in the order of the build plan. Each task is checked against the plant's own readings, in any order the learner likes. `do` is the command behind 'Do it for me'.",
+ "limit": 172800, "spoil": 30,
+ "stages": [
+  { "id": "utilities", "name": "Bring in the utilities", "short": "Steam, cooling water, instrument air, flare",
+    "why": "Everything later leans on these. Without instrument air no control valve moves. Without the flare, a relief valve has nowhere safe to send gas.",
+    "tasks": [
+     { "text": "Bring in instrument air", "tag": "IA-100", "check": [["IA-100.AVAIL", ">", 0.5]], "do": [["IA-100.AVAIL", 1]] },
+     { "text": "Bring in steam", "tag": "SM-100", "check": [["SM-100.AVAIL", ">", 0.5]], "do": [["SM-100.AVAIL", 1]] },
+     { "text": "Bring in cooling water", "tag": "CW-100", "check": [["CW-100.AVAIL", ">", 0.5]], "do": [["CW-100.AVAIL", 1]] },
+     { "text": "Light the flare", "tag": "X-145", "check": [["X-145.AVAIL", ">", 0.5]], "do": [["X-145.AVAIL", 1]] } ] },
+  { "id": "purge", "name": "Clear out the air", "short": "Steam first, then fuel gas",
+    "why": "An empty column is full of air. Fuel gas or oil mixed with air can explode. Steam cannot burn, so it sweeps the air out first, and only then is fuel gas let in.",
+    "tasks": [
+     { "text": "Blow steam through the column: set FC-136 to 4 t/h", "tag": "FC-136", "check": [["FC-136", ">", 3]], "do": [["FC-136.SP", 4]] },
+     { "text": "Wait until AI-130 shows less than 2% oxygen", "tag": "AI-130", "check": [["AI-130", "<", 2]], "wait": true },
+     { "text": "Let in fuel gas", "tag": "FG-100", "check": [["FG-100.AVAIL", ">", 0.5]], "do": [["FG-100.AVAIL", 1]] },
+     { "text": "Shut the steam: set FC-136 to 0", "tag": "FC-136", "check": [["FC-136", "<", 0.3]], "after": true, "do": [["FC-136.SP", 0]] } ] },
+  { "id": "circulate", "name": "Fill with crude and circulate cold", "short": "Crude round and round, no fire",
+    "why": "Crude goes through the furnace and column and back to the pump. This proves the pumps, valves and levels while everything is still cold, and puts flow in the tubes before any flame.",
+    "tasks": [
+     { "text": "Start the residue pump P-107, so that oil can leave the column as soon as it arrives", "tag": "P-107", "check": [["P-107.RUN", ">", 0.5]], "do": [["P-107.RUN", 1]] },
+     { "text": "Start the charge pump P-101", "tag": "P-101", "check": [["PI-102", ">", 5]], "do": [["P-101.RUN", 1]] },
+     { "text": "Wait for a steady level in the column bottom, 30 to 65% on LC-134", "tag": "LC-134", "check": [["FC-101", ">", 270], ["LC-134", ">", 30], ["LC-134", "<", 65]], "wait": true } ] },
+  { "id": "heat", "name": "Light the furnace and heat slowly", "short": "Boil the water out gently",
+    "why": "The fans go on first, so that the steam has somewhere to condense. About 4 tonnes of water is lying in the low points. Between 100 and 140 °C it boils. Slowly, it leaves as a gentle stream of steam. Quickly, it flashes and throws trays about. 50 °C an hour is a safe rate.",
+    "tasks": [
+     { "text": "Start the condenser fans, E-107, so that steam can condense", "tag": "E-107", "check": [["E-107.AVAIL", ">", 60]], "do": [["E-107.AVAIL", 100]] },
+     { "text": "Set the heating rate on TC-120 to 50 °C an hour", "tag": "TC-120", "check": [["TC-120.RAMP", ">", 5], ["TC-120.RAMP", "<", 71]], "do": [["TC-120.RAMP", 50]] },
+     { "text": "Light the furnace", "tag": "F-120", "check": [["XA-120", "<", 0.5]], "do": [["HS-120", 1]] },
+     { "text": "Set the furnace outlet to 145 °C", "tag": "TC-120", "check": [["TC-120.GOAL", ">", 143]], "do": [["TC-120.SP", 145]] },
+     { "text": "Wait until TC-120 passes 142 °C and the water has gone", "tag": "TC-120", "check": [["TC-120", ">", 142]], "wait": true } ] },
+  { "id": "desalt", "name": "Circulate hot and get the desalter working", "short": "Wash water in, brine out",
+    "why": "The desalter needs warm, thin oil for the water drops to sink. Getting it going now means the salt is out before the column gets hot enough for salt to turn into acid.",
+    "tasks": [
+     { "text": "Start the wash water: set FC-110 to 17 m³/h", "tag": "FC-110", "check": [["FC-110", ">", 14]], "do": [["FC-110.SP", 17]] },
+     { "text": "Wait for the water level: LC-110 above 30%", "tag": "LC-110", "check": [["LC-110", ">", 30]], "wait": true } ] },
+  { "id": "overhead", "name": "Start the overhead system and reflux", "short": "Compressor, reflux pump, naphtha pump",
+    "why": "Light oil is now boiling off the top. The fans turn most of it back into liquid and the compressor takes the gas away. Leave the compressor too late and the pressure climbs until the relief valves lift. Reflux needs a level in the drum first, because a pump cannot send what is not there.",
+    "tasks": [
+     { "text": "Start the off-gas compressor, C-101", "tag": "C-101", "check": [["C-101.RUN", ">", 0.5]], "do": [["C-101.RUN", 1]] },
+     { "text": "Set the furnace outlet to 360 °C", "tag": "TC-120", "check": [["TC-120.GOAL", ">", 354]], "do": [["TC-120.SP", 360]] },
+     { "text": "Wait for liquid in the overhead drum: LC-140 above 30%", "tag": "LC-140", "check": [["LC-140", ">", 30]], "wait": true },
+     { "text": "Start the reflux pump P-102 and the naphtha pump P-108", "tag": "P-102", "check": [["P-102.RUN", ">", 0.5], ["P-108.RUN", ">", 0.5]], "do": [["P-102.RUN", 1], ["P-108.RUN", 1]] } ] },
+  { "id": "draw", "name": "Draw diesel, then kerosene", "short": "Once their trays are hot and wet",
+    "why": "The column fills with hot vapour from the bottom up, so the diesel tray is ready first. Draw from a tray that is still dry and the pump gets nothing. The pumparounds go on with the draws, because they need the same liquid.",
+    "tasks": [
+     { "text": "Wait until the furnace outlet passes 345 °C", "tag": "TC-120", "check": [["TC-120", ">", 345]], "wait": true },
+     { "text": "Bottom stripping steam: set FC-136 to 2 t/h", "tag": "FC-136", "check": [["FC-136", ">", 1.7]], "do": [["FC-136.SP", 2]] },
+     { "text": "Start P-106 and draw diesel: FC-132 to 65 t/h, with 1 t/h of stripper steam on FC-137", "tag": "FC-132", "check": [["FC-132", ">", 55], ["FC-137", ">", 0.8]], "do": [["P-106.RUN", 1], ["FC-132.SP", 65], ["FC-137.SP", 1]] },
+     { "text": "Start P-104 and the diesel pumparound: FC-135 to 200 t/h", "tag": "FC-135", "check": [["FC-135", ">", 170]], "do": [["P-104.RUN", 1], ["FC-135.SP", 200]] },
+     { "text": "Start P-105 and draw kerosene: FC-131 to 30 t/h", "tag": "FC-131", "check": [["FC-131", ">", 25]], "do": [["P-105.RUN", 1], ["FC-131.SP", 30]] },
+     { "text": "Start P-103 and the kerosene pumparound: FC-133 to 140 t/h", "tag": "FC-133", "check": [["FC-133", ">", 120]], "do": [["P-103.RUN", 1], ["FC-133.SP", 140]] } ] },
+  { "id": "rate", "name": "Raise feed, then send to tank", "short": "Full rate, on spec, then the tanks",
+    "why": "Feed goes up in steps, with every draw raised to match, so that the cuts stay where they are. Until the laboratory readings are right, everything goes to slop and is run again. One bad hour in a tank can spoil a week of good product.",
+    "tasks": [
+     { "text": "Raise feed to 500 m³/h, with the draws, pumparounds, steam and wash water in step", "tag": "FC-101", "check": [["FC-101.SP", ">", 480], ["FC-101", ">", 480], ["FC-132", ">", 90], ["FC-131", ">", 42]], "do": [["FC-101.SP", 500], ["FC-132.SP", 100.6], ["FC-131.SP", 47.7], ["FC-133.SP", 226], ["FC-135.SP", 327], ["FC-136.SP", 3], ["FC-137.SP", 1.5], ["FC-110.SP", 25]] },
+     { "text": "Wait for the furnace outlet to come back to 360 °C", "tag": "TC-120", "check": [["TC-120", ">", 357], ["FC-101", ">", 480]], "wait": true },
+     { "text": "Raise feed to 662 m³/h: diesel 133, kerosene 63, steam 4 and 2 t/h, wash water 33 m³/h", "tag": "FC-101", "check": [["FC-101", ">", 655], ["FC-132", ">", 128], ["FC-131", ">", 60], ["FC-136", ">", 3.7]], "do": [["FC-101.SP", 662.4], ["FC-132.SP", 133.3], ["FC-131.SP", 63.2], ["FC-133.SP", 300], ["FC-135.SP", 433], ["FC-136.SP", 4], ["FC-137.SP", 2], ["FC-110.SP", 33]] },
+     { "text": "Stop circulating: send the residue out, HS-150", "tag": "HS-150", "check": [["HS-150", "<", 0.5]], "do": [["HS-150", 0]] },
+     { "text": "Wait for every product to be on spec", "tag": "AI-162", "check": [["TC-120", ">", 357], ["AI-162", "<", -47.5], ["AI-164", ">", 95], ["AI-163", "<", 1], ["AI-131", "<", 175], ["AI-131", ">", 150], ["AI-133", "<", 372]], "wait": true, "hold": 900 },
+     { "text": "Send products to their tanks, HS-160", "tag": "HS-160", "check": [["HS-160", ">", 0.5]], "do": [["HS-160", 1]] } ] }
+ ],
+ "wrong": [
+  { "id": "gas-first", "name": "Let fuel gas in before clearing the air", "expect": "mixture" },
+  { "id": "too-fast", "name": "Heat at 200 °C an hour", "expect": "water" },
+  { "id": "steam-left-on", "name": "Leave the purge steam on for three hours, then heat", "expect": "water" },
+  { "id": "no-condenser", "name": "Heat to 360 °C with the condenser fans off", "expect": "relief" },
+  { "id": "no-residue-pump", "name": "Fill the column with the residue pump off", "expect": "flood" },
+  { "id": "no-flow", "name": "Light the furnace before crude is moving", "expect": "refused" },
+  { "id": "to-tank", "name": "Send products to their tanks from the first draw", "expect": "spoil" }
+ ]
+}

@@ -79,7 +79,7 @@ const rows = plant.loops().map(id => {
 });
 // switches
 const sws = TAGS.commands.filter(c => !c.tag.startsWith('HS')).map(c => {
-  if (/RUN|IA/.test(c.tag)) { const b = el('button', { id: 'sw-' + c.tag, onclick: () => { put(c.tag, plant.read(c.tag) ? 0 : 1); paint(true); } }); $('sw').append(el('div', {}, el('span', {}, c.name, ' ', el('small', { textContent: c.tag.replace(/\..*/, '') })), b)); return () => { const on = plant.read(c.tag); b.textContent = on ? 'Running' : 'Stopped'; b.setAttribute('aria-pressed', !!on); b.setAttribute('aria-label', c.name); }; }
+  if (c.unit === 'on/off') { const b = el('button', { id: 'sw-' + c.tag, onclick: () => { put(c.tag, plant.read(c.tag) ? 0 : 1); paint(true); } }); $('sw').append(el('div', {}, el('span', {}, c.name, ' ', el('small', { textContent: c.tag.replace(/\..*/, '') })), b)); return () => { const on = plant.read(c.tag); b.textContent = c.states ? c.states[on ? 1 : 0] : on ? 'Running' : 'Stopped'; b.setAttribute('aria-pressed', !!on); b.setAttribute('aria-label', c.name); }; }
   const [hi, u] = /FOUL/.test(c.tag) ? [5, ''] : c.tag === 'TI-100' ? [50, ' °C'] : [100, '%'], r = el('input', { type: 'range', min: 0, max: hi, step: hi === 5 ? 0.1 : 1, id: 'sw-' + c.tag }), o = el('output');
   r.oninput = () => { put(c.tag, r.value); paint(true); }; $('sw').append(el('label', {}, el('span', { textContent: c.name }), el('span', { style: 'display:flex;align-items:center;flex:none' }, r, o))); return () => { r.value = plant.read(c.tag); o.textContent = +plant.read(c.tag).toFixed(1) + u; };
 });

@@ -8,6 +8,7 @@ An invented 100,000 barrel a day refinery, in plain JavaScript. For training onl
 | 2. Plant map | Cutaway crude unit inside a block view of the whole refinery | `map.html` (run `npm run build` to make it) |
 | 3. Control room | Unit overview, faceplates, trends, alarm list, event journal, emergency stop, 1× to 600× | `control-room.html` (run `npm run build` to make it) |
 | 4. Tour and drawings | 18 missions (levels 1 to 3), a PFD, five P&ID sheets and a stream table, with the map and the control room in the same page | `training.html` (run `npm run build` to make it) |
+| 5. Start-up and faults | A start-up from cold (level 5), nine hidden fault drills (level 6), a score with reasons and a timeline after each run | `training.html` |
 
 `map.html`, `control-room.html` and `training.html` are left out of git on purpose: this repository is public and has GitHub Pages turned on, so a built page here would be live on the web.
 
@@ -20,9 +21,12 @@ plant.start();                            // normal running
 plant.step(60);                           // move 60 simulated seconds
 plant.read('TC-120');                     // furnace outlet, C
 plant.set('TC-120.SP', 365);              // '' if done, or the reason it was refused
+plant.startCold();                        // or: empty, 30 C, full of air
+plant.fail('stuck-level');                // break something. plant.mend(id) puts it right
+plant.events(); plant.harm();             // what happened, and what was damaged
 ```
 
-Control loops take `.SP`, `.MODE` (auto or manual), `.OUT` (valve, manual only) and `.POS`. Pumps take `.RUN`, exchangers `.FOUL`, the condenser `E-107.AVAIL`. All tags are in `data/tags.json`.
+Control loops take `.SP`, `.MODE` (auto or manual), `.OUT` (valve, manual only) and `.POS`. `TC-120.RAMP` limits how fast its setpoint moves, in °C an hour; `.GOAL` is where it is heading. Pumps take `.RUN`, exchangers `.FOUL`, the condenser `E-107.AVAIL`. All tags are in `data/tags.json`.
 
 ## Files
 
@@ -32,26 +36,32 @@ Control loops take `.SP`, `.MODE` (auto or manual), `.OUT` (valve, manual only) 
 | `engine/units.js` | Exchangers, crude pump, steam and water |
 | `engine/controls.js` | Control loops, valves, furnace trip |
 | `engine/plant.js` | The flowsheet, time step and tags |
+| `engine/faults.js` | The nine faults, the six kinds of damage, and the moments worth writing down |
 | `data/design-basis.json` | Design basis |
 | `data/tags.json` | **The one tag list:** names, explanations, readings and where each is measured |
 | `engine/tags.js` | Looks tags up: what a tag is, where it is on the map, what its letters mean |
 | `data/plant-map.json` | Where things sit on the map. Places only, no names |
 | `data/drawings.json` | Where things sit on the PFD and P&IDs. Places only, no names |
+| `data/faults.json` | The drills: goal, what counts as lost, a right response, a wrong one, and the explanation |
+| `data/startup.json` | The eight start-up stages and their tasks |
 | `data/missions.json` | The missions: prediction, steps, explanation, and how the tests prove each answer |
 | `screens/values.html` | The Phase 1 page, before the build |
 | `screens/map.js` | Draws the map, zooms, and finds what was tapped |
 | `screens/map-page.js`, `map.html` | The map's panel, search and key figures, and the Phase 2 page around it |
 | `screens/drawings.js`, `.css`, `.html` | Draws the sheets as SVG, and the viewer around them |
 | `screens/missions.js` | The mission rules (`createRun`) and the panel (`startMissions`) |
-| `screens/training.html` | The Phase 4 page that joins every screen to one plant, before the build |
+| `screens/drills.js`, `startup.js` | The rules and scores of levels 6 and 5. They only read the plant |
+| `screens/drill-panel.js` | The panel for both |
+| `screens/debrief.js` | The score, trends and timeline after a run |
+| `screens/training.html` | The training page that joins every screen to one plant, before the build |
 | `engine/alarms.js` | The alarm system: delays, deadbands, acknowledgement, flood count, event journal |
-| `data/alarms.json` | 54 alarms, each with a priority, what it means and what to do |
-| `data/control-room.json` | Bar ranges, key indicators, trend groups and trainer upsets for the control room |
+| `data/alarms.json` | 63 alarms, each with a priority, what it means and what to do |
+| `data/control-room.json` | Bar ranges, key indicators, and trend groups for the control room |
 | `screens/trends.js` | Trend recorder (2 h by the second, 2 days by the minute) and strip-chart drawing |
 | `screens/control-room.js`, `.html` | The control room page, before the build |
 | `tests/` | Checks, test runner and last results. `steps.js` and `loops.mjs` are the setpoint step tests |
 
-`npm test` runs everything (about four minutes): engine, tag list, map, missions, loop steps, control room, then it builds the pages and tests `training.html` in a real browser. `npm run test:tags`, `test:map`, `test:missions`, `test:loops`, `test:room` and `test:page` run one set alone. The browser test needs Playwright with Chromium and says SKIPPED without it. Run `npm test` before saving.
+`npm test` runs everything (about five minutes): engine, tag list, map, missions, loop steps, control room, faults, start-up, then it builds the pages and tests `training.html` in a real browser. `npm run test:tags`, `test:map`, `test:missions`, `test:loops`, `test:room`, `test:faults`, `test:startup` and `test:page` run one set alone. The browser test needs Playwright with Chromium and says SKIPPED without it. Run `npm test` before saving.
 
 ## Choices made while building
 
@@ -75,16 +85,16 @@ Control loops take `.SP`, `.MODE` (auto or manual), `.OUT` (valve, manual only) 
 - **Grey screens.** Everything is grey. Colour appears only for something wrong: alarm icons, a trace past its alarm limit, the trip text, the flood and stop bands, a failed test. A test scans the page and fails on any other colour.
 - **Alarm priorities.** 1 High (red square, act within minutes), 2 Medium (orange triangle, about 15 minutes), 3 Low (yellow diamond, this shift). Shape and number as well as colour. Blinking means not yet acknowledged; hollow means cleared but not acknowledged.
 - **Flood.** More than 10 alarms raised in 10 simulated minutes. It ends when the count falls back to 10. An emergency stop or instrument air failure floods; one pump trip does not.
-- **Only commands.** The page changes the plant only through `plant.set`, in two places (operator commands and trainer upsets), and both are written to the event journal with the plant time. Phase 5 can use the journal for its timeline.
+- **Only commands.** The page changes the plant only through `plant.set`, in one place, and breaks it only through the trainer's fault buttons. Both are written to the event journal with the plant time, refusals too. The drills build their timeline from it.
 - **Added to the engine:** `plant.loop(id)` gives a loop's range, tuning and fail position, read only, for the faceplates.
 - **Retuned in this phase,** after the step tests: FC-101 gain 0.4 → 2 and reset 12 → 8 s (it took 6 minutes for a 10 m³/h step); TC-130 reset 1200 → 600 s (77 minutes to settle, now 22); LC-110 gain 1.5 → 8 and reset 900 → 1500 s (it was still swinging after 3 hours). All Phase 1 tests still pass.
 - **Crude feed tops out near 715 m³/h** with FC-101 wide open: the charge pump's limit. The large FC-101 step is +40 m³/h for that reason. A high-feed alarm at 720 m³/h says so.
-- **Trainer upsets** (condenser fans, instrument air, reflux pump, fouling of E-106) are there to try the alarms. Phase 5 replaces them with the nine scored faults.
+- **Break something** holds the nine faults, unscored, for a trainer. It is hidden while a drill or a start-up is running.
 
 ## One tag list
 
 - **`data/tags.json` is the only place a tag is named or explained.** The map and the drawings hold places, and look everything else up. To add a tag, add it there first; the tests then fail until it is on the map, on a P&ID and in the control room.
-- **188 crude unit tags** must be on all three. Thirty more (`U-200` to `PR-05`, `R-01` to `R-18`) belong to the rest of the refinery and are on the map only. `TIME` and `MB-100` belong to the simulator.
+- **202 crude unit tags** must be on all three. Thirty more (`U-200` to `PR-05`, `R-01` to `R-18`) belong to the rest of the refinery and are on the map only. `TIME` and `MB-100` belong to the simulator.
 - **"On the map"** means the tag opens an item there. A reading opens the pipe or equipment where it is measured (`at` in the list), with its row marked. **"In the control room"** means it opens a plate with a live value. Not every tag is drawn on the overview; all are under "Find a tag".
 - **New in Phase 4:** a transmitter and a valve for each loop, so `FC-101` is measured by `FT-101` and moves `FV-101`. The engine still knows the loop as `FC-101`.
 - **Corrected:** the control room called the overhead drum `D-140`. It is `V-140` everywhere now.
@@ -94,7 +104,7 @@ Control loops take `.SP`, `.MODE` (auto or manual), `.OUT` (valve, manual only) 
 - **PFD.** Drawn from the map's own coordinates, so the two cannot disagree. It leaves out transmitters and single readings, as real PFDs do.
 - **P&ID.** Five sheets, laid out by hand in `data/drawings.json`. Tests check that each pipe joins the same equipment as on the map, each reading taps where the list says, and each off-page arrow has a partner.
 - **FO and FC** come from the engine's own valve fail positions.
-- **Left off on purpose:** line sizes, bypasses, drains, vents, standby pumps, and interlocks other than the furnace trip.
+- **Left off on purpose:** line sizes, bypasses, drains, vents, the standbys of pumps other than P-101 and P-102, and interlocks other than the furnace trip.
 - **Not standard:** `Q` is used for heat and `V` in `VI-120` for share boiled. The Symbols sheet says so.
 
 ## The missions
@@ -106,9 +116,33 @@ Control loops take `.SP`, `.MODE` (auto or manual), `.OUT` (valve, manual only) 
 - **One page, one plant.** Each screen sits in its own shadow root so that styles cannot mix. `build.mjs` turns their window-size rules into box-size rules.
 - **Also fixed here:** the control room refused setpoints between its button steps (143 t/h of diesel, for example), and on a phone a tall faceplate ran off the top.
 
-## Known gaps, for Phase 5
+## The faults and the start-up
 
-- Column flooding: the bottom level stops at 100% and the extra liquid has no effect yet.
-- Losing stripping steam cuts overflash but not the diesel rate. The plan expects diesel to fall.
-- Losing reflux barely raises the overhead drum level, because the naphtha valve has room to spare. The plan expects the drum to fill.
-- Water carry-over from the desalter, and starting up from cold.
+- **A fault breaks equipment and nothing else.** It stops a pump, blocks a pipe, drops a valve, sticks or drifts a meter, or lets dirt build up. A test fails if a fault writes a reading. Everything after that is the engine.
+- **Every fault is played four ways** by `tests/faults.mjs`: nobody acts, the right moves, the same moves ten minutes late, and a believable wrong move. The results are kept in `tests/fault-results.json`, and the debrief shows them beside the learner's run.
+- **Three endings.** Saved: every goal reading held for its time. Lost: something was damaged, or too much off-spec product reached a tank. In between: shut down safely, or held but not put right.
+- **Score, out of 10.** Nothing damaged 4, plant back in hand 3, fault named 2, tanks kept clean 1. Each line says what was measured.
+- **Drill numbers hide the fault** until it has been played once. The fault comes at a random moment, 1 to 4 minutes in. The clock drops to 1× at the first alarm and at every high-priority one.
+- **Alarms in a cold unit** are not armed until their reading has been normal once (`alarms.armLater`). Without that, the start-up begins in a flood.
+- **Progress** is kept in the browser as `crude-unit-drills`. Keep the fault ids when editing.
+
+### Added to the engine
+
+- **Tube metal and coke.** `TI-121`. Coke forms above 492 °C and faster when oil stands still. More than 1 mm counts as damage. The emergency stop also blows the tubes clear with steam; a plain trip does not.
+- **Limits that were missing.** Burners 75 MW of fuel, naphtha pump 125 t/h. The last 19 t/h of overflash is kept on the trays, so losing steam or drawing too much kerosene now costs diesel.
+- **Flooding.** Above 115% the column bottom floods: pressure rises and residue is carried into the diesel. At 170% the lower trays are damaged. `LG-134` is a second level instrument that tells the truth.
+- **Water.** From the desalter above 88% level, or boiling out of a cold unit. More than 10 t/h for 45 seconds lifts the trays.
+- **Quality.** `AI-162` kerosene freezing point (limit -47 °C, as for Jet A-1), `AI-163` residue in diesel, `AI-164` residue flash point. Rough correlations.
+- **Things to act with.** Standby pumps `P-101B` and `P-102B`, a steam bypass on `FC-136`, exchanger cleaning (six hours out of service), slop or tank `HS-160`, circulation `HS-150`, and steam, fuel gas, cooling water and the flare.
+
+### Different from the build plan
+
+- **Condenser fans start in stage 4, not stage 6.** The water boiled out while heating needs somewhere to condense. With the fans off, the relief valves lift.
+- **Fouling is squeezed** from months into hours.
+- **Only P-101 and P-102 have standbys.**
+
+### Simplified
+
+- While circulating, the oil going round is treated as fresh crude. Mass balances; its composition is not tracked.
+- Trays drying out, damaged trays and quality are simple rules, not tray-by-tray results. All damage limits are plain training values. Have a process engineer review them with the design basis.
+- A 10-minute loss of crude flow now cokes the tubes, so the Phase 1 restart test uses 3 minutes instead of 10.

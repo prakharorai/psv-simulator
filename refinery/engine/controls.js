@@ -3,7 +3,7 @@ import { clamp } from './units.js';
 
 // One loop with its valve. Gain is % of valve per % of range; ti in seconds; act +1 = open on high reading.
 export function makeLoop(c) {
-  return { ...c, mode: 'auto', out: c.out, pos: c.out, int: c.out, pv: c.sp };
+  return { ...c, goal: c.sp, ramp: 0, mode: 'auto', out: c.out, pos: c.out, int: c.out, pv: c.sp };
 }
 export function runLoop(L, dt, air) {
   const err = (L.pv - L.sp) / (L.hi - L.lo) * 100 * L.act;

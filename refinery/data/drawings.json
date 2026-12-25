@@ -6,9 +6,11 @@
    "id": "pid-1",
    "no": "U100-PID-01",
    "title": "Crude charge, cold preheat and desalter",
+   "plain": [[[206,730],[206,584],[246,584]],[[294,584],[384,584],[384,730]]],
    "equip": [
     {"tag":"TK-001","sym":"tank","box":[50,600,140,160],"lab":[120,690,"m"]},
     {"tag":"P-101","sym":"pump","box":[246,706,48,48],"disch":"r","lab":[270,680,"m"]},
+    {"tag":"P-101B","sym":"pump","box":[246,560,48,48],"disch":"r","lab":[270,536,"m"]},
     {"tag":"E-101","sym":"hx","box":[620,300,120,80],"lab":[624,270,"s"]},
     {"tag":"E-102","sym":"hx","box":[820,300,120,80],"lab":[824,402,"s"]},
     {"tag":"E-103","sym":"hx","box":[1020,300,120,80],"lab":[1024,270,"s"],"w":1},
@@ -50,6 +52,7 @@
     ["TI-113",[985,470],[1045,470]],
     ["TI-110",[1300,235],[1300,285]],
     ["AI-110",[1420,250],[1420,340]],
+    ["II-110",[1355,235],[1355,285]],
     ["FI-110",[1185,590],[1250,590]],
     ["QI-101",[680,425],[680,380]],
     ["QI-102",[880,262],[880,300]],
@@ -57,7 +60,7 @@
     ["QI-108",[330,165],null,"E-101 to E-103, total"]
    ],
    "hand": [["gate",[222,730],"h"],["check",[322,730],"h"],["gate",[352,730],"h"]],
-   "notes": ["HS-100, the emergency stop on P&ID 2, also stops P-101.","PI-102 is the pressure rise across P-101. FI-101 is the feed in t/h."]
+   "notes": ["HS-100, the emergency stop on P&ID 2, also stops P-101.","PI-102 is the pressure rise across the running pump. P-101B is the standby. FI-101 is the feed in t/h."]
   },
   {
    "id": "pid-2",
@@ -97,6 +100,7 @@
     ["VI-120",[1395,410],[1395,495]],
     ["QI-120",[1225,315],[1135,315]],
     ["QI-121",[935,560],[1000,560]],
+    ["TI-121",[935,480],[1000,480]],
     ["FI-120",[1035,770],[1035,840]],
     ["QI-104",[310,495],[310,440]],
     ["QI-105",[520,318],[520,360]],
@@ -108,7 +112,7 @@
     ["HS-120",[1270,810]]
    ],
    "sig": [[[1200,790],[1200,765],[1222,765],[1222,740]],[[1270,790],[1270,765],[1238,765],[1238,740]]],
-   "notes": ["XA-120 shuts TV-120 on low crude flow (below 40%), high outlet temperature (390 °C) or HS-100.","HS-120 resets the trip, but only once its cause has gone. TI-106 and TI-120 read the same pipe."]
+   "notes": ["XA-120 shuts TV-120 on low crude flow (below 40%), high outlet temperature (390 °C) or HS-100.","HS-120 lights the furnace and resets the trip, once its cause has gone. TI-106 and TI-120 read the same pipe."]
   },
   {
    "id": "pid-3",
@@ -153,6 +157,8 @@
     ["TI-133",[840,590],[770,590]],
     ["PI-133",[840,645],[770,645]],
     ["TI-134",[840,780],[770,780]],
+    ["LG-134",[840,832],[762,812]],
+    ["AI-130",[840,185],[770,185]],
     ["FI-154",[250,830],[250,890]],
     ["QI-130",[1100,830]],
     ["FI-138",[1175,830]],
@@ -168,11 +174,13 @@
    "id": "pid-4",
    "no": "U100-PID-04",
    "title": "Overhead condensing, reflux and relief",
+   "plain": [[[870,560],[870,660],[800,660]],[[752,660],[690,660],[690,560]]],
    "equip": [
     {"tag":"E-107","sym":"aircooler","box":[620,175,180,86],"lab":[710,149,"m"]},
     {"tag":"V-140","sym":"drum","box":[800,330,300,100],"boot":205,"lab":[950,384,"m"]},
     {"tag":"C-101","sym":"comp","box":[1190,235,60,50],"lab":[1222,306,"m"]},
     {"tag":"P-102","sym":"pump","box":[752,536,48,48],"disch":"l","lab":[776,606,"m"]},
+    {"tag":"P-102B","sym":"pump","box":[752,636,48,48],"disch":"l","lab":[776,704,"m"]},
     {"tag":"P-108","sym":"pump","box":[1130,536,48,48],"disch":"r","lab":[1154,606,"m"]},
     {"tag":"PSV-130","sym":"psv","box":[223,92,34,52],"lab":[212,120,"e"]},
     {"tag":"X-145","sym":"flare","box":[1525,110,30,250],"lab":[1540,382,"m"]}
@@ -248,7 +256,15 @@
     ["LI-163",[1500,400],[1440,400]],
     ["LI-164",[1500,580],[1440,580]],
     ["LI-161",[1500,760],[1440,760]],
-    ["IA-100",[120,720]]
+    ["AI-162",[1200,105],[1200,170]],
+    ["AI-163",[1200,375],[1200,440]],
+    ["AI-164",[1200,555],[1200,620]],
+    ["HS-150",[960,560],[960,620]],
+    ["HS-160",[960,720],null,"All four products: to tank, or to slop"],
+    ["IA-100",[120,720]],
+    ["SM-100",[120,868],null,"Steam supply"],
+    ["FG-100",[300,868],null,"Fuel gas supply"],
+    ["CW-100",[500,868],null,"Cooling water"]
    ],
    "text": [[150,716,"Instrument air supply. Feeds all 14 control valves;"],[150,736,"FO and FC beside each valve say where it goes without air."]],
    "hand": [["check",[412,170],"h"],["check",[412,340],"h"]],

@@ -48,8 +48,8 @@ export function startMissions(E) {
 
   function list() {
     run = null; E.mode('list'); const up = nextUp();
-    show(el('div', { className: 'mhead' }, el('h2', { textContent: 'Missions' }), el('p', { className: 'sum', textContent: `${total()} of ${data.missions.length * 2} points. One for a right prediction, one for finding your own way.` })),
-      ...data.levels.map(l => el('section', { className: 'lvl' }, el('h3', { textContent: `Level ${l.level}: ${l.name.toLowerCase()}` }), el('p', { textContent: l.aim }), el('ul', {}, ...data.missions.filter(m => m.level === l.level).map(m => el('li', {}, el('button', { className: 'mbtn' + (m === up ? ' up' : ''), onclick: () => start(m.id) }, el('span', { textContent: m.name }), el('span', { className: 'pt', ariaLabel: done[m.id] ? `${pts(m.id)} of 2 points` : 'Not done yet' }, el('i', { className: done[m.id]?.p ? 'on' : done[m.id] ? 'off' : '' }), el('i', { className: done[m.id]?.t ? 'on' : done[m.id] ? 'off' : '' })))))))));
+    show(el('div', { className: 'mhead' }, el('h2', { textContent: 'Missions' }), el('p', { className: 'sum', textContent: `${total()} of ${data.missions.length * 2} points. One for a right prediction, one for finding your own way. Levels 5 and 6 are scored out of 10 each.` })),
+      ...data.levels.map(l => el('section', { className: 'lvl' }, el('h3', { textContent: `Level ${l.level}: ${l.name.toLowerCase()}` }), el('p', { textContent: l.aim }), el('ul', {}, ...data.missions.filter(m => m.level === l.level).map(m => el('li', {}, el('button', { className: 'mbtn' + (m === up ? ' up' : ''), onclick: () => start(m.id) }, el('span', { textContent: m.name }), el('span', { className: 'pt', ariaLabel: done[m.id] ? `${pts(m.id)} of 2 points` : 'Not done yet' }, el('i', { className: done[m.id]?.p ? 'on' : done[m.id] ? 'off' : '' }), el('i', { className: done[m.id]?.t ? 'on' : done[m.id] ? 'off' : '' })))))))), ...(E.more?.() || []));
   }
   function start(id) { const m = data.missions.find(x => x.id === id); run = createRun(m, reg, read, plant.loops()); predict(); }
   function predict() {

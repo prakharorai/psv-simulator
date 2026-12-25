@@ -6,7 +6,7 @@
   {
    "name": "Every alarm reads a real tag and says what to do",
    "ok": true,
-   "note": "54 alarms: 13 high, 20 medium, 21 low"
+   "note": "63 alarms: 17 high, 25 medium, 21 low"
   },
   {
    "name": "High limits sit above low limits, and normal running is inside them all",
@@ -31,17 +31,17 @@
   {
    "name": "A single pump trip is not a flood",
    "ok": true,
-   "note": "reflux pump trip: 6 alarms in 10 minutes at most, first \"Reflux pump stopped\""
+   "note": "reflux pump trip: 7 alarms in 10 minutes at most, first \"Reflux pump stopped\""
   },
   {
    "name": "Emergency stop raises a flood, with its own alarm first",
    "ok": true,
-   "note": "16 alarms within 10 minutes; flood declared after 132 s; feed stopped and furnace tripped"
+   "note": "18 alarms within 10 minutes; flood declared after 65 s; feed stopped and furnace tripped"
   },
   {
    "name": "Instrument air failure is a flood",
    "ok": true,
-   "note": "12 alarms within 10 minutes"
+   "note": "15 alarms within 10 minutes"
   },
   {
    "name": "After an emergency stop the unit restarts and every alarm clears",
@@ -56,12 +56,12 @@
   {
    "name": "Fast enough for 600 times real time with alarms and trends",
    "ok": true,
-   "note": "0.037 ms a simulated second with 54 alarms and 108 trended values: 2.2% of one core at 600×"
+   "note": "0.090 ms a simulated second with 63 alarms and 115 trended values: 5.4% of one core at 600×"
   },
   {
    "name": "The control room changes the plant only through logged commands",
    "ok": true,
-   "note": "two places change the plant (commands and trainer upsets), both logged"
+   "note": "operator commands go through one place and trainer faults through another, both logged"
   },
   {
    "name": "Grey screens: colour only for alarms, trips, floods and failed tests",
@@ -76,7 +76,7 @@
   {
    "name": "Every trend and indicator tag exists",
    "ok": true,
-   "note": "34 tags"
+   "note": "38 tags"
   },
   {
    "name": "Finish: a 5 °C hotter furnace boils more crude and loads the condenser",

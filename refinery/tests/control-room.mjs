@@ -65,10 +65,10 @@ test('Fast enough for 600 times real time with alarms and trends', () => {
 // ---------- the page ----------
 const js = T('../screens/control-room.js').replace(/\/\/.*$/gm, ''), html = T('../screens/control-room.html'), tr = T('../screens/trends.js');
 test('The control room changes the plant only through logged commands', () => {
-  const calls = [...js.matchAll(/plant\.(\w+)\(/g)].map(m => m[1]), extra = [...new Set(calls)].filter(c => !['read', 'set', 'step', 'loops', 'pumps', 'loop', 'tripReason'].includes(c));
+  const calls = [...js.matchAll(/plant\.(\w+)\(/g)].map(m => m[1]), extra = [...new Set(calls)].filter(c => !['read', 'set', 'step', 'loops', 'pumps', 'standbys', 'loop', 'tripReason', 'fail', 'mend', 'failed'].includes(c));
   const sets = [...js.matchAll(/plant\.set\([^;]*;([^\n]{0,160})/g)], unlogged = sets.filter(m => !/alarms\.log|return e/.test(m[0] + m[1]));
   const steps = [...js.matchAll(/plant\.step\(/g)].length;
-  return none([...extra.map(c => 'calls plant.' + c), ...(sets.length !== 2 ? [`${sets.length} places set tags`] : []), ...unlogged.map(() => 'a change is not logged'), ...(steps !== 1 ? ['steps the plant in more than one place'] : [])], 'two places change the plant (commands and trainer upsets), both logged');
+  return none([...extra.map(c => 'calls plant.' + c), ...(sets.length !== 1 ? [`${sets.length} places set tags`] : []), ...((js.match(/plant\.(fail|mend)\(/g) || []).length !== 2 || !/plant\.fail\(f\.id\); alarms\.log/.test(js) ? ['a trainer fault is not logged'] : []), ...unlogged.map(() => 'a change is not logged'), ...(steps !== 1 ? ['steps the plant in more than one place'] : [])], 'operator commands go through one place and trainer faults through another, both logged');
 });
 test('Grey screens: colour only for alarms, trips, floods and failed tests', () => {
   const css = html.split('<script>')[0] + js + tr, alarmLines = css.split('\n').filter(l => /--p[123]:/.test(l)).join('\n');
@@ -81,7 +81,7 @@ test('Grey screens: colour only for alarms, trips, floods and failed tests', () 
   return none([...coloured.map(c => 'colour ' + c), ...named.map(c => 'named colour ' + c), ...strays.map(s => 'alarm colour used by ' + s)], `${new Set(lit).size} colours in the page, all grey; alarm colours used only by ${new Set(uses.map(u => u.match(ok)?.[0])).size} alarm, trip and flood elements`);
 });
 test('Every loop is on the overview and has a faceplate', () => { const p = make(), miss = p.loops().filter(l => !new RegExp(`vbox\\('${l}'|\\['${l}', \\d+\\]`).test(js) || !new RegExp(`valve\\('${l}'`).test(js)); return none(miss.map(l => l + ' missing from the overview'), `${p.loops().length} loops, each with a value box and a valve`); });
-test('Every trend and indicator tag exists', () => { const p = make(), all = [...ROOM.kpis, ...ROOM.trends.flatMap(g => g.tags), ...Object.keys(ROOM.ranges), ...ROOM.upsets.map(u => u.tag)], miss = all.filter(t => { try { return !Number.isFinite(p.read(t)); } catch { return true; } }); return none(miss, `${new Set(all).size} tags`); });
+test('Every trend and indicator tag exists', () => { const p = make(), all = [...ROOM.kpis, ...ROOM.trends.flatMap(g => g.tags), ...Object.keys(ROOM.ranges)], miss = all.filter(t => { try { return !Number.isFinite(p.read(t)); } catch { return true; } }); return none(miss, `${new Set(all).size} tags`); });
 
 // ---------- Phase 3 finish test ----------
 test('Finish: a 5 °C hotter furnace boils more crude and loads the condenser', () => { const p = settled(), a = [p.read('VI-120'), p.read('QI-140')]; p.set('TC-120.SP', 365); p.step(6 * H); const b = [p.read('VI-120'), p.read('QI-140')]; return b[0] > a[0] + 0.5 && b[1] > a[1] + 0.5 ? `ok, boiled ${a[0].toFixed(1)} to ${b[0].toFixed(1)} vol%, condenser ${a[1].toFixed(1)} to ${b[1].toFixed(1)} MW` : 'no change'; });

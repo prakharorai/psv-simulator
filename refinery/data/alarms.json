@@ -13,7 +13,7 @@
     { "tag": "PSV-130", "kind": "ON", "pri": 1, "text": "Column relief valves open to flare", "act": "Cut furnace firing, then feed. Find why the pressure rose." },
     { "tag": "IA-100.AVAIL", "kind": "OFF", "pri": 1, "text": "Instrument air lost, valves going to their fail positions", "act": "Check each valve failed safe and shut the unit down in order." },
 
-    { "tag": "FC-101", "kind": "LL", "limit": 330, "db": 10, "delay": 3, "pri": 1, "text": "Crude feed very low, furnace trip near", "act": "Start the charge pump or restore suction. The furnace trips below 265 m³/h." },
+    { "tag": "FC-101", "kind": "LL", "limit": 330, "db": 10, "delay": 3, "pri": 1, "text": "Crude feed very low, furnace trip near", "act": "Start the standby pump P-101B or restore suction. The furnace trips below 265 m³/h." },
     { "tag": "FC-101", "kind": "L", "limit": 560, "db": 10, "delay": 10, "pri": 2, "text": "Crude feed low", "act": "Check the charge pump, its valve and the tank level." },
     { "tag": "FC-101", "kind": "H", "limit": 720, "db": 5, "delay": 30, "pri": 3, "text": "Crude feed above what the pump can hold", "act": "The charge pump tops out near 715 m³/h. Lower the feed setpoint." },
     { "tag": "PI-102", "kind": "L", "limit": 12, "db": 1, "delay": 3, "pri": 1, "text": "Charge pump not delivering", "act": "The pump has stopped or lost suction. Check it and the crude tank." },
@@ -57,13 +57,23 @@
     { "tag": "E-107.AVAIL", "kind": "L", "limit": 60, "db": 2, "delay": 0, "pri": 2, "text": "Condenser fans tripped", "act": "Restart the fans. Watch column pressure." },
     { "tag": "C-101.RUN", "kind": "OFF", "pri": 2, "text": "Off-gas compressor stopped", "act": "Restart it. Column pressure will climb with nowhere for the gas to go." },
 
-    { "tag": "P-102.RUN", "kind": "OFF", "pri": 2, "text": "Reflux pump stopped", "act": "Start it again. The column top will heat up within minutes." },
+    { "tag": "P-102.RUN", "kind": "OFF", "pri": 2, "text": "Reflux pump stopped", "act": "Start it again, or its standby P-102B. The column top will heat up within minutes." },
     { "tag": "P-103.RUN", "kind": "OFF", "pri": 3, "text": "Kerosene pumparound pump stopped", "act": "Start it again." },
     { "tag": "P-104.RUN", "kind": "OFF", "pri": 3, "text": "Diesel pumparound pump stopped", "act": "Start it again." },
     { "tag": "P-105.RUN", "kind": "OFF", "pri": 3, "text": "Kerosene product pump stopped", "act": "Start it again." },
     { "tag": "P-106.RUN", "kind": "OFF", "pri": 3, "text": "Diesel product pump stopped", "act": "Start it again." },
     { "tag": "P-107.RUN", "kind": "OFF", "pri": 2, "text": "Residue pump stopped", "act": "Start it again. The column bottom will fill." },
     { "tag": "P-108.RUN", "kind": "OFF", "pri": 3, "text": "Naphtha pump stopped", "act": "Start it again. The overhead drum will fill." },
+
+    { "tag": "TI-121", "kind": "HH", "limit": 560, "db": 5, "delay": 5, "pri": 1, "text": "Furnace tubes far too hot, coke forming", "act": "Make sure the burners are out. Get crude moving through the tubes." },
+    { "tag": "TI-121", "kind": "H", "limit": 495, "db": 3, "delay": 30, "pri": 2, "text": "Furnace tube metal hot", "act": "Lower the outlet setpoint or the feed. Coke forms above 492 °C." },
+    { "tag": "II-110", "kind": "H", "limit": 80, "db": 5, "delay": 30, "pri": 2, "text": "Desalter current high, water near the plates", "act": "Cut wash water. Find out why the water is not draining." },
+    { "tag": "AI-162", "kind": "H", "limit": -47, "db": 0.5, "delay": 30, "pri": 2, "text": "Kerosene freezing point too high for jet fuel", "act": "Cut the kerosene draw back. Compare the draw with its valve and its tray temperature." },
+    { "tag": "AI-163", "kind": "H", "limit": 1, "db": 0.5, "delay": 30, "pri": 1, "text": "Diesel turning black, residue in it", "act": "The column is flooding from the bottom. Check the level gauge LG-134, not only LC-134." },
+    { "tag": "AI-164", "kind": "L", "limit": 90, "db": 3, "delay": 60, "pri": 2, "text": "Residue flash point low, diesel left in it", "act": "Check the stripping steam to the column bottom." },
+    { "tag": "SM-100.AVAIL", "kind": "OFF", "pri": 1, "text": "Steam supply lost", "act": "Stripping stops. Products will miss their specifications." },
+    { "tag": "FG-100.AVAIL", "kind": "OFF", "pri": 1, "text": "Fuel gas supply lost, burners out", "act": "Keep crude moving. Relight only when gas is back." },
+    { "tag": "CW-100.AVAIL", "kind": "OFF", "pri": 2, "text": "Cooling water lost", "act": "Send products to slop before hot oil reaches the tanks." },
 
     { "tag": "LI-161", "kind": "H", "limit": 90, "db": 1, "delay": 0, "pri": 3, "text": "Naphtha tank nearly full", "act": "Line up another tank." },
     { "tag": "LI-162", "kind": "H", "limit": 90, "db": 1, "delay": 0, "pri": 3, "text": "Kerosene tank nearly full", "act": "Line up another tank." },

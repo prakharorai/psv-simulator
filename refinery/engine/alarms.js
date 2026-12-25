@@ -28,6 +28,7 @@ export function createAlarms(read, data) {
     const t = now();
     for (const a of defs) {
       const s = st[a.id], v = value(a); s.value = v;
+      if (s.off) { if (TEST[a.kind](v, a)) continue; s.off = false; }                        // not armed until it has been normal once
       if (!s.active) {
         if (TEST[a.kind](v, a)) { s.since ??= t; if (t - s.since >= a.delay) { s.active = true; s.acked = false; s.at = t; s.cleared = null; s.times++; raised.push(t); note({ t, type: 'raised', id: a.id, tag: a.tag, pri: a.pri, text: a.text, value: v }); } }
         else s.since = null;
@@ -45,9 +46,11 @@ export function createAlarms(read, data) {
       .sort((x, y) => (y.cleared ?? y.at) - (x.cleared ?? x.at) || x.pri - y.pri);
   }
   function counts() { const c = { 1: 0, 2: 0, 3: 0, new: 0, shown: 0 }; for (const a of defs) { const s = st[a.id]; if (s.active) c[a.pri]++; if (!s.acked) c.new++; if (s.active || !s.acked) c.shown++; } return c; }
+  // for a cold unit: an alarm that would already be on waits until its reading has been normal once
+  const armLater = () => { for (const a of defs) st[a.id].off = TEST[a.kind](value(a), a); };
   reset();
   return {
-    check, ack, list, counts, reset, defs: () => defs, state: id => st[id],
+    check, armLater, ack, list, counts, reset, defs: () => defs, state: id => st[id],
     ackAll: () => defs.filter(a => !st[a.id].acked).forEach(a => ack(a.id)),
     rate: () => raised.length, flood: () => flooding, floodSince: () => floodAt, peak: () => peak,
     log: e => note({ t: now(), ...e }), journal: () => journal,

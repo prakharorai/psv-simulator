@@ -1,0 +1,75 @@
+{
+ "note": "The nine crude unit faults as drills. The faults themselves are in engine/faults.js. Nothing here decides an outcome: goal, damage and off-spec product are all measured in the plant. Times are seconds of plant time.",
+ "rules": {
+  "goal": "within these limits, all at once, for `hold` seconds, no sooner than `least` seconds after the fault",
+  "spoil": "tonnes of off-spec product in a tank that count as losing",
+  "right": "what a good operator does. `at` counts from the first alarm after the fault; `when` waits for a reading first",
+  "wrong": "a believable wrong move, played the same way, to show that the plant answers whatever is done"
+ },
+ "order": ["charge-pump", "stripping-steam", "condenser", "desalter-water", "reflux-pump", "kerosene-meter", "instrument-air", "fouling", "stuck-level"],
+ "drills": [
+  {
+   "id": "charge-pump", "name": "The charge pump trips", "clue": ["PI-102 L", "FC-101 LL"], "show": ["FC-101", "TC-120", "TI-121"],
+   "goal": [["FC-101", 600, 800, "crude feed back above 600 m³/h"], ["TC-120", 350, 370, "furnace outlet back at 350 to 370 °C"], ["XA-120", 0, 0.5, "furnace lit"], ["HS-160", 0.5, 1, "products going to their tanks"]], "least": 600, "hold": 600, "limit": 7200, "spoil": 150,
+   "right": [{ "at": 60, "set": ["P-101B.RUN", 1], "say": "Started the standby charge pump, P-101B" }, { "at": 80, "when": ["FC-101", ">", 500], "set": ["HS-120", 1], "say": "Reset the furnace trip" }],
+   "wrong": { "name": "Try P-101 again and again", "steps": [{ "at": 60, "set": ["P-101.RUN", 1], "say": "Tried to start P-101" }, { "at": 180, "set": ["P-101.RUN", 1], "say": "Tried to start P-101" }, { "at": 400, "set": ["P-101.RUN", 1], "say": "Tried to start P-101" }] },
+   "why": ["With no crude moving, the oil left in the furnace tubes sits against hot brickwork and bakes into coke. The furnace trips itself on low flow, but the bricks stay hot for half an hour.", "So the trip is not the end of the job. Check that it worked, then get crude moving again with the standby pump, and only then relight."]
+  },
+  {
+   "id": "reflux-pump", "name": "The reflux pump trips", "clue": ["P-102.RUN OFF", "FI-130 LL"], "show": ["FI-130", "TC-130", "LC-140"],
+   "goal": [["FI-130", 60, 300, "reflux above 60 t/h"], ["TC-130", 0, 131, "column top below 131 °C"], ["LC-140", 0, 75, "overhead drum below 75%"], ["HS-160", 0.5, 1, "products going to their tanks"]], "least": 900, "hold": 600, "limit": 5400, "spoil": 150,
+   "right": [{ "at": 60, "set": ["P-102B.RUN", 1], "say": "Started the standby reflux pump, P-102B" }],
+   "wrong": { "name": "Open the reflux valve instead", "steps": [{ "at": 60, "set": ["TC-130.MODE", 0], "say": "Put TC-130 in manual" }, { "at": 70, "set": ["TC-130.OUT", 100], "say": "Opened the reflux valve fully" }] },
+   "why": ["Reflux is the cold liquid that holds kerosene down. Without it the top heats up and kerosene goes overhead, so the naphtha turns heavy.", "All of that extra liquid lands in the overhead drum. The naphtha pump tops out at 125 t/h, so the drum fills, and then liquid reaches the gas compressor."]
+  },
+  {
+   "id": "condenser", "name": "Overhead condensing is lost", "clue": ["E-107.AVAIL L", "TI-140 H"], "show": ["PC-130", "TI-140", "QI-121"],
+   "goal": [["QI-121", 0, 1, "burners out"], ["FC-101", 0, 50, "crude feed stopped"], ["PC-130", -1, 2.5, "column pressure below 2.5 barg"]], "least": 900, "hold": 600, "limit": 3600, "spoil": 150,
+   "right": [{ "at": 30, "set": ["TC-120.MODE", 0], "say": "Put TC-120 in manual" }, { "at": 34, "set": ["TC-120.OUT", 0], "say": "Shut the fuel gas valve" }, { "at": 45, "set": ["HS-100", 1], "say": "Pressed the emergency stop to cut the feed" }],
+   "wrong": { "name": "Cut the firing but leave the feed on", "steps": [{ "at": 30, "set": ["TC-120.MODE", 0], "say": "Put TC-120 in manual" }, { "at": 34, "set": ["TC-120.OUT", 0], "say": "Shut the fuel gas valve" }] },
+   "why": ["The column makes about 200 t/h of vapour, and the condenser is where it goes. With the fans dead it has nowhere to go, so pressure climbs by more than 1 bar a minute.", "Heat is what makes vapour, so firing goes first. But crude arrives at 270 °C from the exchangers and still boils on its own, so feed has to follow."]
+  },
+  {
+   "id": "desalter-water", "name": "Water carries over from the desalter", "clue": ["LC-110 H", "II-110 H"], "show": ["LC-110", "II-110", "TI-120"],
+   "goal": [["LC-110", 0, 70, "water level below 70%"], ["TI-120", 262, 300, "furnace inlet above 262 °C"], ["HS-160", 0.5, 1, "products going to their tanks"]], "least": 3600, "hold": 1800, "limit": 14400, "spoil": 150,
+   "right": [{ "at": 60, "set": ["FC-110.SP", 0], "say": "Cut the wash water to zero" }, { "at": 900, "when": ["LC-110", "<", 65], "set": ["FC-110.SP", 8], "say": "Brought back a little wash water, less than the brine line can drain" }],
+   "wrong": { "name": "Open the brine valve wider", "steps": [{ "at": 60, "set": ["LC-110.MODE", 0], "say": "Put LC-110 in manual" }, { "at": 70, "set": ["LC-110.OUT", 100], "say": "Opened the brine valve fully" }] },
+   "why": ["The brine line was plugged, so opening its valve did nothing. Water kept coming in and could not get out.", "You cannot fix the way out from the control room, but you can shut the way in. Water that reaches hot oil swells about 1,600 times as it boils, enough to throw trays off their supports."]
+  },
+  {
+   "id": "stripping-steam", "name": "Bottom stripping steam is lost", "clue": ["FC-136 L", "AI-164 L"], "show": ["FC-136", "AI-164", "FC-132"],
+   "goal": [["FC-136", 3, 9, "stripping steam above 3 t/h"], ["AI-164", 95, 200, "residue flash point above 95 °C"], ["HS-160", 0.5, 1, "products going to their tanks"]], "least": 900, "hold": 900, "limit": 10800, "spoil": 150,
+   "right": [{ "at": 60, "set": ["HS-160", 0], "say": "Sent products to slop while the residue is off spec" }, { "at": 120, "set": ["FC-136.BYP", 50], "say": "Opened the steam bypass round the broken valve" }, { "at": 600, "when": ["AI-164", ">", 100], "set": ["HS-160", 1], "say": "Sent products back to their tanks" }],
+   "wrong": { "name": "Raise the steam setpoint", "steps": [{ "at": 60, "set": ["FC-136.SP", 6], "say": "Raised the steam setpoint to 6 t/h" }] },
+   "why": ["The controller was asking for steam and its valve said shut. That mismatch, output 100% and valve at 0%, is how you tell a broken valve from a wrong setpoint.", "Without steam, about 7 t/h of diesel stays in the residue. It is money lost, and it makes the residue light enough to catch fire more easily, which is what the flash point tells you."]
+  },
+  {
+   "id": "stuck-level", "name": "The column level transmitter sticks", "clue": ["TI-120 L", "AI-163 H"], "show": ["LC-134", "LG-134", "FI-154"],
+   "goal": [["LG-134", 20, 85, "real level, on the gauge, between 20 and 85%"], ["AI-163", 0, 1, "diesel clean"], ["HS-160", 0.5, 1, "products going to their tanks"]], "least": 2700, "hold": 1200, "limit": 7200, "spoil": 150,
+   "right": [{ "at": 60, "set": ["FC-101.SP", 600], "say": "Cut feed to 600 m³/h to buy time" }, { "at": 90, "set": ["LC-134.MODE", 0], "say": "Put LC-134 in manual, because its reading is stuck" }, { "at": 100, "set": ["LC-134.OUT", 62], "say": "Opened the residue valve to 62%" }, { "at": 200, "when": ["LG-134", "<", 50], "set": ["LC-134.OUT", 50], "say": "Gauge LG-134 back at 50%: residue valve back to its normal 50%" }, { "at": 210, "set": ["FC-101.SP", 662.4], "say": "Feed back to 662 m³/h" }],
+   "wrong": { "name": "Cut feed, but go on trusting LC-134", "steps": [{ "at": 60, "set": ["FC-101.SP", 500], "say": "Cut feed to 500 m³/h" }] },
+   "why": ["The transmitter froze at 46%, a little under its setpoint. The controller believed it, kept closing the residue valve, and the bottom filled up behind it. No level alarm ever came.", "What gave it away was the balance: crude in had not changed, residue out had dropped. The gauge LG-134 measures the same level separately, and it told the truth. At Texas City in 2005 a tower was overfilled during start-up while its level instrument misled the operators, and 15 people died."]
+  },
+  {
+   "id": "fouling", "name": "An exchanger fouls slowly", "clue": ["TI-120 L", "QI-121 H"], "show": ["TI-120", "QI-121", "TI-121"], "slow": "Fouling that takes months in a real plant happens here in hours.",
+   "goal": [["TI-120", 263, 300, "furnace inlet above 263 °C"], ["TI-121", 0, 492, "tube metal below 492 °C"], ["QI-121", 10, 70, "firing below 70 MW"], ["HS-160", 0.5, 1, "products going to their tanks"]], "least": 18000, "hold": 3600, "limit": 86400, "spoil": 150,
+   "right": [{ "at": 600, "set": ["TC-120.SP", 350], "say": "Lowered the furnace outlet to 350 °C to protect the tubes" }, { "at": 660, "set": ["FC-101.SP", 620], "say": "Cut feed to 620 m³/h" }, { "at": 1200, "set": ["E-106.CLEAN", 1], "say": "Took E-106 out for cleaning" }, { "at": 23400, "when": ["QI-106", ">", 15], "set": ["TC-120.SP", 360], "say": "E-106 is back: furnace outlet back to 360 °C" }, { "at": 23500, "set": ["FC-101.SP", 662.4], "say": "Feed back to 662 m³/h" }],
+   "wrong": { "name": "Clean the wrong exchanger, E-104", "steps": [{ "at": 1200, "set": ["E-104.CLEAN", 1], "say": "Took E-104 out for cleaning" }] },
+   "why": ["Dirt keeps heat out of the crude, so the furnace makes up the difference. More fire means hotter tube metal, and above 492 °C coke starts to form, which makes the metal hotter still.", "The dirty exchanger is the one whose duty fell while its hot side came out hotter: E-106. The others picked up part of the load, which hides the problem."]
+  },
+  {
+   "id": "kerosene-meter", "name": "Too much kerosene is drawn", "clue": ["AI-162 H", "TI-131 H"], "show": ["TI-131", "AI-162", "FC-131"],
+   "goal": [["AI-162", -70, -47.5, "kerosene freezing point below -47.5 °C"], ["TI-131", 100, 184, "kerosene tray below 184 °C"], ["HS-160", 0.5, 1, "products going to their tanks"]], "least": 1800, "hold": 1200, "limit": 10800, "spoil": 60,
+   "right": [{ "at": 60, "set": ["HS-160", 0], "say": "Sent products to slop while the kerosene is off spec" }, { "at": 120, "set": ["FC-131.SP", 50.5], "say": "Cut the kerosene draw, so that the tray cools" }, { "at": 600, "when": ["AI-162", "<", -48], "set": ["HS-160", 1], "say": "Sent products back to their tanks" }],
+   "wrong": { "name": "Trust the flow meter and leave the draw alone", "steps": [{ "at": 60, "set": ["TC-130.SP", 120], "say": "Lowered the column top to 120 °C" }] },
+   "why": ["The flow meter was reading 20% low. The controller opened the valve until the meter said 63 t/h, but nearly 79 t/h was leaving. Its display looked perfect.", "Three other readings disagreed: the valve was wider open, the tray was hotter and the freezing point had risen. When one instrument says all is well and three say otherwise, believe the three."]
+  },
+  {
+   "id": "instrument-air", "name": "Instrument air fails", "clue": ["IA-100.AVAIL OFF"], "show": ["LG-134", "FC-101", "TC-120"],
+   "goal": [["FC-101", 0, 50, "crude feed stopped"], ["QI-121", 0, 1, "burners out"], ["LG-134", 0, 120, "column bottom not overfilled"], ["LC-140", 0, 90, "overhead drum below 90%"]], "least": 900, "hold": 600, "limit": 3600, "spoil": 150,
+   "right": [{ "at": 45, "set": ["HS-100", 1], "say": "Pressed the emergency stop: feed off" }, { "at": 60, "set": ["P-102.RUN", 0], "say": "Stopped the reflux pump, because its valve had failed open" }, { "at": 75, "set": ["P-103.RUN", 0], "say": "Stopped the kerosene pumparound" }, { "at": 90, "set": ["P-104.RUN", 0], "say": "Stopped the diesel pumparound" }],
+   "wrong": { "name": "Work through the alarms one by one", "steps": [{ "at": 60, "set": ["FC-101.SP", 300], "say": "Lowered the feed setpoint to 300 m³/h" }, { "at": 120, "set": ["LC-134.SP", 30], "say": "Lowered the level setpoint" }] },
+   "why": ["Every control valve goes to its safe side by itself: fuel shut, feed open to keep the tubes cool, reflux open. Each is right for its own equipment, but together they leave feed coming in and residue shut in.", "Setpoints do nothing without air. Pumps still answer, so shut the unit down with those: feed first, then whatever is still filling the column."]
+  }
+ ]
+}

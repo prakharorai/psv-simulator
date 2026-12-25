@@ -1,8 +1,8 @@
 // The one tag list, made searchable. The map, the drawings, the control room and the missions all look tags up here.
 // Knows nothing about drawing. A tag is "crude" (must be on all three screens), "refinery" (outside the crude unit) or "sim" (the simulator's own).
-const VAR = { F: 'flow', T: 'temperature', P: 'pressure', L: 'level', A: 'analysis', Q: 'heat', J: 'power', V: 'vapour share', H: 'hand', X: 'trip', I: 'instrument' };
-const JOB = { C: 'controller', T: 'transmitter', V: 'control valve', I: 'indicator', S: 'switch', A: 'alarm' };
-const KIT = { TK: 'tank', P: 'pump', E: 'heat exchanger or cooler', D: 'desalter', F: 'furnace', T: 'tower', V: 'vessel', C: 'compressor', X: 'flare', S: 'stream (a pipe and what flows in it)', U: 'unit', PSV: 'pressure safety valve', R: 'refinery stream', PR: 'product' };
+const VAR = { F: 'flow', T: 'temperature', P: 'pressure', L: 'level', A: 'analysis', I: 'electric current', Q: 'heat', J: 'power', V: 'vapour share', H: 'hand', X: 'trip' };
+const JOB = { C: 'controller', T: 'transmitter', V: 'control valve', I: 'indicator', S: 'switch', A: 'alarm', G: 'gauge on the vessel' };
+const KIT = { TK: 'tank', P: 'pump', E: 'heat exchanger or cooler', D: 'desalter', F: 'furnace', T: 'tower', V: 'vessel', C: 'compressor', X: 'flare', S: 'stream (a pipe and what flows in it)', U: 'unit', PSV: 'pressure safety valve', R: 'refinery stream', PR: 'product', IA: 'instrument air', SM: 'steam supply', FG: 'fuel gas supply', CW: 'cooling water' };
 
 export function createTags(T) {
   const by = new Map(), add = e => { if (by.has(e.tag)) Object.assign(by.get(e.tag), { ...e, ...by.get(e.tag) }); else by.set(e.tag, e); };
@@ -19,7 +19,7 @@ export function createTags(T) {
   }
   for (const r of Object.values(reading)) if (!by.has(r.tag)) add({ ...r, type: r.sim ? 'simulator' : r.calc ? 'calculated' : 'indicator', area: r.sim ? 'sim' : 'crude' });
   // switches. P-101.RUN and the like belong to P-101, which is already here
-  const part = {}; for (const c of T.commands) { part[c.tag] = c; const id = c.tag.split('.')[0]; if (!by.has(id)) add({ ...c, tag: id, reads: c.tag, type: /^HS/.test(id) ? 'switch' : 'indicator', area: 'crude' }); }
+  const part = {}; for (const c of T.commands) { part[c.tag] = c; const id = c.tag.split('.')[0]; if (!by.has(id)) add({ ...c, tag: id, reads: c.tag, type: /^HS/.test(id) ? 'switch' : c.kind || 'indicator', area: 'crude' }); }
   const base = t => t.split('.')[0], get = t => by.get(base(t)) || null;
   // the item on the map that a tag opens: itself, its loop's valve, or the pipe or equipment where it is measured
   const place = t => { const e = get(t); if (!e) return null; return e.type === 'controller' || e.type === 'valve' ? e.loop : e.type === 'transmitter' ? e.at : e.at && !e.read ? e.at : e.tag; };
@@ -28,8 +28,8 @@ export function createTags(T) {
   // what each part of a tag means, in words
   function decode(t) {
     const [l, n] = base(t).split('-'), e = get(t); if (!e) return [];
-    if (KIT[l] && ['equipment', 'line', 'unit', 'stream', 'product'].includes(e.type)) return [[l, KIT[l]], [n, 'its number']];
-    return [[l[0], VAR[l[0]] || ''], [l[1], (l === 'IA' ? 'air' : JOB[l[1]]) || ''], [n, e.loop ? 'the loop it belongs to' : 'its number']];
+    if (KIT[l] && (['equipment', 'line', 'unit', 'stream', 'product', 'standby'].includes(e.type) || /^(IA|SM|FG|CW)$/.test(l))) return [[l, KIT[l]], [n, 'its number']];
+    return [[l[0], VAR[l[0]] || ''], [l[1], JOB[l[1]] || ''], [n, e.loop ? 'the loop it belongs to' : 'its number']];
   }
   const all = area => [...by.values()].filter(e => !area || e.area === area);
   return { get, all, place, value, decode, reading: t => reading[t] || part[t] || null, base, has: t => by.has(base(t)) };

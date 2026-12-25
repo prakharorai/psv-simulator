@@ -19,7 +19,7 @@
    "group": "Finish test",
    "name": "Mass balances to 0.1%",
    "ok": true,
-   "note": "1.2e-11% after 24 hours"
+   "note": "1.0e-11% after 24 hours"
   },
   {
    "group": "Oil",
@@ -31,7 +31,7 @@
    "group": "Tags",
    "name": "Every listed tag reads a number, and none is missing from the list",
    "ok": true,
-   "note": "81 readings, 20 switches"
+   "note": "88 readings, 35 switches"
   },
   {
    "group": "Commands",
@@ -97,13 +97,13 @@
    "group": "Abuse",
    "name": "Random commands never break it or lose oil",
    "ok": true,
-   "note": "720 random commands in 60 runs. Worst mass balance error 4.3e-11%"
+   "note": "720 random commands in 60 runs. Worst mass balance error 4.6e-12%"
   },
   {
    "group": "Speed",
    "name": "Fast enough for 600 times real time",
    "ok": true,
-   "note": "0.010 ms for each simulated second, so 600 times speed uses 0.6% of one processor core"
+   "note": "0.017 ms for each simulated second, so 600 times speed uses 1.0% of one processor core"
   }
  ]
 }
