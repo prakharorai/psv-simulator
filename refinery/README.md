@@ -10,6 +10,7 @@ An invented 100,000 barrel a day refinery, in plain JavaScript. For training onl
 | 4. Tour and drawings | 18 missions (levels 1 to 3), a PFD, five P&ID sheets and a stream table, with the map and the control room in the same page | `training.html` (run `npm run build` to make it) |
 | 5. Start-up and faults | A start-up from cold (level 5), nine hidden fault drills (level 6), a score with reasons and a timeline after each run | `training.html` |
 | 6. Machines and design | Six simulators in a machine room, opened at the plant's live numbers, with sizes sent back. 12 more missions (levels 4 and 7) | `training.html` and `machines/*.html` |
+| 7. Treating units | Gas plant, treaters, reformer, hydrogen and sulphur recovery, live beside the crude unit: map, PFD, four P&IDs, control room, seven faults, nine missions and two more machines | `training.html`, the switch at top left |
 
 `map.html`, `control-room.html` and `training.html` are left out of git on purpose: this repository is public and has GitHub Pages turned on, so a built page here would be live on the web.
 
@@ -28,6 +29,8 @@ plant.events(); plant.harm();             // what happened, and what was damaged
 plant.fit('PSV-130', { n: 3, letter: 'R' }); // give equipment another size. '' if fitted, or why not
 plant.machine('P-101');                   // its size and everything a simulator needs, live
 plant.coldRain(30);                       // 30 minutes of cold rain on the tanks
+plant.treating.read('FI-253');            // the treating units: same calls, their own tags
+plant.treating.fail('gas-blowby');
 ```
 
 Control loops take `.SP`, `.MODE` (auto or manual), `.OUT` (valve, manual only) and `.POS`. `TC-120.RAMP` limits how fast its setpoint moves, in °C an hour; `.GOAL` is where it is heading. Pumps take `.RUN`, exchangers `.FOUL`, the condenser `E-107.AVAIL`. All tags are in `data/tags.json`.
@@ -42,6 +45,10 @@ Control loops take `.SP`, `.MODE` (auto or manual), `.OUT` (valve, manual only) 
 | `engine/plant.js` | The flowsheet, time step and tags |
 | `engine/sizes.js` | The seven items that can be resized, and what a size does to the plant |
 | `engine/faults.js` | The nine faults, the eight kinds of damage, and the moments worth writing down |
+| `engine/treating.js` | The treating units: gas plant, three treaters, reformer, hydrogen header, sulphur recovery |
+| `engine/treating-faults.js` | Their seven faults |
+| `data/*-b.json` | The treating units' own tags, map, drawings, control room, alarms, faults and missions, in the same shape as the crude unit's |
+| `screens/treating.js` | Their overview drawing and key figures, and the live units on the refinery map |
 | `data/design-basis.json` | Design basis |
 | `data/tags.json` | **The one tag list:** names, explanations, readings and where each is measured |
 | `engine/tags.js` | Looks tags up: what a tag is, where it is on the map, what its letters mean |
@@ -70,7 +77,7 @@ Control loops take `.SP`, `.MODE` (auto or manual), `.OUT` (valve, manual only) 
 | `screens/control-room.js`, `.html` | The control room page, before the build |
 | `tests/` | Checks, test runner and last results. `steps.js` and `loops.mjs` are the setpoint step tests |
 
-`npm test` runs everything (about seven minutes): engine, equipment sizes, tag list, map, missions, loop steps, control room, faults, start-up, then it builds the pages and tests the simulators and `training.html` in a real browser. `npm run test:sizes`, `test:machines`, `test:tags`, `test:map`, `test:missions`, `test:loops`, `test:room`, `test:faults`, `test:startup` and `test:page` run one set alone. The browser test needs Playwright with Chromium and says SKIPPED without it. Run `npm test` before saving.
+`npm test` runs everything (about twenty minutes): engine, equipment sizes, tag list, map, missions, loop steps, control room, faults, start-up, the treating units, then it builds the pages and tests the simulators and `training.html` in a real browser. `test:treating` runs the new units alone, and `test:treating-page` their simulators and pages. `npm run test:sizes`, `test:machines`, `test:tags`, `test:map`, `test:missions`, `test:loops`, `test:room`, `test:faults`, `test:startup` and `test:page` run one set alone. The browser test needs Playwright with Chromium and says SKIPPED without it. Run `npm test` before saving.
 
 ## Choices made while building
 
@@ -181,3 +188,25 @@ Control loops take `.SP`, `.MODE` (auto or manual), `.OUT` (valve, manual only) 
 - While circulating, the oil going round is treated as fresh crude. Mass balances; its composition is not tracked.
 - Trays drying out, damaged trays and quality are simple rules, not tray-by-tray results. All damage limits are plain training values. Have a process engineer review them with the design basis.
 - A 10-minute loss of crude flow now cokes the tubes, so the Phase 1 restart test uses 3 minutes instead of 10.
+
+## The treating units
+
+- **Finish test.** `tests/treating.mjs` starts from normal running, raises `TC-240` to take the diesel from 500 ppm of sulphur towards 10, and checks that a surplus of 0.57 t/h of hydrogen becomes a shortage of 0.54.
+- **One plant, two areas.** `plant.treating` answers the same calls as `plant`, with its own tags, alarms, console, drawings, missions and drills. Each area has its own alarm list and emergency stop, as two consoles would. The other area's alarms show as a number on the switch.
+- **It only listens to the crude unit.** Naphtha, kerosene and diesel arrive live. Nothing goes back, so every crude unit reading, test and score is the same as before. A test checks this to the last digit with the treating units in trouble.
+- **Hydrogen ties them together.** The reformer makes it, three treaters take it, and what is left goes to fuel gas through `PV-250`. When the header runs short the diesel treater loses pressure first.
+- **Faults and missions** were picked from a list before building. The amine pump trip was left out.
+- **Same rules as before.** Every tag in `data/tags-b.json` is on the map, a P&ID and in the control room. Each fault is played four ways. Every mission answer is proved in the engine.
+- **Two more machines.** `C-250`, the hydrogen compressor, runs in the compressor simulator, and `PSV-240`, the stripper's relief valve, in the PSV simulator. Their files are `machines/hydrogen-compressor.js` and `machines/blowby-psv.js`.
+- **Progress** is kept as `treating-missions` and `treating-drills`.
+
+### Simplified in the treating units
+
+- **Tanks still count the full make.** `TK-161` to `TK-163` take the crude unit's whole naphtha, kerosene and diesel, as in Phase 1, although most of it now goes on to the treaters.
+- **Steady feed quality.** Sulphur in each feed is fixed: 300 ppm naphtha, 1,500 kerosene, 9,000 diesel.
+- **Pumps stop at 1.25 times their rating,** so a crude unit upset cannot push an impossible flow through a reactor.
+- **`TC-240` walks its setpoint** at no more than 60 °C an hour. A jump can start a runaway, in the model and in a real unit.
+- **No start-up.** The treating units wait, parked, while the crude unit starts from cold. Level 5 is for the crude unit only.
+- **Not drawn:** the diesel treater's recycle gas compressor and final cooler, the amine columns (one symbol for two), and the second cylinder of `C-250`. The simulator shows the first of two.
+- **Catalyst life is squeezed.** Coke and sulphur poisoning act in hours so that a drill can show them.
+- **All limits are training values:** runaway rate, coke, poison, permit limit for sulphur dioxide. Have a process engineer review them with the design basis.

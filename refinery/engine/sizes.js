@@ -67,9 +67,12 @@ export const SIZED = {
   'PSV-130': { machine: 'psv', base: { n: 4, letter: 'T' }, check: z => ok(whole(z.n, 1, 6) && ORIFICE[z.letter], 'Choose one to six valves with an API letter from D to T'), say: z => `${z.n} × ${z.letter}, ${reliefArea(z).toLocaleString('en-US')} mm²`, bulk: reliefArea },
   'BV-163': { machine: 'breather-valve', base: { n: 2, dn: 300 }, check: z => ok(whole(z.n, 1, 6) && SEATS.includes(z.dn), 'Choose one to six valves, DN100 to DN300'), say: z => `${z.n} × DN${z.dn}`, bulk: z => z.n * z.dn ** 2 },
   'S-02': { machine: 'line-sizing', base: { nps: 14 }, check: z => ok(NPS.includes(z.nps) && z.nps >= 4 && z.nps <= 24, 'S-02 can be 4 to 24 inch'), say: z => `${z.nps} inch pipe`, bulk: z => z.nps },
+  'C-250': { area: 'B', machine: 'hydrogen-compressor', base: { bore: 330 }, check: z => ok(num(z.bore, 200, 450), 'The cylinder can be 200 to 450 mm'), say: z => `${z.bore} mm cylinder`, bulk: z => z.bore },
+  'PSV-240': { area: 'B', machine: 'blowby-psv', base: { n: 1, letter: 'Q' }, check: z => ok(whole(z.n, 1, 4) && ORIFICE[z.letter], 'Choose one to four valves with an API letter from D to T'), say: z => `${z.n} × ${z.letter}, ${reliefArea(z).toLocaleString('en-US')} mm²`, bulk: reliefArea },
   'S-11': { machine: 'line-sizing', base: { nps: 36 }, check: z => ok(NPS.includes(z.nps) && z.nps >= 12, 'S-11 can be 12 to 48 inch'), say: z => `${z.nps} inch pipe`, bulk: z => z.nps },
 };
-export const AS_BUILT = () => Object.fromEntries(Object.entries(SIZED).map(([t, d]) => [t, { ...d.base }]));
+// area 'B' marks the ones in the treating units, which treating.js looks after
+export const AS_BUILT = () => Object.fromEntries(Object.entries(SIZED).filter(([, d]) => !d.area).map(([t, d]) => [t, { ...d.base }]));
 // What the sizes do to the plant. Every number here is 1 or 0 for the plant as built, so nothing changes until a size does.
 // d holds the design point: E101 for rate(), crude and top as { kgh, rho, mu }, feed in m3/h
 export function effects(z, d) {

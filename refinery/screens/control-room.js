@@ -17,12 +17,12 @@ export function startControlRoom(E) {
   const num = (v, d = 1) => { const s = (+v).toFixed(d); return Number(s) === 0 ? s.replace('-', '') : s; };
   const info = {}; for (const g of tags.groups) for (const t of g.tags) info[t.tag] = { ...t, group: g.name }; for (const t of tags.commands) info[t.tag] = t;
   const what = {}; for (const i of map.items) what[i.tag] = i;
-  const LOOPS = plant.loops(), isLoop = t => LOOPS.includes(t), PUMPS = [...plant.pumps(), 'C-101', ...plant.standbys()];
+  const LOOPS = plant.loops(), isLoop = t => LOOPS.includes(t), PUMPS = [...plant.pumps(), ...(E.machines ? [] : ['C-101']), ...plant.standbys()], STOP = E.stop || { on: 'HS-100', reset: 'HS-120', at: 'F-120', held: /^P-101/ };
   const read = t => plant.read(t), now = () => read('TIME') * 3600;
   const byTag = {}; for (const a of alarms.defs()) (byTag[a.tag] ??= []).push(a);
   const limitsOf = tag => (byTag[tag] || []).filter(a => ['H', 'HH', 'L', 'LL'].includes(a.kind)).map(a => ({ value: a.limit, kind: a.kind, pri: a.pri, id: a.id }));
   const worst = tag => { let p = 0, fresh = false, gone = false; for (const a of byTag[tag] || []) { const s = alarms.state(a.id); if (s.active || !s.acked) { if (!p || a.pri < p) { p = a.pri; fresh = !s.acked; gone = !s.active; } } } return p ? { pri: p, fresh, gone } : null; };
-  const WORDS = { 'PSV-130': ['Shut', 'Open'], 'XA-120': ['Healthy', 'Tripped'], 'HS-100': ['Off', 'Pressed'], 'HS-120': ['Ready', 'Pressed'], 'C-101.RUN': ['Stopped', 'Running'] };
+  const WORDS = { ...E.words, 'PSV-130': ['Shut', 'Open'], 'XA-120': ['Healthy', 'Tripped'], 'HS-100': ['Off', 'Pressed'], 'HS-120': ['Ready', 'Pressed'], 'C-101.RUN': ['Stopped', 'Running'] };
   for (const c of tags.commands) if (c.states) WORDS[c.tag] = c.states;
   const shown = t => WORDS[t] ? WORDS[t][+(read(t) > 0.5)] : /\.RUN$/.test(t) ? (read(t) > 0 ? 'Running' : 'Stopped') : num(read(t), digitsOf(t));
   const unitOf = t => WORDS[t] || /\.RUN$/.test(t) ? '' : info[t]?.unit ?? '', digitsOf = t => info[t]?.digits ?? 1, nameOf = t => info[t]?.name ?? what[t]?.name ?? t;
@@ -47,10 +47,10 @@ export function startControlRoom(E) {
   // ---------- header: clock, speed, emergency stop ----------
   const SPEEDS = [0, 1, 10, 100, 600];
   if (!E.host) SPEEDS.forEach(s => $('speeds').append(el('button', { textContent: s ? `${s}×` : 'Pause', ariaPressed: String(s === 1), ariaLabel: s ? `Run at ${s} times real time` : 'Pause', onclick: e => { paused = !s; if (s) speed = s; for (const b of $('speeds').children) b.setAttribute('aria-pressed', String(b === e.currentTarget)); } })));
-  $('esd').onclick = () => { if (read('HS-100')) return command('HS-100', 0, 'Released the emergency stop'); $('esd-dlg').showModal(); };
-  $('esd-go').onclick = () => { $('esd-dlg').close(); command('HS-100', 1, 'Pressed the emergency stop'); };
+  $('esd').onclick = () => { if (read(STOP.on)) return command(STOP.on, 0, 'Released the emergency stop'); $('esd-dlg').showModal(); };
+  $('esd-go').onclick = () => { $('esd-dlg').close(); command(STOP.on, 1, 'Pressed the emergency stop'); };
   $('esd-no').onclick = () => $('esd-dlg').close();
-  $('trip-reset').onclick = () => command('HS-120', 1, plant.tripReason() === 'Not lit yet' ? 'Lit the furnace' : 'Reset the furnace trip');
+  $('trip-reset').onclick = () => command(STOP.reset, 1, plant.tripReason() === 'Not lit yet' ? 'Lit the furnace' : 'Reset the furnace trip');
 
   // ---------- views ----------
   const VIEWS = ['overview', 'trends', 'alarms', 'tests'];
@@ -95,13 +95,16 @@ export function startControlRoom(E) {
     const g = hit(sv('g', { class: 'pump' }), tag), c = sv('circle', { cx: x, cy: y, r: 13 }), tri = sv('path', { d: `M${x - 6} ${y - 7} L${x + 8} ${y} L${x - 6} ${y + 7}Z`, class: 'tri' });
     g.append(c, tri, sv('text', { x, y: y + 28, class: 'ptag', 'text-anchor': 'middle' }, tag)); G.kit.append(g);
     const ic = sv('g', { transform: `translate(${x + 12} ${y - 24})` }); G.kit.append(ic); let key = '';
-    live.push(() => { const on = read(tag + '.RUN') > 0 && !(/^P-101/.test(tag) && read('HS-100') > 0); g.classList.toggle('off', !on); const w = worst(tag + '.RUN'), k = w ? `${w.pri}${w.fresh}${w.gone}` : ''; if (k !== key) { key = k; ic.replaceChildren(...(w ? [icon(w.pri, w)] : [])); } });
+    live.push(() => { const on = read(tag + '.RUN') > 0 && !(STOP.held.test(tag) && read(STOP.on) > 0); g.classList.toggle('off', !on); const w = worst(tag + '.RUN'), k = w ? `${w.pri}${w.fresh}${w.gone}` : ''; if (k !== key) { key = k; ic.replaceChildren(...(w ? [icon(w.pri, w)] : [])); } });
   }
   const valve = (tag, x, y, vert = false) => { const g = hit(sv('g', { class: 'valve', transform: `translate(${x} ${y})${vert ? ' rotate(90)' : ''}` }), tag, `${tag} ${what[tag]?.name || ''}`); g.append(sv('path', { d: 'M-9 -6 L9 6 L9 -6 L-9 6 Z' }), sv('path', { d: 'M0 0 V-10 M-5 -10 H5', class: 'stem' })); G.kit.append(g); };
   const box = (tag, x, y, w, h, title, sub, rx = 4) => { const g = hit(sv('g', { class: 'kit' }), tag, title); g.append(sv('rect', { x, y, width: w, height: h, rx })); G.kit.append(g); label(x + w / 2, y + h / 2 - (sub ? 2 : -5), title, 'klbl', 'middle'); if (sub) label(x + w / 2, y + h / 2 + 15, sub, 'ksub', 'middle'); return g; };
 
   // where a product leaves for its tank
   const prod = (tag, y, name) => { const g = hit(sv('g', { class: 'out' }), tag, `${tag} ${nameOf(tag)}`); g.append(sv('rect', { x: 1084, y: y - 17, width: 92, height: 38, rx: 2 }), sv('text', { x: 1090, y: y - 1, class: 'prod' }, name), sv('text', { x: 1090, y: y + 15, class: 'ksub' }, tag)); G.kit.append(g); };
+  // another area brings its own overview
+  if (E.overview) E.overview({ line, label, vbox, pump, valve, box, prod, hit, sv, G, read, live });
+  else {
   // feed and preheat, left
   { const g = hit(sv('g', { class: 'kit' }), 'TK-001', 'Crude tank'); g.append(sv('path', { d: 'M24 40 Q66 18 108 40 V118 H24Z' })); G.kit.append(g); label(66, 70, 'TK-001', 'klbl', 'middle'); label(66, 88, 'Crude tank', 'ksub', 'middle'); }
   vbox('LI-001', 30, 128, 78);
@@ -144,6 +147,7 @@ export function startControlRoom(E) {
   line([[820, 144], [820, 168]], 'noarrow'); pump('P-102', 820, 180); pump('P-102B', 812, 232); line([[846, 160], [846, 232], [826, 232]], 'noarrow'); line([[820, 160], [846, 160]], 'noarrow'); line([[799, 232], [782, 232], [782, 180]], 'noarrow'); line([[807, 180], [700, 180], [700, 100], [680, 100]]); valve('TC-130', 760, 180); vbox('FI-130', 704, 116, 78);
   line([[930, 144], [930, 168]], 'noarrow'); pump('P-108', 930, 180); line([[943, 180], [1080, 180]]); valve('LC-140', 975, 180); prod('TK-161', 180, 'Naphtha');
   vbox('LC-140', 990, 136, 86); vbox('FI-142', 990, 194, 86);
+  }
   svg.addEventListener('click', e => { const g = e.target.closest('.hit'); if (g) open(g.dataset.tag); });
   svg.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('.hit')) { e.preventDefault(); open(e.target.closest('.hit').dataset.tag); } });
 
@@ -157,7 +161,7 @@ export function startControlRoom(E) {
   for (const t of PUMPS) {
     const st = el('td'), n = what[t]?.name || nameOf(t + '.RUN'), ic = el('span', { className: 'ic' }), tr = el('tr', { tabIndex: 0, onclick: () => open(t), onkeydown: e => { if (e.key === 'Enter') open(t); } }, el('td', {}, ic, el('span', { className: 'ktag', textContent: t })), el('td', { textContent: n }), st);
     $('pumps').append(tr); let key = '';
-    live.push(() => { const on = read(t + '.RUN') > 0; st.textContent = /^P-101/.test(t) && read('HS-100') ? 'Held off' : on ? 'Running' : 'Stopped'; tr.classList.toggle('man', !on); const w = worst(t + '.RUN'), k = w ? `${w.pri}${w.fresh}${w.gone}` : ''; if (k !== key) { key = k; ic.replaceChildren(...(w ? [icon(w.pri, w)] : [])); } });
+    live.push(() => { const on = read(t + '.RUN') > 0; st.textContent = STOP.held.test(t) && read(STOP.on) ? 'Held off' : on ? 'Running' : 'Stopped'; tr.classList.toggle('man', !on); const w = worst(t + '.RUN'), k = w ? `${w.pri}${w.fresh}${w.gone}` : ''; if (k !== key) { key = k; ic.replaceChildren(...(w ? [icon(w.pri, w)] : [])); } });
   }
   // the nine faults, for a trainer. The scored drills in the training page start them by themselves
   for (const f of E.faults || []) {
@@ -168,10 +172,10 @@ export function startControlRoom(E) {
   // ---------- faceplates ----------
   // what a plate for a piece of equipment or a pipe shows, straight from the tag list
   const equip = t => { const e = reg.get(t); return e && ['equipment', 'line', 'unit'].includes(e.type) && !PUMPS.includes(t) ? [e.name, e.read.filter(r => info[r]), e.what] : null; };
-  const owner = t => ({ 'HS-100': 'F-120', 'XA-120': 'F-120', 'E-107.AVAIL': 'E-107' })[t] || (/\.RUN$/.test(t) ? t.slice(0, -4) : t);
+  const owner = t => (/^(HS-[12]00|XA-)/.test(t) ? STOP.at : { 'E-107.AVAIL': 'E-107' }[t]) || (/\.RUN$/.test(t) ? t.slice(0, -4) : t);
   const fpEl = $('fp');
   function open(asked) {
-    const e = reg.get(asked); if (!e || e.area !== 'crude') { toast(`${asked} is not in the crude unit`); return false; }
+    const e = reg.get(asked); if (!e || e.area !== reg.home) { toast(`${asked} is not in ${E.machines ? 'the treating units' : 'the crude unit'}`); return false; }
     const tag = e.loop || e.tag;
     selected = tag; fpLive = []; svg.querySelectorAll('.hit.sel').forEach(n => n.classList.remove('sel')); svg.querySelectorAll(`.hit[data-tag="${tag}"]`).forEach(n => n.classList.add('sel'));
     const close = el('button', { className: 'x', textContent: '×', ariaLabel: 'Close faceplate', onclick: () => { selected = null; fpEl.hidden = true; host.classList.remove('fp-open'); svg.querySelectorAll('.hit.sel').forEach(n => n.classList.remove('sel')); } });
@@ -188,7 +192,7 @@ export function startControlRoom(E) {
   const alarmsFor = tag => { const a = (byTag[tag] || []).concat(byTag[tag + '.RUN'] || []); return a.length ? el('details', { className: 'lims' }, el('summary', { textContent: `Alarms on ${tag} (${a.length})` }), el('ul', {}, ...a.map(d => el('li', {}, icon(d.pri), el('span', {}, `${d.text}${d.limit !== undefined ? ` (${E.alarmData.kinds[d.kind]}, ${d.kind === 'DEV' ? '±' : ''}${d.limit} ${unitOf(tag)})` : ''}. `, el('em', { textContent: d.act })))))) : null; };
   const nice = r => { const m = 10 ** Math.floor(Math.log10(r)); return [1, 2, 5, 10].map(k => k * m).find(s => s >= r * 0.999); };
   // a two-way switch on a plate: [tag, value for on, words for each button, words for the journal]
-  const SWITCH = {
+  const SWITCH = { ...E.switches,
     'E-107': [['E-107.AVAIL', 100, 'Start fans', 'Stop fans', 'Started the condenser fans', 'Stopped the condenser fans']], 'X-145': [['X-145.AVAIL', 1, 'Light', 'Put out', 'Lit the flare', 'Put out the flare']],
     'IA-100': [['IA-100.AVAIL', 1, 'Bring in', 'Shut off', 'Brought in instrument air', 'Shut off instrument air']], 'SM-100': [['SM-100.AVAIL', 1, 'Bring in', 'Shut off', 'Brought in steam', 'Shut off steam']], 'FG-100': [['FG-100.AVAIL', 1, 'Bring in', 'Shut off', 'Brought in fuel gas', 'Shut off fuel gas']], 'CW-100': [['CW-100.AVAIL', 1, 'Bring in', 'Shut off', 'Brought in cooling water', 'Shut off cooling water']],
     'HS-150': [['HS-150', 1, 'Circulate', 'Send out', 'Sent the residue back to the charge pump', 'Sent the residue out of the unit']], 'HS-160': [['HS-160', 1, 'To tanks', 'To slop', 'Sent products to their tanks', 'Sent products to slop']],
@@ -201,7 +205,7 @@ export function startControlRoom(E) {
     const [pvBox, g1] = value(tag, 'big'), [b, g2] = bar(tag); fpLive.push(g1, g2);
     const spIn = el('input', { type: 'number', inputMode: 'decimal', step: 'any', ariaLabel: 'New setpoint' }), outIn = el('input', { type: 'number', inputMode: 'decimal', step: 'any', min: '0', max: '100', ariaLabel: 'New valve output' });
     const spNow = el('b'), outNow = el('b'), posNow = el('b'), mA = el('button', { textContent: 'Auto' }), mM = el('button', { textContent: 'Manual' });
-    const extra = tag === 'TC-120' ? amount('Heating rate', 'TC-120.RAMP', v => (v ? `Set the heating rate to ${num(v, 0)} °C an hour` : 'Switched the heating rate limit off'), 'How fast the setpoint may walk to a new value. 0 means at once.') : tag === 'FC-136' ? amount('Bypass valve', 'FC-136.BYP', v => `Set the steam bypass to ${num(v, 0)} %`, 'A hand valve round FV-136, for when that valve fails.') : null;
+    const extra = tag === 'TC-120' ? amount('Heating rate', 'TC-120.RAMP', v => (v ? `Set the heating rate to ${num(v, 0)} °C an hour` : 'Switched the heating rate limit off'), 'How fast the setpoint may walk to a new value. 0 means at once.') : tag === 'FC-136' ? amount('Bypass valve', 'FC-136.BYP', v => `Set the steam bypass to ${num(v, 0)} %`, 'A hand valve round FV-136, for when that valve fails.') : E.extra?.[tag] ? amount(...E.extra[tag]) : null;
     const setSp = v => command(tag + '.SP', +(+v).toFixed(6), `Changed ${tag} setpoint from ${num(read(tag + '.GOAL'), d)} to ${num(+v, d)} ${u}`);
     const setOut = v => command(tag + '.OUT', Math.max(0, Math.min(100, +v)), `Moved ${tag} valve from ${num(read(tag + '.OUT'), 0)} to ${num(Math.max(0, Math.min(100, +v)), 0)} %`);
     mA.onclick = () => command(tag + '.MODE', 'auto', `Put ${tag} in auto`); mM.onclick = () => command(tag + '.MODE', 'manual', `Put ${tag} in manual`);
@@ -221,24 +225,24 @@ export function startControlRoom(E) {
   function pumpPlate(tag) {
     const st = el('b'), on = el('button', { textContent: 'Start' }), off = el('button', { textContent: 'Stop' }), n = what[tag]?.name || nameOf(tag + '.RUN');
     on.onclick = () => command(tag + '.RUN', 1, `Started ${tag} ${n.toLowerCase()}`); off.onclick = () => command(tag + '.RUN', 0, `Stopped ${tag} ${n.toLowerCase()}`);
-    fpLive.push(() => { const r = read(tag + '.RUN') > 0, esd = /^P-101/.test(tag) && read('HS-100') > 0; st.textContent = esd ? 'Held off by the emergency stop' : r ? 'Running' : 'Stopped'; on.setAttribute('aria-pressed', String(r)); off.setAttribute('aria-pressed', String(!r)); });
-    const extra = { 'P-101': ['FC-101', 'PI-102', 'PI-101', 'JI-101'], 'P-101B': ['FC-101', 'PI-102'], 'P-102': ['FI-130', 'TC-130'], 'P-102B': ['FI-130', 'TC-130'], 'P-103': ['FC-133'], 'P-104': ['FC-135'], 'P-105': ['FC-131'], 'P-106': ['FC-132'], 'P-107': ['FI-154', 'LC-134'], 'P-108': ['FI-142', 'LC-140'], 'C-101': ['FI-141', 'PC-130'] }[tag] || [];
+    fpLive.push(() => { const r = read(tag + '.RUN') > 0, esd = STOP.held.test(tag) && read(STOP.on) > 0; st.textContent = esd ? 'Held off by the emergency stop' : r ? 'Running' : 'Stopped'; on.setAttribute('aria-pressed', String(r)); off.setAttribute('aria-pressed', String(!r)); });
+    const extra = { ...E.pumpRows, 'P-101': ['FC-101', 'PI-102', 'PI-101', 'JI-101'], 'P-101B': ['FC-101', 'PI-102'], 'P-102': ['FI-130', 'TC-130'], 'P-102B': ['FI-130', 'TC-130'], 'P-103': ['FC-133'], 'P-104': ['FC-135'], 'P-105': ['FC-131'], 'P-106': ['FC-132'], 'P-107': ['FI-154', 'LC-134'], 'P-108': ['FI-142', 'LC-140'], 'C-101': ['FI-141', 'PC-130'] }[tag] || [];
     return [...head(tag, n, what[tag]?.what || reg.get(tag)?.what), el('p', { className: 'pvrow' }, 'Now: ', st), el('div', { className: 'seg mode', role: 'group', ariaLabel: 'Start or stop' }, on, off), rows(extra), el('div', { className: 'mini' }, el('canvas', { id: 'fpc', height: 150 })), el('div', { className: 'seg span', id: 'fpspan' }), alarmsFor(tag)];
   }
   function equipPlate(tag) {
     const [name, list, txt] = equip(tag), k = [...head(tag, name, txt), ...switches(tag), rows(list)];
-    if (tag === 'F-120') { const r = el('button', { className: 'go', textContent: 'Reset furnace trip', onclick: () => command('HS-120', 1, plant.tripReason() === 'Not lit yet' ? 'Lit the furnace' : 'Reset the furnace trip') }), why = el('p', { className: 'note' }); fpLive.push(() => { const t = plant.tripReason(); r.hidden = !t; r.textContent = t === 'Not lit yet' ? 'Light the furnace' : 'Reset furnace trip'; why.textContent = t === 'Not lit yet' ? 'The burners are out. Lighting is refused until crude is moving through the tubes and there is fuel gas.' : t ? `Tripped: ${t.toLowerCase()}. The reset is refused while the cause is still there.` : 'Trips by itself on low crude flow (below 40%), high outlet temperature (390 °C) or the emergency stop.'; }); k.push(why, r); }
+    if (tag === STOP.at) { const r = el('button', { className: 'go', textContent: 'Reset furnace trip', onclick: () => command(STOP.reset, 1, plant.tripReason() === 'Not lit yet' ? 'Lit the furnace' : 'Reset the furnace trip') }), why = el('p', { className: 'note' }); fpLive.push(() => { const t = plant.tripReason(); r.hidden = !t; r.textContent = t === 'Not lit yet' ? 'Light the furnace' : STOP.label || 'Reset furnace trip'; why.textContent = t === 'Not lit yet' ? 'The burners are out. Lighting is refused until crude is moving through the tubes and there is fuel gas.' : t ? `Tripped: ${t.toLowerCase()}. The reset is refused while the cause is still there.` : STOP.why || 'Trips by itself on low crude flow (below 40%), high outlet temperature (390 °C) or the emergency stop.'; }); k.push(why, r); }
     return [...k, el('div', { className: 'mini' }, el('canvas', { id: 'fpc', height: 150 })), el('div', { className: 'seg span', id: 'fpspan' })];
   }
   function readingPlate(id) {
     const e = reg.get(id), tag = reg.value(id), t = info[tag], [v, g] = value(tag, 'big'), [b, g2] = room.ranges[tag] ? bar(tag) : [null, () => {}]; fpLive.push(g, g2);
-    return [...head(id, nameOf(tag), e.type === 'calculated' ? 'Worked out by the control system from other readings. Nothing to set here.' : SWITCH[id] ? e.what: e.type === 'switch' ? 'A push button. The emergency stop is at the top of this screen; the trip reset is on the furnace, F-120.' : `Measured at ${e.at}, ${(reg.get(e.at)?.name || 'the unit').toLowerCase()}. A reading only: nothing to set here.`), el('div', { className: 'pvrow' }, v), ...switches(id), b, el('div', { className: 'mini' }, el('canvas', { id: 'fpc', height: 150 })), el('div', { className: 'seg span', id: 'fpspan' }), alarmsFor(tag)];
+    return [...head(id, nameOf(tag), e.type === 'calculated' ? 'Worked out by the control system from other readings. Nothing to set here.' : SWITCH[id] ? e.what: e.type === 'switch' ? STOP.button || 'A push button. The emergency stop is at the top of this screen; the trip reset is on the furnace, F-120.' : `Measured at ${e.at}, ${(reg.get(e.at)?.name || 'the unit').toLowerCase()}. A reading only: nothing to set here.`), el('div', { className: 'pvrow' }, v), ...switches(id), b, el('div', { className: 'mini' }, el('canvas', { id: 'fpc', height: 150 })), el('div', { className: 'seg span', id: 'fpspan' }), alarmsFor(tag)];
   }
   let fpSpan = 600;
   function fpTrend() {
     const c = $('fpc'); if (!c || !selected) return; const sp = $('fpspan');
     if (sp && !sp.children.length) for (const [s, n] of [[600, '10 min'], [3600, '1 h'], [8 * 3600, '8 h']]) sp.append(el('button', { textContent: n, ariaPressed: String(s === fpSpan), onclick: () => { fpSpan = s; for (const b of sp.children) b.setAttribute('aria-pressed', String(b.textContent === n)); fpTrend(); } }));
-    const tag = selected, main = isLoop(tag) ? tag : PUMPS.includes(tag) ? ({ 'P-101': 'FC-101', 'P-101B': 'FC-101', 'P-102': 'FI-130', 'P-102B': 'FI-130', 'P-103': 'FC-133', 'P-104': 'FC-135', 'P-105': 'FC-131', 'P-106': 'FC-132', 'P-107': 'FI-154', 'P-108': 'FI-142', 'C-101': 'FI-141' }[tag]) : equip(tag) ? equip(tag)[1][0] : reg.value(tag);
+    const tag = selected, main = isLoop(tag) ? tag : PUMPS.includes(tag) ? ({ ...Object.fromEntries(Object.entries(E.pumpRows || {}).map(([k, v]) => [k, v[0]])), 'P-101': 'FC-101', 'P-101B': 'FC-101', 'P-102': 'FI-130', 'P-102B': 'FI-130', 'P-103': 'FC-133', 'P-104': 'FC-135', 'P-105': 'FC-131', 'P-106': 'FC-132', 'P-107': 'FI-154', 'P-108': 'FI-142', 'C-101': 'FI-141' }[tag]) : equip(tag) ? equip(tag)[1].find(t => rec.tags().includes(t)) : reg.value(tag);
     if (!rec.tags().includes(main)) { c.parentNode.hidden = true; return; } c.parentNode.hidden = false;
     const strips = [strip(main)]; if (isLoop(main)) strips.push({ title: 'Valve', unit: '%', digits: 0, lo: 0, hi: 100, lines: [{ tag: main + '.POS', kind: 'out' }] });
     const t1 = now(); drawStrips(c, strips, rec.get, t1 - fpSpan, t1, ink(), { timeLabel: clockShort, time: true });
@@ -297,9 +301,9 @@ export function startControlRoom(E) {
     $('flood').hidden = !fl; if (fl) $('flood').textContent = `Alarm flood: ${rate} alarms in 10 minutes. Deal with the first alarm, not the newest.`;
     $('ackall').disabled = !c.new; $('ackall2').disabled = !c.new; $('ackall').textContent = c.new ? `Acknowledge ${c.new}` : 'Acknowledge';
     root.querySelectorAll('[data-view=alarms] b').forEach(b => { b.textContent = c.shown || ''; });
-    const esd = read('HS-100') > 0, trip = plant.tripReason();
-    $('stopband').hidden = !esd && !trip; $('stoptxt').textContent = esd ? 'Emergency stop active: charge pump held off, furnace tripped.' : trip === 'Not lit yet' ? 'The furnace is not lit.' : trip ? `Furnace tripped: ${trip.toLowerCase()}.` : '';
-    $('trip-reset').hidden = esd || !trip; $('trip-reset').textContent = trip === 'Not lit yet' ? 'Light the furnace' : 'Reset furnace trip'; $('esd').textContent = esd ? 'Release stop' : 'Emergency stop'; $('esd').classList.toggle('held', esd);
+    const esd = read(STOP.on) > 0, trip = plant.tripReason();
+    $('stopband').hidden = !esd && !trip; $('stoptxt').textContent = esd ? STOP.active || 'Emergency stop active: charge pump held off, furnace tripped.' : trip === 'Not lit yet' ? 'The furnace is not lit.' : trip ? `${STOP.what || 'Furnace'} tripped: ${trip.toLowerCase()}.` : '';
+    $('trip-reset').hidden = esd || !trip; $('trip-reset').textContent = trip === 'Not lit yet' ? 'Light the furnace' : STOP.label || 'Reset furnace trip'; $('esd').textContent = esd ? 'Release stop' : 'Emergency stop'; $('esd').classList.toggle('held', esd);
   }
 
   // ---------- loop test page: the trends from tests/loops.mjs ----------
@@ -350,7 +354,7 @@ export function startControlRoom(E) {
   }
   // every tag in the unit by name, for people who would rather search than tap
   { const GROUPS = [['Control loops', e => e.type === 'controller'], ['Equipment', e => e.type === 'equipment'], ['Standby machines', e => e.type === 'standby'], ['Pipes', e => e.type === 'line'], ['Measured readings', e => e.type === 'indicator' || e.type === 'switch'], ['Worked-out readings', e => e.type === 'calculated'], ['Transmitters', e => e.type === 'transmitter'], ['Valves', e => e.type === 'valve'], ['Systems', e => e.type === 'unit']];
-    for (const [label, f] of GROUPS) $('tagfind').append(el('optgroup', { label }, ...reg.all('crude').filter(f).sort((a, b) => a.tag.localeCompare(b.tag)).map(e => el('option', { value: e.tag, textContent: `${e.tag}  ${e.name}` }))));
+    for (const [label, f] of GROUPS) $('tagfind').append(el('optgroup', { label }, ...reg.all(reg.home).filter(f).sort((a, b) => a.tag.localeCompare(b.tag)).map(e => el('option', { value: e.tag, textContent: `${e.tag}  ${e.name}` }))));
     $('tagfind').onchange = e => { const t = e.target.value; e.target.value = ''; if (t) open(t); }; }
   if (E.host) { show('overview'); refresh(); return { open, show, refresh, view: () => view, close: () => fpEl.querySelector('.x')?.click(), selected: () => selected, trainer: show => { root.querySelector('.trainer').hidden = !show; } }; }
   const fromHash = () => { const h = location.hash.slice(1); show(VIEWS.includes(h) ? h : 'overview'); }; addEventListener('hashchange', fromHash);

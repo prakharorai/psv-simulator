@@ -4,9 +4,9 @@ import { createStartup } from './startup.js';
 import { GRADE } from './debrief.js';
 
 export function startDrillPanel(E) {
-  const { drills, startup, tests, startTests, plant, alarms, rec, reg, el, go } = E, box = document.getElementById('mission'), ORDER = drills.order.map(id => drills.drills.find(d => d.id === id));
-  let done = {}; try { done = JSON.parse(localStorage.getItem('crude-unit-drills') || '{}') || {}; } catch { done = {}; }
-  const keep = (id, r) => { const w = done[id]; if (!w || r.points > w.p) done[id] = { p: r.points, g: r.grade }; try { localStorage.setItem('crude-unit-drills', JSON.stringify(done)); } catch { /* private window */ } };
+  const { drills, startup, tests, startTests, plant, alarms, rec, reg, el, go } = E, box = document.getElementById('mission'), KEY = E.key || 'crude-unit-drills', COUNT = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'][drills.drills.length], ORDER = drills.order.map(id => drills.drills.find(d => d.id === id));
+  let done = {}; try { done = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { done = {}; }
+  const keep = (id, r) => { const w = done[id]; if (!w || r.points > w.p) done[id] = { p: r.points, g: r.grade }; try { localStorage.setItem(KEY, JSON.stringify(done)); } catch { /* private window */ } };
   let run = null, kind = '', def = null, order = [], sig = '', named = null, slowed = 0;
   const btn = (textContent, onclick, className = '') => el('button', { textContent, onclick, className }), show = (...k) => { box.replaceChildren(...k.flat().filter(Boolean)); E.shape(); }, low = s => s.replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase());
   const back = () => el('button', { className: 'back', textContent: '‹ All missions', onclick: () => { leave(); E.list(); } });
@@ -15,18 +15,18 @@ export function startDrillPanel(E) {
 
   // ---------- the two extra levels in the list ----------
   function sections() {
-    return [el('section', { className: 'lvl' }, el('h3', { textContent: 'Level 5: start-up' }), el('p', { textContent: 'Take the crude unit from cold to on-spec products, and see why the order matters.' }), el('ul', {}, el('li', {}, el('button', { className: 'mbtn', onclick: introStart }, el('span', { textContent: 'Start up from cold' }), pts('startup'))))),
+    return [!startup ? null : el('section', { className: 'lvl' }, el('h3', { textContent: 'Level 5: start-up' }), el('p', { textContent: 'Take the crude unit from cold to on-spec products, and see why the order matters.' }), el('ul', {}, el('li', {}, el('button', { className: 'mbtn', onclick: introStart }, el('span', { textContent: 'Start up from cold' }), pts('startup'))))),
       el('section', { className: 'lvl', id: 'lvl-6' }, el('h3', { textContent: 'Level 6: faults' }), el('p', { textContent: 'Something breaks and nobody tells you what. Find it, act, and read what your moves did.' }), el('ul', {}, ...ORDER.map((d, i) => el('li', {}, el('button', { className: 'mbtn', onclick: () => intro(d) }, el('span', { textContent: `Drill ${i + 1}${done[d.id] ? `: ${low(d.name)}` : ''}` }), pts(d.id)))),
         el('li', {}, el('button', { className: 'mbtn', onclick: surprise }, el('span', { textContent: 'Surprise me' }))), el('li', {}, el('button', { className: 'mbtn', onclick: () => showAll() }, el('span', { textContent: 'Every fault, saved and lost (gives the answers)' })))))];
   }
   const toList = () => { E.list(); box.querySelector('#lvl-6')?.scrollIntoView({ block: 'start' }); };
   const surprise = () => { const fresh = ORDER.filter(d => !done[d.id]), from = fresh.length ? fresh : ORDER; intro(from[Math.floor(Math.random() * from.length)], true); };
-  function showAll() { leave(); toList(); E.debrief.all(drills.drills, tests, d => { E.debrief.drill(d, tests.drills[d.id], null, [['Back to all nine', showAll]]); }); E.toDebrief(); }
+  function showAll() { leave(); toList(); E.debrief.all(drills.drills, tests, d => { E.debrief.drill(d, tests.drills[d.id], null, [[`Back to all ${COUNT}`, showAll]]); }); E.toDebrief(); }
 
   // ---------- a fault drill ----------
   function intro(d, hidden) {
     leave(); def = d; kind = ''; const n = ORDER.indexOf(d) + 1; E.mode('full');
-    show(el('div', { className: 'mhead' }, back(), el('h2', { textContent: hidden ? 'Surprise drill' : `Drill ${n}` })), el('p', { textContent: 'The unit is running normally. Soon one thing will break. You are the operator on shift.' }),
+    show(el('div', { className: 'mhead' }, back(), el('h2', { textContent: hidden ? 'Surprise drill' : `Drill ${n}` })), el('p', { textContent: `${E.units || 'The unit is'} running normally. Soon one thing will break. You are the operator on shift.` }),
       el('ul', { className: 'plain' }, ...['Watch the alarms and the trends. The first alarm usually says more than the next ten.', 'Act in the control room: setpoints, valves, pumps, or the emergency stop.', 'Name what failed as soon as you are sure.'].map(t => el('li', { textContent: t }))),
       el('p', { className: 'note', textContent: 'Speed the clock up while nothing is happening. It drops back to 1× by itself when an important alarm comes in.' }), btn('Start the shift', () => begin(d, hidden), 'go'));
   }
@@ -51,11 +51,11 @@ export function startDrillPanel(E) {
     const r = run.result(); E.setSpeed(0); E.trainer(true); E.trim?.();
     if (kind === 'start') { keep('startup', r); const m = { r, trend: mine(startTests.show, 0, r.end, 0) }; run = null; kind = ''; toList(); E.debrief.startup(startup, startTests, m, [['Try it again', introStart], ['On to the faults', () => intro(ORDER.find(d => !done[d.id]) || ORDER[0])]]); return E.toDebrief(); }
     const d = def, zero = r.failedAt ?? r.start; keep(d.id, r); const m = { r, trend: mine(d.show, r.start, r.end, zero) }, next = ORDER.find(q => !done[q.id]); run = null; kind = ''; toList();
-    E.debrief.drill(d, tests.drills[d.id], m, [...(next ? [['Next drill', () => intro(next)]] : []), ['Same fault again', () => intro(d)], ['All nine, saved and lost', showAll]]); E.toDebrief();
+    E.debrief.drill(d, tests.drills[d.id], m, [...(next ? [['Next drill', () => intro(next)]] : []), ['Same fault again', () => intro(d)], [`All ${COUNT}, saved and lost`, showAll]]); E.toDebrief();
   }
 
   // ---------- the start-up: put the stages in order, then do it ----------
-  const mixed = [5, 2, 7, 0, 4, 1, 6, 3].map(i => startup.stages[i]);
+  const mixed = !startup ? [] : [5, 2, 7, 0, 4, 1, 6, 3].map(i => startup.stages[i]);
   function introStart() {
     leave(); order = []; E.mode('full'); const paint = () => {
       const go1 = btn('Lock in my order and start cold', beginStart, 'go'); go1.disabled = order.length < startup.stages.length;

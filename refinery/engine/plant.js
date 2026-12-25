@@ -5,6 +5,7 @@ import { clamp, lag, hxDuty, hxUA, hxFactor, pumpHead, pumpEff, pumpFlow, pump, 
 import { makeLoop, runLoop, furnaceTrip } from './controls.js';
 import { FAULTS, FACTS, runFaults } from './faults.js';
 import { SIZED, AS_BUILT, TANK, MOTOR, effects, rate, swallow, pipeDrop, reliefArea, breathe, coldRain, CRUDE, DIRT } from './sizes.js';
+import { createTreating } from './treating.js';
 
 const MW = 3.6e6;                       // kJ/h in one MW
 const ATM = 1.01325, GASV = 1069;       // bara; m3 of vapour space in the column
@@ -146,13 +147,13 @@ export function createPlant(basis, tagList) {
       size, hot: 0, push: 0, rain: 0, vent: { p: 0, out: 0, inn: 0, rain: 0, qIn: 0, qOut: 0 },
     };
     s.flow.ent = 0; for (const p of PUMPS) { s.run[p] = 1; s.speed[p] = 1; } for (const p of SPARE) s.run[p] = s.speed[p] = 0;
-    s.inv0 = inventory(); measure(); for (const k in L) L[k].pv = pvOf[k]();
+    s.inv0 = inventory(); measure(); for (const k in L) L[k].pv = pvOf[k](); units.start();
     for (const [id, f] of FACTS) s.fact[id] = { on: !!f(eye), t: 0 };
     return read('TIME');
   }
   // Cold and empty: 30 C everywhere, air in the column, every pump stopped, nothing lit. 3 t of water lies in the low points.
   function startCold() {
-    start(); const T = D.tankC, K = T + K0; for (const p of PUMPS) s.run[p] = s.speed[p] = 0;
+    start(); units.park(); const T = D.tankC, K = T + K0; for (const p of PUMPS) s.run[p] = s.speed[p] = 0;
     Object.assign(s, { trip: 'Not lit yet', air: 0, cool: 0, offRun: 0, steam: 0, gasOn: 0, water: 0, flareOn: 0, circ: 1, toTank: 0, wet: 3000, wetMax: 3000, feed: 0, feedVol: 0, t: C.t.map(() => T), des: T, iface: 20, hxQ: HX.map(() => 0), hotC: HX.map(() => T), wash: 0, brine: 0, outK: K, Qf: 0, fuel: 0, flashK: K, boiled: 0,
       topK: K, kerK: K, dieK: K, botK: K, sumpK: K, sump: 0, drum: Array.from(C.xD, () => 0), drumK: K, nw: 0, gas: Array.from(C.xD, () => 0), gasW: 0, inert: 0, air2: ATM * 100 * GASV / (8.314 * K), P: ATM, reflux: 0, over: 0, paK: 0, paG: 0, paKf: 0, paGf: 0, refQ: 0, Qc: 0, skin: T, soak: 0, resOutC: T, inv0: 0 });
     for (const k in s.flow) s.flow[k] = 0; for (const k in s.cuts) s.cuts[k] = 0;
@@ -176,6 +177,9 @@ export function createPlant(basis, tagList) {
     'FC-136': () => s.flow.st1 / 1000, 'FC-137': () => s.flow.st2 / 1000, 'FC-110': () => s.wash, 'LC-110': () => s.iface,
   };
   const measure = () => { s.paKf ??= C.paK; s.paGf ??= C.paG; };
+
+  // the treating units downstream: another file, one plant. They get whatever is going to tank this second, t/h, and never push back on the crude unit
+  const feeds = () => { units.air(s.air); const y = s.toTank / 1000; return { lpg: s.cuts.lpg * y, ln: s.cuts.ln * y, nap: s.cuts.hn * y, ker: s.flow.ker * y, die: (s.flow.die + s.flow.ent) * y, cut3: s.cut3 }; }, units = createTreating(() => ({ lpg: s.cuts.lpg / 1000, ln: s.cuts.ln / 1000, nap: s.cuts.hn / 1000, ker: s.flow.ker / 1000, die: s.flow.die / 1000, cut3: s.cut3 }));
 
   // ---------- one time step, dt in seconds ----------
   const f1 = vec(), f2 = vec(), f3 = vec(), over = vec(), ker = vec(), die = vec(), full = vec(), xr = vec(), unc = vec();
@@ -299,7 +303,7 @@ export function createPlant(basis, tagList) {
     s.acc.in += (m - back + (lg + makeup) * GASMW) * h; s.acc.out += (nap + F.off + F.flare + mK + mG + F.ent + resOut - back) * h;
     for (const [id, f, yes, no, hold] of FACTS) { const q = s.fact[id], now = !!f(eye); if (now === q.on) q.t = 0; else if ((q.t += dt) >= hold) { q.on = now; q.t = 0; say('fact', now ? yes : no); } }
   }
-  function step(dt) { let n = Math.max(1, Math.ceil(dt - 1e-9)); if (!(dt > 0)) return s.time; const d = dt / n; while (n--) tick(d); return s.time; }
+  function step(dt) { let n = Math.max(1, Math.ceil(dt - 1e-9)); if (!(dt > 0)) return s.time; const d = dt / n; while (n--) { tick(d); units.tick(d, feeds()); } return s.time; }
 
   // ---------- tags ----------
   const live = {
@@ -332,7 +336,7 @@ export function createPlant(basis, tagList) {
   HX.forEach((e, i) => { cmd[`E-${e.slice(1)}.FOUL`] = [() => s.foul[i], v => { s.foul[i] = v; }, 0, 5]; });
   function find(tag) {
     if (live[tag]) return [live[tag]]; if (cmd[tag]) return cmd[tag];
-    const k = tag.lastIndexOf('.'), id = k < 0 ? tag : tag.slice(0, k), part = k < 0 ? 'PV' : tag.slice(k + 1), l = L[id]; if (!l) return null;
+    const k = tag.lastIndexOf('.'), id = k < 0 ? tag : tag.slice(0, k), part = k < 0 ? 'PV' : tag.slice(k + 1), l = L[id]; if (!l) return units.find(tag);
     return { PV: [() => pvOf[id]()], SP: [() => l.sp, v => { l.goal = v; if (!l.ramp) l.sp = v; }, l.lo, l.hi], GOAL: [() => l.goal], RAMP: [() => l.ramp, id === 'TC-120' ? v => { l.ramp = v; } : null, 0, 600], OUT: [() => l.out, v => { if (l.mode !== 'manual') throw new Error(id + ' is in auto. Put it in manual first'); l.out = v; }, 0, 100], MODE: [() => l.mode === 'auto' ? 1 : 0, v => { l.mode = v > 0 ? 'auto' : 'manual'; }, 0, 1], POS: [() => l.pos] }[part] || null;
   }
   function read(tag) { const f = find(tag); if (!f) throw new Error('No such tag: ' + tag); return f[0](); }
@@ -341,18 +345,18 @@ export function createPlant(basis, tagList) {
     const f = find(tag), v = value === 'auto' ? 1 : value === 'manual' ? 0 : Number(value);
     if (!f) return 'No such tag: ' + tag; if (!f[1]) return tag + ' is a reading, not something you can set';
     if (value === '' || value === null || !Number.isFinite(v)) return 'That is not a number'; if (v < f[2] || v > f[3]) return `${tag} must be between ${+f[2].toFixed(1)} and ${+f[3].toFixed(1)}`;
-    if (s.lock[tag] && v > 0) return s.lock[tag];
+    { const no = s.lock[tag] || units.lock(tag); if (no && v > 0) return no; }
     try { f[1](v); return ''; } catch (e) { return e.message; }
   }
   // ---------- equipment sizes ----------
   // Fits another size there and then. A real plant would shut down first. Returns '' or a plain reason why not
   function fit(tag, size) {
-    const d = SIZED[tag]; if (!d) return `${tag} cannot be resized`; const z = Object.fromEntries(Object.keys(d.base).map(q => [q, size?.[q]])), e = d.check(z); if (e) return e;
+    const d = SIZED[tag]; if (!d || d.area) return `${tag} cannot be resized`; const z = Object.fromEntries(Object.keys(d.base).map(q => [q, size?.[q]])), e = d.check(z); if (e) return e;
     s.size[tag] = z; k = effects(s.size, SIZING); say('size', `${tag} now has a new size: ${d.say(z)}`, tag); return '';
   }
   // Everything a simulator needs to open one item at what the plant is doing now
   function machine(tag) {
-    const d = SIZED[tag], z = d && s.size[tag]; if (!d) return null; const base = { tag, machine: d.machine, size: { ...z }, built: { ...d.base }, says: d.say(z), time: s.time }, x = {};
+    const d = SIZED[tag], z = d && s.size[tag]; if (!z) return null; const base = { tag, machine: d.machine, size: { ...z }, built: { ...d.base }, says: d.say(z), time: s.time }, x = {};
     if (tag === 'P-101') Object.assign(x, { flow: s.feedVol, suction: 1.4 - ATM, outlet: live['PI-101'](), rise: live['PI-102'](), power: live['JI-101'](), on: either('P-101') > 0.5, valve: L['FC-101'].pos, back: s.P + 1.2 - ATM, friction: C.fr * (1 + 0.08 * s.coke) + k.fr, cv: C.cv, rho: rhoFeed, T: D.tankC, motor: MOTOR, curve: { ...pump } });
     if (tag === 'C-101') { let n = s.gasW + s.inert + s.air2, m = s.gasW * 18.02 + s.inert * GASMW + s.air2 * 29; for (let i = 0; i < N; i++) { n += s.gas[i] / o.MW[i]; m += s.gas[i]; } const mw = m / n; Object.assign(x, { kgh: s.flow.off, mw, suction: Math.max(s.P - 0.3, 0.9), T: s.drumK - K0, rated: C.offMax * mw, most: C.offMax * moves(Math.max(s.P - 0.3, 0.9)) * mw, on: s.offRun > 0, header: 6 }); }
     if (tag === 'E-101') Object.assign(x, SIZING.E101, { Thi: s.dieK - K0, Fh: s.flow.die / 1000, Tci: D.tankC, Fc: s.feed / 1000, Q: s.hxQ[0], Tho: s.hotC[0], Tco: s.t[1], dirt: DIRT, extra: s.foul[0] / rate(d.base, SIZING.E101).U, furnaceIn: s.t[6] });
@@ -368,5 +372,5 @@ export function createPlant(basis, tagList) {
   // break or mend something. Nothing here decides what happens next
   function fail(id) { const f = FAULTS[id]; if (!f) throw new Error('No such fault: ' + id); if (s.failed.includes(id)) return; f.on(s, L); s.failed.push(id); say('fault', f.says, f.tag); }
   function mend(id) { const i = s.failed.indexOf(id); if (i < 0) return; FAULTS[id].off(s, L); s.failed.splice(i, 1); }
-  return { start, startCold, fail, mend, failed: () => s.failed.slice(), events: () => s.events, harm: () => ({ ...s.harm }), tally: () => ({ bad: { ...s.bad }, slop: s.slop, lost: s.lost, coke: s.coke, lifts: s.psvLifts, wet: s.wet }), standbys: () => SPARE.slice(), step, set, read, loop, fit, machine, sized: () => Object.keys(SIZED), coldRain(minutes = 30) { s.rain = minutes * 60; say('fact', 'Cold rain on the tank farm', 'TK-163'); }, tags: () => tagList, loops: () => Object.keys(L),pumps: () => PUMPS.slice(), commands: () => Object.keys(cmd), readings: () => Object.keys(live), tripReason: () => s.trip, design: C };
+  return { start, startCold, fail, mend, failed: () => s.failed.slice(), events: () => s.events, harm: () => ({ ...s.harm }), tally: () => ({ bad: { ...s.bad }, slop: s.slop, lost: s.lost, coke: s.coke, lifts: s.psvLifts, wet: s.wet }), standbys: () => SPARE.slice(), step, set, read, loop, fit, machine, sized: () => Object.keys(SIZED).filter(t => !SIZED[t].area), coldRain(minutes = 30) { s.rain = minutes * 60; say('fact', 'Cold rain on the tank farm', 'TK-163'); }, tags: () => tagList, loops: () => Object.keys(L),pumps: () => PUMPS.slice(), commands: () => Object.keys(cmd), readings: () => Object.keys(live), tripReason: () => s.trip, design: C, treating: { ...units, read, set, step } };
 }

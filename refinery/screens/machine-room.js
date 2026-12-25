@@ -13,8 +13,10 @@ export const DOING = {
   'BV-163': l => `Tank at ${f(l.p, 1)} mbar, ${f(l.fill)} m³/h of diesel coming in`,
   'S-02': l => `${f(l.flow)} m³/h at ${f(l.v, 1)} m/s, ${f(l.dp, 2)} bar lost`,
   'S-11': l => `${f(l.kgh / 1000)} t/h at ${f(l.v)} m/s, ${f(l.dp, 3)} bar lost`,
+  'C-250': l => (l.on ? `${f(l.kgh / 1000, 2)} t/h of hydrogen, taken in at ${f(l.suction, 1)} bara` : 'Stopped'),
+  'PSV-240': l => `${l.open ? 'Open' : 'Shut'}. Stripper at ${f(l.op, 1)} barg, set at ${f(l.set)}`,
 };
-const SIM = { pump: 'Pump simulator', compressor: 'Compressor simulator', exchanger: 'Heat exchanger simulator', psv: 'PSV sizing simulator', 'breather-valve': 'Breather valve simulator', 'line-sizing': 'Line sizing simulator' };
+const SIM = { pump: 'Pump simulator', compressor: 'Compressor simulator', exchanger: 'Heat exchanger simulator', psv: 'PSV sizing simulator', 'breather-valve': 'Breather valve simulator', 'line-sizing': 'Line sizing simulator', 'hydrogen-compressor': 'Compressor simulator', 'blowby-psv': 'PSV sizing simulator' };
 // small cutaways in the map's own style: black outline, yellow where metal is cut
 const o = 'stroke="#0b2434" stroke-width="2.5" stroke-linejoin="round"', cut = 'fill="#ffd21f"', oil = 'fill="#5b3a1c"', steel = 'fill="#c9dbe6"', blue = 'fill="#1877b8"', red = 'fill="#d8452e"';
 const ICON = {
@@ -34,7 +36,7 @@ export function startMachineRoom(E) {
 
   // ---------- the list ----------
   $('items').append(...plant.sized().map(t => {
-    const d = SIZED[t], now = el('p', { className: 'now' }), fit = el('div', { className: 'fit' }), pic = el('div', {}); pic.innerHTML = `<svg viewBox="0 0 76 60" aria-hidden="true">${ICON[d.machine].replace('INSIDE', t === 'S-11' ? red : oil)}</svg>`;
+    const d = SIZED[t], now = el('p', { className: 'now' }), fit = el('div', { className: 'fit' }), pic = el('div', {}); pic.innerHTML = `<svg viewBox="0 0 76 60" aria-hidden="true">${(ICON[d.machine] || ICON[d.machine === 'blowby-psv' ? 'psv' : 'compressor']).replace('INSIDE', t === 'S-11' ? red : oil)}</svg>`;
     live.push(() => { const m = plant.machine(t), same = JSON.stringify(m.size) === JSON.stringify(m.built); put(now, DOING[t](m.live)); const k = m.says + same; if (fit.k !== k) { fit.k = k; fit.replaceChildren(el('small', { textContent: same ? 'Size fitted' : 'New size fitted', className: same ? '' : 'new' }), el('b', { textContent: whole(m.says) }), same ? '' : el('small', { textContent: `Was ${d.say(m.built)}` })); } });
     return el('li', {}, pic, el('div', { className: 'what' }, el('span', { className: 'id', textContent: t }), el('h3', { textContent: reg.get(t).name }), now), fit, el('button', { textContent: 'Open', ariaLabel: `Open ${t} in the ${SIM[d.machine].toLowerCase()}`, onclick: () => open(t, null, true) }));
   }));

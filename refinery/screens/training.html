@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Crude unit training</title>
-<meta name="claude:search" content="Phase 6 of an interactive oil refinery simulator: 30 missions, a start-up from cold and nine hidden fault drills on a crude distillation unit. A plant map, PFD, five P&ID sheets and a control room share one live plant. In the machine room, pump, compressor, heat exchanger, PSV, breather valve and line sizing simulators open at the plant’s live numbers and send the chosen size back, so a badly sized relief valve really fails. Like a process engineering course or an operator training simulator.">
+<meta name="claude:search" content="Phase 7 of an interactive oil refinery simulator: a crude distillation unit feeding a gas plant, naphtha, kerosene and diesel treaters, a reformer, a hydrogen system and sulphur recovery. 39 missions, a start-up from cold and sixteen hidden fault drills. A plant map, PFD, five P&ID sheets and a control room share one live plant. In the machine room, pump, compressor, heat exchanger, PSV, breather valve and line sizing simulators open at the plant’s live numbers and send the chosen size back, so a badly sized relief valve really fails. Like a process engineering course or an operator training simulator.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -22,15 +22,16 @@ button,select{font-size:16px;font-weight:600;line-height:1.2;color:var(--ink);ba
 </head>
 <body>
 <style>
-header{grid-column:1/-1;display:flex;align-items:center;gap:8px 18px;padding:7px 14px;background:var(--bar);color:#fff}h1{font-size:24px;font-weight:700;line-height:1.05;white-space:nowrap}
+header{grid-column:1/-1;display:flex;align-items:center;gap:8px 18px;padding:7px 14px;background:var(--bar);color:#fff}h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#areas{display:flex;background:#1d3b4d;border-radius:6px;padding:3px}#areas button{background:none;color:#d5e5ee;border-color:transparent;min-height:38px;padding:5px 12px;white-space:nowrap}#areas button:hover{border-color:#fff}#areas [aria-pressed=true]{background:#fff;color:#0b2434}#areas i{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-left:7px;padding:0 5px;border-radius:10px;font:700 13px/1 "Barlow Semi Condensed",Barlow,sans-serif;background:var(--cut);color:var(--on)}#areas i.hi{background:#d4210f;color:#fff}
 #tabs{display:flex;gap:4px;margin-inline:auto}#tabs button,#speeds button{background:none;color:#fff;border-color:transparent}#tabs button:hover,#speeds button:hover{border-color:#fff}#tabs button[aria-current=true],#speeds button[aria-pressed=true]{background:var(--cut);color:var(--on);border-color:var(--cut)}#t-missions{display:none}
 .time{display:flex;align-items:center;gap:10px}#ptime{font:600 17px "Barlow Semi Condensed",Barlow,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}#speeds{display:flex}#speeds button{padding-inline:9px}#speed{display:none}
 .scr{height:auto;grid-area:2/2;position:relative;overflow:hidden;container-type:size;contain:layout paint size style}
 #ghost{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:30;background:var(--ink);color:var(--paper);padding:9px 14px;border-radius:4px;font-weight:600}
 @media(max-width:1180px){body{grid-template-columns:320px minmax(0,1fr)}#speeds{display:none}#speed{display:block;background:none;color:#fff;border-color:#5f8399}}
-@media(max-width:820px){body{grid-template:auto auto minmax(0,1fr) auto/minmax(0,1fr)}header{padding:4px 10px;gap:8px}h1{font-size:19px;margin-right:auto}#ptime{font-size:15px}#speed{min-height:38px;padding:4px 8px}#tabs{position:fixed;left:0;right:0;bottom:0;height:54px;margin:0;gap:0;background:var(--bar);z-index:12;padding:4px}#tabs button{flex:1;padding:4px 2px;font-size:15px;min-height:44px}#t-missions{display:block}.scr{grid-area:3/1;margin-bottom:54px}}
+@media(max-width:820px){body{grid-template:auto auto minmax(0,1fr) auto/minmax(0,1fr)}header{padding:4px 10px;gap:8px}#areas{margin-right:auto}#areas button{min-height:36px;padding:4px 9px;font-size:15px}#areas i{margin-left:5px}#ptime{font-size:15px}#speed{min-height:38px;padding:4px 8px}#tabs{position:fixed;left:0;right:0;bottom:0;height:54px;margin:0;gap:0;background:var(--bar);z-index:12;padding:4px}#tabs button{flex:1;padding:4px 2px;font-size:15px;min-height:44px}#t-missions{display:block}.scr{grid-area:3/1;margin-bottom:54px}}
 </style>
-<header><h1>Crude unit training</h1>
+<header><h1>Crude unit training</h1><div id="areas" role="group" aria-label="Area"><button id="a-A">Crude unit<i id="n-A" hidden></i></button><button id="a-B">Treating units<i id="n-B" hidden></i></button></div>
 <nav id="tabs" aria-label="Screens"><button id="t-missions">Missions</button><button id="t-map">Map</button><button id="t-drawings">Drawings</button><button id="t-control">Control room</button><button id="t-machines">Machines</button><button id="t-debrief" hidden>Debrief</button></nav>
 <div class="time"><span id="ptime" aria-label="Plant time">00:00:00</span><div id="speeds" role="group" aria-label="Simulation speed"></div><button id="speed" aria-label="Simulation speed">1×</button></div></header>
 <style>
@@ -75,61 +76,76 @@ header{grid-column:1/-1;display:flex;align-items:center;gap:8px 18px;padding:7px
 /*ENGINE*/
 const $ = i => document.getElementById(i), el = (t, p = {}, ...k) => { const e = document.createElement(t); for (const [a, b] of Object.entries(p)) a in e ? e[a] = b : e.setAttribute(a, b); e.append(...k.flat().filter(x => x !== null && x !== undefined && x !== '')); return e; };
 // ---------- one plant for every screen ----------
-const plant = createPlant(BASIS, TAGS), map = joinMap(MAP, TAGS), alarms = createAlarms(t => plant.read(t), ALARMS), eye = Object.freeze({ read: t => plant.read(t) });
-const rec = createRecorder(t => plant.read(t), [...plant.readings().filter(t => t !== 'TIME'), ...plant.loops().flatMap(l => [l, l + '.SP', l + '.POS'])]);
-const second = () => { plant.step(1); alarms.check(); rec.record(); const over = missions?.second(); return drills?.second() || over; };
-let drills = null, missions = null;
-function cold() { plant.startCold(); alarms.reset(); alarms.armLater(); rec.reset(); }                                       // empty, at 30 °C, full of air
-function normal(m) { plant.start(); for (const [t, z] of Object.entries(m?.found || {})) plant.fit(t, z); alarms.reset(); rec.reset(); for (let i = 0; i < 1800; i++) second(); }        // half an hour of steady running behind you
+const plant = createPlant(BASIS, TAGS), eye = Object.freeze({ read: t => plant.read(t) }), regA = createTags(TAGS), regB = createTags(TAGSB);
+// two areas, each with its own console, drawings, missions and drills. A is the crude unit, B the treating units downstream of it
+const area = (id, unit, tags, alarmData) => ({ id, plant: unit, tags, reg: createTags(tags), alarmData, alarms: createAlarms(t => plant.read(t), alarmData), rec: createRecorder(t => plant.read(t), [...unit.readings().filter(t => t !== 'TIME'), ...unit.loops().flatMap(l => [l, l + '.SP', l + '.POS'])]) });
+const A = area('A', plant, TAGS, ALARMS), B = area('B', plant.treating, TAGSB, ALARMSB), BOTH = [A, B];
+A.map = withTreating(joinMap(MAP, TAGS), TAGSB); B.map = joinMap(MAPB, TAGSB);
+const second = () => { plant.step(1); let over = false; for (const a of BOTH) { a.alarms.check(); a.rec.record(); } for (const a of BOTH) over = a.missions?.second() || over; for (const a of BOTH) over = a.drills?.second() || over; return over; };
+const fresh = () => { for (const a of BOTH) { a.alarms.reset(); a.rec.reset(); } };
+function cold() { plant.startCold(); fresh(); for (const a of BOTH) a.alarms.armLater(); }                                       // empty, at 30 °C, full of air
+function normal(m) { plant.start(); for (const [t, z] of Object.entries(m?.found || {})) { if (plant.fit(t, z)) B.plant.fit(t, z); } if (m?.first) { for (const c of m.first) plant.set(...c); plant.step(3 * 3600); } fresh(); for (let i = 0; i < 1800; i++) second(); }        // half an hour of steady running behind you
 normal();
 
-// ---------- four screens, each in its own box so that their styles cannot mix ----------
-const NAMES = ['map', 'drawings', 'control', 'machines', 'debrief']; let cur = 'map', speed = 1, paused = false, going = false; const sized = t => plant.sized().includes(t);
-const mount = (id, html) => { const h = $('s-' + id), r = h.attachShadow({ mode: 'open' }); r.innerHTML = html; return { host: h, root: r }; };
-const heard = (screen, tag, sheet) => { missions?.tap(screen, tag, sheet); };
-const mapPage = startMapPage({ ...mount('map', SHELLS.map), eye, trip: () => plant.tripReason(), tags: TAGS, map, embedded: true, go, sized, onPick: t => heard('map', t) });
-const draw = startDrawings({ ...mount('drawings', SHELLS.drawings), read: eye.read, tags: TAGS, map, drawings: DRAWINGS, fails: Object.fromEntries(plant.loops().map(l => [l, plant.loop(l).fail])), go, sized, onPick: (t, s) => heard('drawings', t, s) });
-const room = startControlRoom({ ...mount('control', SHELLS.control), plant, alarms, rec, room: ROOM, tags: TAGS, alarmData: ALARMS, map, tests: LOOPTESTS, faults: DRILLS.drills, go, sized });
-const shop = startMachineRoom({ ...mount('machines', SHELLS.machines), plant, reg: createTags(TAGS), log: (tag, text) => alarms.log({ type: 'operator', tag, text }), onOpen: t => heard('machines', t), onSend: (t, z) => missions?.sent(t, z) });
-const debrief = startDebrief({ box: $('s-debrief'), el, reg: createTags(TAGS) });
-{ const r = $('s-control').shadowRoot; r.querySelector('.banner').append(r.getElementById('esd')); }
+// ---------- five screens, each in its own box so that their styles cannot mix ----------
+const NAMES = ['map', 'drawings', 'control', 'machines', 'debrief']; let cur = 'map', at = A, owner = A, speed = 1, paused = false; const sized = t => BOTH.some(a => a.plant.sized().includes(t)), BOX = Object.fromEntries(['map', 'drawings', 'control', 'machines'].map(n => [n, el('div', { className: 'scr', id: 'b-' + n, hidden: true })])), hostOf = (a, n) => (a === B && BOX[n]) || $('s-' + n), areaOf = t => (at.reg.has(t) ? at : BOTH.find(a => a.reg.has(t)) || at);
+const mount = (a, id, html) => { const h = hostOf(a, id), r = h.attachShadow({ mode: 'open' }); r.innerHTML = html; return { host: h, root: r }; };
+const heard = (a, screen, tag, sheet) => { if (a === owner) owner.missions?.tap(screen, tag, sheet); };
+for (const a of BOTH) {
+  const b = a === B, x = b ? TREATING : {}, m = mount(a, 'map', SHELLS.map); if (b) { m.root.getElementById('v-unit').textContent = 'Treating units'; m.root.getElementById('follow').options[0].textContent = 'Follow…'; m.root.getElementById('follow').ariaLabel = 'Follow a stream'; m.root.getElementById('cv').ariaLabel = 'Cutaway map of the treating units. Drag to move, use plus and minus to zoom. Every item is also in the Find list.'; }
+  a.mapPage = startMapPage({ ...m, eye, trip: () => a.plant.tripReason(), tags: a.tags, map: a.map, embedded: true, go, sized, onPick: t => heard(a, 'map', t), ...(b ? { kpis: x.kpis, status: treatingStatus, out() { toArea(A); A.mapPage.close(); A.mapPage.map.view('refinery'); } } : { also: TAGSB.groups, into: t => go('map', t) }) });
+  a.draw = startDrawings({ ...mount(a, 'drawings', SHELLS.drawings), read: eye.read, tags: a.tags, map: a.map, drawings: b ? DRAWINGSB : DRAWINGS, fails: Object.fromEntries(a.plant.loops().map(l => [l, a.plant.loop(l).fail])), go, sized, onPick: (t, s) => heard(a, 'drawings', t, s) });
+  const c = mount(a, 'control', SHELLS.control); if (b) { const q = i => c.root.getElementById(i); q('esd-h').textContent = 'Emergency stop the treating units?'; const p = c.root.querySelectorAll('#esd-dlg p'); p[0].textContent = 'This trips every heater and stops the three feed pumps. The crude unit carries on, and its products go to storage.'; p[1].textContent = 'To restart: release the stop, then reset the heater trip.'; q('ov').setAttribute('aria-label', 'Treating units overview. Select any item for its faceplate.'); }
+  a.room = startControlRoom({ ...c, plant: a.plant, alarms: a.alarms, rec: a.rec, room: b ? ROOMB : ROOM, tags: a.tags, alarmData: a.alarmData, map: a.map, tests: b ? LOOPTESTSB : LOOPTESTS, faults: (b ? DRILLSB : DRILLS).drills, go, sized, ...x, kpis: undefined });
+  a.shop = startMachineRoom({ ...mount(a, 'machines', SHELLS.machines), plant: a.plant, reg: a.reg, log: (tag, text) => a.alarms.log({ type: 'operator', tag, text }), onOpen: t => heard(a, 'machines', t), onSend: (t, z) => owner.missions?.sent(t, z) });
+  a.debrief = startDebrief({ box: $('s-debrief'), el, reg: a.reg });
+  const r = c.root; r.querySelector('.banner').append(r.getElementById('esd'));
+}
 
-function toScreen(id, quiet) { cur = id; for (const n of NAMES) { $('s-' + n).hidden = n !== id; } if (phone()) document.body.dataset.m = missions?.state()?.phase === 'try' || drills?.active() ? 'try' : 'away'; tabs(); if (!quiet) missions?.moved(); refresh(); if (id === 'map') mapPage.map.redraw(); }
-function tabs() { const on = phone() && ['list', 'full'].includes(document.body.dataset.m) ? 'missions' : cur; for (const n of ['missions', ...NAMES]) $('t-' + n).setAttribute('aria-current', String(n === on)); }
-const phone = () => innerWidth <= 820;
-// open any tag on any screen. In the machine room a size can be chosen beforehand
-function go(screen, tag, sheet) { if (!NAMES.includes(screen) || screen === 'debrief') return; toScreen(screen, true); if (screen === 'machines') { if (sized(tag)) { shop.open(tag, typeof sheet === 'object' ? sheet : null); heard('machines', tag); } else toast(`${tag} has no simulator`); missions?.moved(); return; } if (screen === 'map') { if (!mapPage.open(tag)) toast(`${tag} is not on the map`); } else if (screen === 'drawings') { if (!draw.show(tag, sheet)) toast(`${tag} is a whole system, so it has no place of its own on these sheets`); } else room.open(tag); missions?.moved(); }
+// the treating units' screens join the page the first time somebody opens one
+function toScreen(id, quiet, a = at) { cur = id; at = a; if (a === B && !BOX.map.isConnected) $('s-debrief').after(...Object.values(BOX)); for (const q of BOTH) for (const n of NAMES) if (n !== 'debrief') hostOf(q, n).hidden = n !== id || q !== a; $('s-debrief').hidden = id !== 'debrief'; if (phone()) document.body.dataset.m = owner.missions?.state()?.phase === 'try' || owner.drills?.active() ? 'try' : 'away'; tabs(); if (!quiet) owner.missions?.moved(); refresh(); if (id === 'map') a.mapPage.map.redraw(); }
+function tabs() { const on = phone() && ['list', 'full'].includes(document.body.dataset.m) ? 'missions' : cur; for (const n of ['missions', ...NAMES]) $('t-' + n).setAttribute('aria-current', String(n === on)); for (const a of BOTH) $('a-' + a.id).setAttribute('aria-pressed', String(a === at)); }
+const phone = () => innerWidth <= 820, busy = () => owner.missions.state()?.phase === 'try' || owner.drills.active();
+// the other area: its screens, and its missions too unless one is being played here
+function toArea(a, quiet) { const list = phone() && document.body.dataset.m !== 'away' && document.body.dataset.m !== 'try'; if (!busy() && owner !== a) { owner = a; a.missions.list(); } toScreen(cur === 'debrief' ? 'map' : cur, quiet, a); if (list) { mode('list'); tabs(); } }
+// open any tag on any screen, in whichever area it belongs to. In the machine room a size can be chosen beforehand
+function go(screen, tag, sheet) { if (!NAMES.includes(screen) || screen === 'debrief') return; const a = areaOf(tag); if (a !== owner && !busy() && !owner.missions.state()) { owner = a; a.missions.list(); } toScreen(screen, true, a); if (screen === 'machines') { if (sized(tag)) { a.shop.open(tag, typeof sheet === 'object' ? sheet : null); heard(a, 'machines', tag); } else toast(`${tag} has no simulator`); owner.missions?.moved(); return; } if (screen === 'map') { if (!a.mapPage.open(tag)) toast(`${tag} is not on the map`); } else if (screen === 'drawings') { if (!a.draw.show(tag, sheet)) toast(`${tag} is a whole system, so it has no place of its own on these sheets`); } else a.room.open(tag); owner.missions?.moved(); }
 function toast(t) { const g = $('ghost'); g.textContent = t; g.hidden = false; clearTimeout(toast.k); toast.k = setTimeout(() => { g.hidden = true; }, 3500); }
-for (const n of NAMES) $('t-' + n).onclick = () => toScreen(n);
-$('t-missions').onclick = () => { const s = missions.state(); if (drills.active()) { document.body.dataset.m = 'full'; tabs(); } else if (!s) missions.list(); else { document.body.dataset.m = 'full'; tabs(); } };
+for (const n of NAMES) $('t-' + n).onclick = () => toScreen(n); for (const a of BOTH) $('a-' + a.id).onclick = () => toArea(a);
+$('t-missions').onclick = () => { const s = owner.missions.state(); if (owner.drills.active() || s) { document.body.dataset.m = 'full'; tabs(); } else owner.missions.list(); };
 
 // ---------- clock ----------
-const SPEED = [0, 1, 10, 100, 600], setSpeed = s => { paused = !s; if (s) speed = s; [...$('speeds').children].forEach((b, i) => b.setAttribute('aria-pressed', String(SPEED[i] === (paused ? 0 : speed)))); $('speed').textContent = paused ? 'Paused' : `${speed}×`; mapPage.map.speed(paused ? 0 : 1); };
+const SPEED = [0, 1, 10, 100, 600], setSpeed = s => { paused = !s; if (s) speed = s; [...$('speeds').children].forEach((b, i) => b.setAttribute('aria-pressed', String(SPEED[i] === (paused ? 0 : speed)))); $('speed').textContent = paused ? 'Paused' : `${speed}×`; for (const a of BOTH) a.mapPage.map.speed(paused ? 0 : 1); };
 SPEED.forEach(s => $('speeds').append(el('button', { textContent: s ? `${s}×` : 'Pause', ariaLabel: s ? `Run at ${s} times real time` : 'Pause', onclick: () => setSpeed(s) }))); $('speed').onclick = () => setSpeed(SPEED[(SPEED.indexOf(paused ? 0 : speed) + 1) % SPEED.length]);
 
-// ---------- missions ----------
+// ---------- missions and drills, one set for each area ----------
 const mode = m => { document.body.dataset.m = m; };
-missions = startMissions({ more: () => drills?.sections(), data: MISSIONS, tags: TAGS, plant, el, go, normal(m) { normal(m); setSpeed(1); shop.close(); refresh(); }, mode, shape: tabs, screen: () => cur, toScreen, speed: () => (paused ? 0 : speed), setSpeed, shutMachine: () => shop.close(), machine: () => shop.current(),
-  io: { act: q => perform(plant, q), harm: () => plant.harm(), moves: () => alarms.journal().filter(e => e.type === 'operator').length, sizes: () => Object.fromEntries(plant.sized().map(t => [t, plant.machine(t).size])) }, startUp: () => drills.introStart(),
-  arrive(m) { const l = MISSIONS.levels.find(x => x.level === m.level); mode('try'); mapPage.close(); draw.close(); room.close(); toScreen(l.screen, true); if (l.screen === 'map') requestAnimationFrame(() => mapPage.map.view(m.view || 'unit')); if (m.sheet) draw.sheet(m.sheet); if (l.screen === 'control') room.show('overview'); if (l.screen === 'machines') shop.close(); } });
-drills = startDrillPanel({ drills: DRILLS, startup: STARTUP, tests: FAULTTESTS, startTests: STARTTESTS, plant, alarms, rec, reg: createTags(TAGS), el, go, mode, toast, setSpeed, debrief, normal() { normal(); setSpeed(1); refresh(); }, cold() { cold(); setSpeed(1); refresh(); }, shape: tabs, speed: () => (paused ? 0 : speed), list: () => missions.list(), trainer: room.trainer,
-  toControl() { mapPage.close(); draw.close(); room.close(); toScreen('control', true); room.show('overview'); mode('try'); }, toDebrief() { $('t-debrief').hidden = false; toScreen('debrief', true); if (phone()) { mode('away'); tabs(); } } });
-missions.list();
+const both = { ...regB, reading: t => regB.reading(t) || regA.reading(t), get: t => regB.get(t) || regA.get(t), has: t => regB.has(t) || regA.has(t) };       // a mission here may reach back into the crude unit
+for (const a of BOTH) {
+  const b = a === B, M = b ? MISSIONSB : MISSIONS, unit = a.plant;
+  a.missions = startMissions({ more: () => a.drills?.sections(), data: M, tags: a.tags, plant: unit, el, go, normal(m) { normal(m); setSpeed(1); for (const q of BOTH) q.shop.close(); refresh(); }, mode, shape: tabs, screen: () => { const q = a.missions?.current()?.step(); return at === a || (q?.do === 'set' && !a.reg.has(q.tag)) ? cur : ''; }, toScreen: s => toScreen(s, false, a), speed: () => (paused ? 0 : speed), setSpeed, shutMachine: () => a.shop.close(), machine: () => a.shop.current(),
+    ...(b ? { key: 'treating-missions', reg: both, loops: () => [...unit.loops(), ...plant.loops()], scored: 'Level 6 is scored', elsewhere: q => q.do === 'set' && !regB.has(q.tag) && !(at === A && cur === 'control') } : { startUp: () => a.drills.introStart() }),
+    io: { act: q => perform(unit, q), harm: () => unit.harm(), moves: () => BOTH.reduce((n, q) => n + q.alarms.journal().filter(e => e.type === 'operator').length, 0), sizes: () => Object.fromEntries(unit.sized().map(t => [t, unit.machine(t).size])), ...(b ? { machines: [...unit.pumps(), ...unit.standbys()], switches: unit.commands().filter(t => /^HS/.test(t)) } : {}) },
+    arrive(m) { const l = M.levels.find(x => x.level === m.level); mode('try'); a.mapPage.close(); a.draw.close(); a.room.close(); toScreen(l.screen, true, a); if (l.screen === 'map') requestAnimationFrame(() => a.mapPage.map.view(m.view || 'unit')); if (m.sheet) a.draw.sheet(m.sheet); if (l.screen === 'control') a.room.show('overview'); if (l.screen === 'machines') a.shop.close(); } });
+  a.drills = startDrillPanel({ drills: b ? DRILLSB : DRILLS, startup: b ? null : STARTUP, tests: b ? FAULTTESTSB : FAULTTESTS, startTests: STARTTESTS, plant: unit, alarms: a.alarms, rec: a.rec, reg: a.reg, el, go, mode, toast, setSpeed, debrief: a.debrief, normal() { normal(); setSpeed(1); refresh(); }, cold() { cold(); setSpeed(1); refresh(); }, shape: tabs, speed: () => (paused ? 0 : speed), list: () => a.missions.list(), trainer: a.room.trainer, ...(b ? { key: 'treating-drills', units: 'The treating units are' } : {}),
+    toControl() { a.mapPage.close(); a.draw.close(); a.room.close(); toScreen('control', true, a); a.room.show('overview'); mode('try'); }, toDebrief() { $('t-debrief').hidden = false; toScreen('debrief', true, a); if (phone()) { mode('away'); tabs(); } } });
+}
+A.missions.list();
 
-function refresh() { $('ptime').textContent = clock(plant.read('TIME') * 3600); if (cur === 'map') mapPage.values(); else if (cur === 'drawings') draw.refresh(); else if (cur === 'control') room.refresh(); else if (cur === 'machines') shop.refresh(); missions?.tick(); drills?.live(); }
+function refresh() { $('ptime').textContent = clock(plant.read('TIME') * 3600); if (cur === 'map') at.mapPage.values(); else if (cur === 'drawings') at.draw.refresh(); else if (cur === 'control') at.room.refresh(); else if (cur === 'machines') at.shop.refresh(); owner.missions?.tick(); owner.drills?.live(); for (const a of BOTH) { const c = a.alarms.counts(), n = c[1] + c[2] + c[3], e = $('n-' + a.id), t = n ? String(n) : ''; if (e.textContent !== t) { e.textContent = t; e.hidden = !n; e.title = `${n} alarm${n === 1 ? '' : 's'} active`; } e.classList.toggle('hi', c[1] > 0); } }
 let last = 0, owed = 0, seen = 0;
 function frame(t) {
   const dt = Math.min(.25, (t - last) / 1000); last = t;
   if (!paused) { owed += dt * speed; let n = Math.min(Math.floor(owed), 900); owed -= n; if (owed > 5) owed = 0; while (n-- > 0) if (second()) { owed = 0; break; } }
-  if (cur === 'map') mapPage.tick(Math.min(dt, .1)); if (t - seen > 230) { seen = t; refresh(); } requestAnimationFrame(frame);
+  if (cur === 'map') at.mapPage.tick(Math.min(dt, .1)); if (t - seen > 230) { seen = t; refresh(); } requestAnimationFrame(frame);
 }
 addEventListener('resize', () => tabs());
 // ---------- keep the place through a new version, and let a link open a screen ----------
-const hot = window.claude?.hot; hot?.snapshot?.(() => ({ cur, speed, paused, mission: missions.state(), sheet: draw.current() }));
-const boot = d => { setSpeed(1); if (d?.sheet) draw.sheet(d.sheet); if (d?.mission) missions.start(d.mission.id); const h = location.hash.slice(1); const at = d?.cur || h; toScreen(NAMES.includes(at) && at !== 'debrief' ? at : 'map', true); if (phone() && !NAMES.includes(h)) { mode(d?.mission ? 'full' : 'list'); tabs(); } if (d?.speed) setSpeed(d.paused ? 0 : d.speed); requestAnimationFrame(t => { last = t; frame(t); }); };
+const hot = window.claude?.hot; hot?.snapshot?.(() => ({ cur, area: at.id, owner: owner.id, speed, paused, mission: owner.missions.state(), sheet: at.draw.current() }));
+const boot = d => { setSpeed(1); const h = location.hash.slice(1), b = d?.area === 'B' || h === 'treating'; if (d?.owner === 'B' || b) { owner = B; B.missions.list(); } if (b) at = B; if (d?.sheet) at.draw.sheet(d.sheet); if (d?.mission) owner.missions.start(d.mission.id); const s = d?.cur || h; toScreen(NAMES.includes(s) && s !== 'debrief' ? s : 'map', true); if (phone() && !NAMES.includes(h)) { mode(d?.mission ? 'full' : 'list'); tabs(); } if (d?.speed) setSpeed(d.paused ? 0 : d.speed); requestAnimationFrame(t => { last = t; frame(t); }); };
 addEventListener('hashchange', () => { const h = location.hash.slice(1); if (NAMES.includes(h) && (h !== 'debrief' || !$('t-debrief').hidden)) toScreen(h); });
 hot?.ready ? hot.ready(boot) : boot(hot?.data);
-window.training = { stages: STARTUP.stages.map(s => s.name), drills, debrief, alarms, second, go, missions, mapPage, draw, room, shop, plant, reg: createTags(TAGS), toScreen, setSpeed, screen: () => cur };       // for the tests, and for anyone curious in the console
+window.training = { stages: STARTUP.stages.map(s => s.name), drills: A.drills, debrief: A.debrief, alarms: A.alarms, second, go, missions: A.missions, mapPage: A.mapPage, draw: A.draw, room: A.room, shop: A.shop, plant, reg: regA, toScreen, setSpeed, screen: () => cur, A, B, toArea, area: () => at.id, owner: () => owner.id };       // for the tests, and for anyone curious in the console
 }</script>
 </body>
 </html>

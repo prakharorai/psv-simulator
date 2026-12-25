@@ -1,0 +1,681 @@
+{
+ "note": "The missions of the treating units, in the same shape as missions.json. first: commands given, and settled for 3 hours, before the mission starts.",
+ "levels": [
+  {
+   "level": 1,
+   "name": "Tour",
+   "aim": "Find out what each unit is for, and what passes between them.",
+   "screen": "map"
+  },
+  {
+   "level": 2,
+   "name": "Drawings",
+   "aim": "Read the P&ID for what could go wrong, not only for what is there.",
+   "screen": "drawings"
+  },
+  {
+   "level": 3,
+   "name": "Run",
+   "aim": "Change one setpoint and watch it reach the other units through the hydrogen.",
+   "screen": "control"
+  },
+  {
+   "level": 4,
+   "name": "Machines",
+   "aim": "Open a machine at the plant’s live numbers.",
+   "screen": "machines"
+  },
+  {
+   "level": 7,
+   "name": "Design",
+   "aim": "Size it, fit it, then break the plant to see whether it holds.",
+   "screen": "machines"
+  }
+ ],
+ "missions": [
+  {
+   "id": "b1-1",
+   "level": 1,
+   "name": "Follow the hydrogen",
+   "intro": "Three of these units run on hydrogen. A refinery cannot keep much of it, so it has to be made as fast as it is used.",
+   "ask": {
+    "q": "How many of these units make hydrogen?",
+    "options": [
+     {
+      "text": "None. It is bought in",
+      "why": "Some refineries do buy hydrogen, or make it from natural gas. This one lives on what it makes from naphtha."
+     },
+     {
+      "text": "One, the reformer"
+     },
+     {
+      "text": "Three, the treaters",
+      "why": "The treaters use hydrogen. It takes the sulphur out of the oil and leaves with it."
+     }
+    ],
+    "answer": 1,
+    "check": {
+     "kind": "maker"
+    }
+   },
+   "steps": [
+    {
+     "do": "tap",
+     "screen": "map",
+     "want": "V-220",
+     "text": "Naphtha turns into gasoline in the reformer, and hydrogen comes off. Tap the vessel where that hydrogen first parts from the liquid."
+    },
+    {
+     "do": "tap",
+     "screen": "map",
+     "want": "V-250",
+     "text": "Now tap the vessel where all the hydrogen made meets all the hydrogen used."
+    },
+    {
+     "do": "tap",
+     "screen": "map",
+     "want": "C-250",
+     "text": "The diesel treater needs it at 60 bar. Tap the machine that gets it there."
+    },
+    {
+     "do": "tap",
+     "screen": "map",
+     "want": "RX-240",
+     "text": "Tap the reactor that uses the most hydrogen."
+    }
+   ],
+   "explain": [
+    "The reformer sets out to make octane. Hydrogen is what is left over when naphtha molecules are bent into rings: {FI-221} of it, about 3% of the naphtha by weight.",
+    "The three treaters take {FI-250} between them, and the diesel treater alone takes {FI-241}. What is left goes to fuel gas.",
+    "So the refinery’s hydrogen depends on its gasoline. If the reformer slows down, the diesel treater feels it within minutes."
+   ]
+  },
+  {
+   "id": "b1-2",
+   "level": 1,
+   "name": "Follow the sulphur",
+   "intro": "Crude oil brings sulphur with it. It must not reach an engine or the air, so it has to be caught and turned into something harmless.",
+   "ask": {
+    "q": "Where does most of the sulphur leave the oil?",
+    "options": [
+     {
+      "text": "In the naphtha treater",
+      "why": "Naphtha has to be the cleanest of all, but it holds very little sulphur to begin with."
+     },
+     {
+      "text": "In the kerosene treater",
+      "why": "Kerosene holds more than naphtha, but far less than diesel."
+     },
+     {
+      "text": "In the diesel treater"
+     }
+    ],
+    "answer": 2,
+    "check": {
+     "kind": "sulphur"
+    }
+   },
+   "steps": [
+    {
+     "do": "tap",
+     "screen": "map",
+     "want": "RX-240",
+     "text": "Sulphur in the diesel meets hydrogen here and becomes a gas, hydrogen sulphide. Tap the diesel reactor."
+    },
+    {
+     "do": "tap",
+     "screen": "map",
+     "want": "T-240",
+     "text": "Tap the column that strips that gas out of the clean diesel."
+    },
+    {
+     "do": "tap",
+     "screen": "map",
+     "want": "T-260",
+     "text": "Tap the unit that washes hydrogen sulphide out of all the gas."
+    },
+    {
+     "do": "tap",
+     "screen": "map",
+     "want": "F-260",
+     "text": "Tap the furnace that turns it into sulphur."
+    },
+    {
+     "do": "tap",
+     "screen": "map",
+     "want": "TK-260",
+     "text": "Tap the tank where it ends up."
+    }
+   ],
+   "explain": [
+    "The heavier the oil, the more sulphur it holds. Naphtha has about 300 parts per million, kerosene 1,500 and diesel 9,000. There is also twice as much diesel as kerosene.",
+    "All of it becomes hydrogen sulphide, a gas that kills at a few hundred parts per million. The sulphur plant turns {FI-260} of it into liquid sulphur.",
+    "What it misses burns to sulphur dioxide: {FI-265}. If the plant stops, every tonne of sulphur makes two tonnes of it."
+   ]
+  },
+  {
+   "id": "b2-1",
+   "level": 2,
+   "sheet": "pid-8",
+   "name": "Where high pressure meets low pressure",
+   "intro": "The separator, V-240, runs at 60 barg. The stripper after it, T-240, is built for 10. One pipe joins them.",
+   "ask": {
+    "q": "In normal running, what keeps the 60 bar gas out of the stripper?",
+    "options": [
+     {
+      "text": "The level valve, LV-240",
+      "why": "The valve is partly open all the time, to let the diesel through. It would let gas through just as well."
+     },
+     {
+      "text": "The liquid in the bottom of the separator"
+     },
+     {
+      "text": "The relief valve, PSV-240",
+      "why": "The relief valve only opens after the pressure has already got in."
+     }
+    ],
+    "answer": 1,
+    "check": {
+     "kind": "seal"
+    }
+   },
+   "steps": [
+    {
+     "do": "tap",
+     "screen": "drawings",
+     "want": "V-240",
+     "text": "Find the high-pressure separator on the P&ID and tap it.",
+     "sheet": "pid"
+    },
+    {
+     "do": "tap",
+     "screen": "drawings",
+     "want": "LV-240",
+     "text": "Tap the valve where 60 barg becomes 6 barg.",
+     "sheet": "pid"
+    },
+    {
+     "do": "tap",
+     "screen": "drawings",
+     "want": "HS-241",
+     "text": "That valve could stick open. Tap the switch that shuts the pipe with a second valve.",
+     "sheet": "pid"
+    },
+    {
+     "do": "tap",
+     "screen": "drawings",
+     "want": "PSV-240",
+     "text": "If all of that fails, one thing is left. Tap it.",
+     "sheet": "pid"
+    }
+   ],
+   "explain": [
+    "Liquid sits in the bottom of the separator and covers the outlet. The gas above it cannot get out while that liquid is there. That is called a liquid seal, and LC-240 is there to keep it.",
+    "If the level is lost, gas at 60 barg goes through the open valve. This is called gas blow-by, and it is a standard case when you size a relief valve.",
+    "On a real P&ID the pipe class changes at this valve. Finding every place where high pressure meets low pressure, and asking what happens if the valve sticks open, is a large part of a HAZOP."
+   ]
+  },
+  {
+   "id": "b3-1",
+   "level": 3,
+   "name": "Tighten the diesel",
+   "intro": "New rule: diesel must come down from 500 to about 10 parts per million of sulphur. You are going to raise the reactor inlet from 325 to 359 °C, which is hot enough to do it.",
+   "ask": {
+    "q": "The refinery now has 0.58 t/h of hydrogen to spare. What happens to that?",
+    "options": [
+     {
+      "text": "There is still some to spare",
+      "why": "The last few parts per million are the hardest. Taking them out also adds hydrogen to the diesel itself, so the use nearly doubles."
+     },
+     {
+      "text": "It becomes a shortage"
+     },
+     {
+      "text": "Nothing. The reformer makes more to match",
+      "why": "The reformer makes what its feed and its temperature give. It does not know what the treaters want."
+     }
+    ],
+    "answer": 1,
+    "check": {
+     "kind": "crosses",
+     "tag": "FI-253"
+    }
+   },
+   "steps": [
+    {
+     "do": "set",
+     "screen": "control",
+     "tag": "TC-240",
+     "to": 359,
+     "text": "Open TC-240 and set 359 °C. The control system walks it there at 60 °C an hour, so speed the clock up."
+    },
+    {
+     "do": "wait",
+     "screen": "control",
+     "hours": 3,
+     "text": "Let the hydrogen find its new balance for 3 hours."
+    }
+   ],
+   "watch": [
+    "AI-240",
+    "FI-250",
+    "FI-221",
+    "FI-252",
+    "FI-253",
+    "PC-250",
+    "PC-240"
+   ],
+   "expect": {
+    "AI-240": -1,
+    "FI-250": 1,
+    "FI-252": -1,
+    "FI-253": -1,
+    "PC-250": -1,
+    "PC-240": -1
+   },
+   "explain": [
+    "The treaters now want 2.6 t/h of hydrogen and the reformer still makes 2.1. A surplus of 0.58 t/h became a shortage of 0.54.",
+    "PV-250 shut by itself, so no hydrogen is burned any more, and the header still fell to {PC-250}. The compressor could not pull enough through, so the pressure in the diesel reactor fell to {PC-240}.",
+    "That is why the diesel stopped at {AI-240} and not at 10. The heat is there but the hydrogen is not. Cleaner diesel is a hydrogen problem for the whole refinery."
+   ]
+  },
+  {
+   "id": "b3-2",
+   "level": 3,
+   "name": "Find the missing hydrogen",
+   "intro": "The diesel treater is set for 10 parts per million, and the refinery is 0.54 t/h short of hydrogen. You are about to look for it.",
+   "first": [
+    [
+     "TC-240.SP",
+     359
+    ]
+   ],
+   "ask": {
+    "q": "Which one of these closes most of the gap?",
+    "options": [
+     {
+      "text": "Run the reformer 10 °C hotter",
+      "why": "It helps, by about 0.19 t/h, and it costs gasoline and catalyst life."
+     },
+     {
+      "text": "Stop treating kerosene",
+      "why": "Kerosene needs only 0.21 t/h, and the refinery would have no jet fuel to sell."
+     },
+     {
+      "text": "Treat a quarter less diesel"
+     }
+    ],
+    "answer": 2,
+    "check": {
+     "kind": "closes",
+     "tag": "FI-253",
+     "tries": [
+      [
+       [
+        "TC-220.SP",
+        510
+       ]
+      ],
+      [
+       [
+        "FC-230.SP",
+        0
+       ]
+      ],
+      [
+       [
+        "FC-240.SP",
+        75
+       ]
+      ]
+     ]
+    }
+   },
+   "steps": [
+    {
+     "do": "set",
+     "screen": "control",
+     "tag": "FC-240",
+     "to": 75,
+     "text": "Open FC-240 and set 75%. The rest of the diesel goes to storage."
+    },
+    {
+     "do": "wait",
+     "screen": "control",
+     "hours": 3,
+     "text": "Give it 3 hours."
+    },
+    {
+     "do": "set",
+     "screen": "control",
+     "tag": "TC-240",
+     "to": 354,
+     "text": "With less feed the diesel is now cleaner than it needs to be. Bring TC-240 down to 354 °C."
+    },
+    {
+     "do": "wait",
+     "screen": "control",
+     "hours": 3,
+     "text": "Give it another 3 hours."
+    }
+   ],
+   "cols": [
+    "Less feed",
+    "And cooler"
+   ],
+   "watch": [
+    "FI-253",
+    "FI-250",
+    "PC-250",
+    "PC-240",
+    "AI-240",
+    "FI-240"
+   ],
+   "expect": {
+    "FI-253": 1,
+    "PC-240": 1,
+    "AI-240": -1,
+    "FI-240": -1
+   },
+   "explain": [
+    "A quarter less diesel saved 0.44 t/h of the 0.54. Slower diesel also stays in the reactor longer, so it came out cleaner than the rule asks for. That wastes hydrogen, and 5 °C less took back the rest.",
+    "The balance is now just above zero, the reactor is back at pressure and the diesel is on spec. The price is 33 t/h of raw diesel going to storage.",
+    "That is what an engineer weighs up here: a harder-working reformer, a lighter crude, a hydrogen plant, or less diesel. A hydrogen plant is the usual answer, and it is one of the largest projects a refinery buys."
+   ]
+  },
+  {
+   "id": "b3-3",
+   "level": 3,
+   "name": "A hotter reformer",
+   "intro": "You are going to raise the reformer inlet from 500 to 510 °C.",
+   "ask": {
+    "q": "You get more octane. What do you pay for it?",
+    "options": [
+     {
+      "text": "Less hydrogen",
+      "why": "Hydrogen goes up. The same reactions that make octane set hydrogen free."
+     },
+     {
+      "text": "Less gasoline, and catalyst that wears out sooner"
+     },
+     {
+      "text": "Nothing, if the heaters can take it",
+      "why": "Look at the reformate flow and at the days left on the catalyst."
+     }
+    ],
+    "answer": 1,
+    "check": {
+     "kind": "both fall",
+     "tags": [
+      "FI-220",
+      "AI-223"
+     ]
+    }
+   },
+   "steps": [
+    {
+     "do": "set",
+     "screen": "control",
+     "tag": "TC-220",
+     "to": 510,
+     "text": "Open TC-220 and set 510 °C."
+    },
+    {
+     "do": "wait",
+     "screen": "control",
+     "hours": 2,
+     "text": "Let it settle for 2 hours."
+    }
+   ],
+   "watch": [
+    "AI-220",
+    "FI-221",
+    "FI-220",
+    "FI-222",
+    "AI-223",
+    "FI-253"
+   ],
+   "expect": {
+    "AI-220": 1,
+    "FI-221": 1,
+    "FI-220": -1,
+    "FI-222": 1,
+    "AI-223": -1,
+    "FI-253": 1
+   },
+   "explain": [
+    "Octane rose by 3.5 and hydrogen by 0.19 t/h. But 1.8 t/h of gasoline was cracked into LPG and fuel gas, which sell for less.",
+    "Coke now builds almost twice as fast. The catalyst had 300 days left before it had to be regenerated. Now it has {AI-223}.",
+    "So the reformer is run no harder than the gasoline blend or the hydrogen balance needs. The setting changes with what the refinery is short of."
+   ]
+  },
+  {
+   "id": "b3-4",
+   "level": 3,
+   "name": "Move the naphtha cut",
+   "intro": "These units run on what the crude unit sends. You are going back to the crude unit, to make the top of the column 4 °C hotter.",
+   "ask": {
+    "q": "What does that do to the hydrogen made by the reformer?",
+    "options": [
+     {
+      "text": "It goes up"
+     },
+     {
+      "text": "It stays the same",
+      "why": "The reformer’s temperature has not changed, but its feed has."
+     },
+     {
+      "text": "It goes down",
+      "why": "A hotter top lets more oil over the top of the column, not less."
+     }
+    ],
+    "answer": 0,
+    "check": {
+     "kind": "moves",
+     "tag": "FI-221",
+     "least": 0.05
+    }
+   },
+   "steps": [
+    {
+     "do": "set",
+     "screen": "control",
+     "tag": "TC-130",
+     "to": 128,
+     "text": "Open TC-130 in the crude unit’s control room and set 128 °C."
+    },
+    {
+     "do": "wait",
+     "screen": "control",
+     "hours": 3,
+     "text": "Let both units settle for 3 hours."
+    }
+   ],
+   "watch": [
+    "TC-130",
+    "FI-210",
+    "FI-221",
+    "FI-220",
+    "AI-220",
+    "FI-253"
+   ],
+   "expect": {
+    "FI-210": 1,
+    "FI-221": 1,
+    "FI-220": 1,
+    "FI-253": 1
+   },
+   "explain": [
+    "A hotter top sends 5.4 t/h more heavy naphtha over, taken from the kerosene range. The reformer turned it into 4.7 t/h more gasoline and 0.14 t/h more hydrogen.",
+    "Octane slipped a little, because more naphtha has less time on the same catalyst.",
+    "So a setpoint in the crude unit moved the hydrogen balance three units away. Refineries are planned as one machine for this reason."
+   ]
+  },
+  {
+   "id": "b4-1",
+   "level": 4,
+   "name": "Why hydrogen is hard to compress",
+   "intro": "C-250 lifts hydrogen from 20 to 75 barg. It is a piston machine. Most big gas compressors are spinning wheels.",
+   "ask": {
+    "q": "A four-wheel centrifugal compressor multiplies the pressure of natural gas by about 2.4. By how much would the same machine multiply hydrogen?",
+    "options": [
+     {
+      "text": "About 2.4 times",
+      "why": "A spinning wheel gives every kilogram the same push. It does not give every gas the same pressure."
+     },
+     {
+      "text": "About 1.1 times"
+     },
+     {
+      "text": "About 5 times",
+      "why": "Light gas is harder to build pressure in, not easier."
+     }
+    ],
+    "answer": 1,
+    "check": {
+     "kind": "head",
+     "values": [
+      2.4,
+      1.1,
+      5
+     ]
+    }
+   },
+   "steps": [
+    {
+     "do": "tap",
+     "screen": "machines",
+     "want": "C-250",
+     "text": "Open C-250. Try the “Gas” switch: watch the discharge temperature and the gas moved as you go from hydrogen to natural gas and back."
+    },
+    {
+     "do": "set",
+     "screen": "control",
+     "tag": "FC-240",
+     "to": 75,
+     "text": "Now ask the plant for less hydrogen. Open FC-240 and set 75%."
+    },
+    {
+     "do": "wait",
+     "screen": "control",
+     "hours": 0.5,
+     "text": "Let it run for half an hour."
+    },
+    {
+     "do": "tap",
+     "screen": "machines",
+     "want": "C-250",
+     "text": "Open C-250 again and compare what it can move with what the plant is taking."
+    }
+   ],
+   "watch": [
+    "FI-241",
+    "PC-240",
+    "PC-250",
+    "FI-252"
+   ],
+   "expect": {
+    "FI-241": -1,
+    "FI-252": 1
+   },
+   "explain": [
+    "A wheel gives each kilogram a fixed amount of energy. Hydrogen is so light that a kilogram of it fills a huge space, so the same energy raises its pressure by only about 14%. Natural gas gains about 140% from it. You would need some ten machines in a row to do what C-250 does.",
+    "A piston does not care. It traps a volume and squeezes it, whatever the gas weighs. That is why hydrogen make-up compressors are nearly always reciprocating.",
+    "The plant took nearly a fifth less hydrogen when a quarter of the diesel stopped, because the diesel that was left stayed longer in the reactor and came out cleaner. The surplus went to fuel gas."
+   ]
+  },
+  {
+   "id": "b7-1",
+   "level": 7,
+   "name": "Size the relief valve for gas blow-by",
+   "intro": "During a shutdown somebody fitted one L valve as PSV-240 on the diesel stripper. You have to check it against the worst case: LV-240 sticks wide open.",
+   "found": {
+    "PSV-240": {
+     "n": 1,
+     "letter": "L"
+    }
+   },
+   "ask": {
+    "q": "What does PSV-240 have to be able to pass?",
+    "options": [
+     {
+      "text": "All the diesel the unit makes",
+      "why": "Diesel still has its way out at the bottom. It is the gas behind it that has nowhere to go."
+     },
+     {
+      "text": "The gas that comes through LV-240 once the separator is empty"
+     },
+     {
+      "text": "The sour gas the stripper makes in normal running",
+      "why": "That is what the fitted valve might manage. Relief valves are sized for what can go wrong."
+     }
+    ],
+    "answer": 1,
+    "check": {
+     "kind": "breaks",
+     "harm": "sburst"
+    }
+   },
+   "steps": [
+    {
+     "do": "tap",
+     "screen": "machines",
+     "want": "PSV-240",
+     "text": "Open PSV-240 as it is fitted now."
+    },
+    {
+     "do": "size",
+     "screen": "machines",
+     "tag": "PSV-240",
+     "text": "Choose the number of valves and the orifice letter so that they pass the full blow-by. Then send them to the plant."
+    },
+    {
+     "do": "test",
+     "screen": "control",
+     "at": "PC-242",
+     "text": "Now find out. LV-240 will stick wide open.",
+     "go": "Stick the level valve open",
+     "during": "The separator is draining. When it is empty, the gas comes through.",
+     "act": [
+      [
+       "fail",
+       "gas-blowby"
+      ]
+     ],
+     "minutes": 15,
+     "speed": 10,
+     "show": [
+      {
+       "tag": "PC-242",
+       "name": "Highest stripper pressure",
+       "max": 11,
+       "why": "With one valve the stripper may go 10% over its design pressure, to 11 barg. It went higher."
+      },
+      {
+       "tag": "FI-245",
+       "name": "Most gas sent to the flare"
+      },
+      {
+       "tag": "LC-240",
+       "name": "Lowest separator level",
+       "low": true
+      }
+     ]
+    }
+   ],
+   "size": {
+    "tag": "PSV-240",
+    "least": 4659,
+    "most": 8300,
+    "hint": "One P valve is just too small. Try the next letter up.",
+    "big": "It holds, but it is far bigger than the case needs. A valve that is too big slams open and shut, and wears itself out.",
+    "thin": "It held only because the separator was losing pressure while it relieved. By the API sum it is slightly too small, and you cannot count on that luck."
+   },
+   "explain": [
+    "About 20 t/h of hydrogen-rich gas comes through. At 11 barg that needs 4,659 mm² by the API 520 formula. The L valve had 1,841, so the stripper went past its test pressure within seconds of the gas arriving.",
+    "The load depends on the level valve, not on the stripper. If somebody later fits a bigger LV-240, this relief valve has to be sized again, though nothing near it has changed. That is easy to miss in a revamp.",
+    "The operator had about five minutes from the valve sticking to the gas arriving. The relief valve is for the day when nobody uses them."
+   ]
+  }
+ ]
+}

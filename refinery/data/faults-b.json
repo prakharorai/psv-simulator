@@ -1,0 +1,843 @@
+{
+ "note": "The seven treating unit faults as drills. Same rules and shape as faults.json. The faults themselves are in engine/treating-faults.js.",
+ "order": [
+  "gas-plant-heat",
+  "sulphur-plant",
+  "exchanger-leak",
+  "recycle-compressor",
+  "naphtha-sulphur",
+  "gas-blowby",
+  "diesel-runaway"
+ ],
+ "drills": [
+  {
+   "id": "recycle-compressor",
+   "name": "The recycle compressor trips",
+   "clue": [
+    "C-220.RUN OFF",
+    "FI-224 L"
+   ],
+   "show": [
+    "FI-224",
+    "AI-224",
+    "PC-250"
+   ],
+   "goal": [
+    [
+     "XA-220",
+     0.5,
+     1,
+     "reformer heaters out"
+    ],
+    [
+     "FC-210",
+     -1,
+     3,
+     "naphtha feed stopped"
+    ],
+    [
+     "PC-250",
+     7,
+     40,
+     "hydrogen header above 7 barg"
+    ],
+    [
+     "PC-240",
+     45,
+     80,
+     "diesel reactor still above 45 barg"
+    ]
+   ],
+   "least": 1800,
+   "hold": 900,
+   "limit": 7200,
+   "spoil": 150,
+   "right": [
+    {
+     "at": 45,
+     "set": [
+      "FC-210.SP",
+      0
+     ],
+     "say": "Stopped the naphtha feed to the reformer"
+    },
+    {
+     "at": 60,
+     "set": [
+      "FC-240.SP",
+      0
+     ],
+     "say": "Stopped the diesel feed, because no more hydrogen is coming"
+    },
+    {
+     "at": 75,
+     "set": [
+      "FC-230.SP",
+      0
+     ],
+     "say": "Stopped the kerosene feed"
+    }
+   ],
+   "wrong": {
+    "name": "Cut the treaters, but leave naphtha on the reformer",
+    "steps": [
+     {
+      "at": 45,
+      "set": [
+       "FC-240.SP",
+       0
+      ],
+      "say": "Stopped the diesel feed"
+     },
+     {
+      "at": 60,
+      "set": [
+       "FC-230.SP",
+       0
+      ],
+      "say": "Stopped the kerosene feed"
+     }
+    ]
+   },
+   "why": [
+    "The recycle gas is what keeps coke off the reformer catalyst. The heaters trip by themselves when it stops, but the reactors stay at 500 °C for a long time, and naphtha reaching hot catalyst with no hydrogen bakes onto it.",
+    "So the trip is only half the job. The feed has to stop as well. After that comes the second problem: the reformer was the only source of hydrogen, and the header holds only a few minutes of it. The treaters have to stop before they empty it."
+   ],
+   "down": [
+    [
+     "FI-210",
+     -1,
+     3
+    ],
+    [
+     "FI-240",
+     -1,
+     5
+    ],
+    [
+     "TI-243",
+     -1,
+     430
+    ],
+    [
+     "PC-242",
+     -2,
+     9
+    ]
+   ],
+   "intact": "No catalyst lost, no relief valve lifted, no limit to air broken."
+  },
+  {
+   "id": "diesel-runaway",
+   "name": "The diesel reactor starts to run away",
+   "clue": [
+    "TC-240 H",
+    "TI-241 H"
+   ],
+   "show": [
+    "TC-240",
+    "TI-243",
+    "PC-240"
+   ],
+   "goal": [
+    [
+     "TI-241",
+     0,
+     405,
+     "bed 1 below 405 °C"
+    ],
+    [
+     "TI-243",
+     0,
+     405,
+     "bed 3 below 405 °C"
+    ],
+    [
+     "HS-245",
+     -1,
+     0.5,
+     "diesel going to slop"
+    ],
+    [
+     "PC-240",
+     45,
+     80,
+     "reactor still at pressure"
+    ]
+   ],
+   "least": 2700,
+   "hold": 1200,
+   "limit": 9000,
+   "spoil": 150,
+   "right": [
+    {
+     "at": 30,
+     "set": [
+      "HS-240",
+      1
+     ],
+     "say": "Tripped the diesel heater, because its valve no longer obeyed"
+    },
+    {
+     "at": 45,
+     "set": [
+      "TC-243.MODE",
+      0
+     ],
+     "say": "Put the quench controller in manual"
+    },
+    {
+     "at": 50,
+     "set": [
+      "TC-243.OUT",
+      100
+     ],
+     "say": "Opened the quench fully"
+    },
+    {
+     "at": 75,
+     "set": [
+      "HS-245",
+      0
+     ],
+     "say": "Sent diesel to slop while the reactor cools"
+    }
+   ],
+   "wrong": {
+    "name": "Lower the setpoint and wait",
+    "steps": [
+     {
+      "at": 30,
+      "set": [
+       "TC-240.SP",
+       300
+      ],
+      "say": "Lowered the reactor inlet setpoint to 300 °C"
+     }
+    ]
+   },
+   "why": [
+    "The fuel valve stuck open, so the controller could ask for less heat all day and get no less. Output at 0% with the valve wide open is how you tell.",
+    "The reactions in this reactor give off heat, and hotter beds react faster. Past about 430 °C that feeds on itself. The order is: take away the outside heat, blow in cold hydrogen, and if the beds go on climbing, dump the pressure. Without hydrogen pressure the reactions die."
+   ],
+   "down": [
+    [
+     "FI-210",
+     -1,
+     3
+    ],
+    [
+     "FI-240",
+     -1,
+     5
+    ],
+    [
+     "TI-243",
+     -1,
+     430
+    ],
+    [
+     "PC-242",
+     -2,
+     9
+    ]
+   ],
+   "intact": "No catalyst lost, no relief valve lifted, no limit to air broken."
+  },
+  {
+   "id": "exchanger-leak",
+   "name": "The feed exchanger leaks into the product",
+   "clue": [
+    "AI-240 H"
+   ],
+   "show": [
+    "AI-240",
+    "AI-241",
+    "FC-240"
+   ],
+   "goal": [
+    [
+     "AI-240",
+     0,
+     600,
+     "diesel below 600 ppm sulphur"
+    ],
+    [
+     "HS-245",
+     0.5,
+     1,
+     "diesel going to its tank"
+    ],
+    [
+     "FC-240",
+     40,
+     110,
+     "treater running at 40% or more"
+    ]
+   ],
+   "least": 3600,
+   "hold": 1800,
+   "limit": 14400,
+   "spoil": 150,
+   "right": [
+    {
+     "at": 60,
+     "set": [
+      "HS-245",
+      0
+     ],
+     "say": "Sent diesel to slop while it is off spec"
+    },
+    {
+     "at": 180,
+     "set": [
+      "FC-240.SP",
+      55
+     ],
+     "say": "Cut the feed to 55%, the most the spare exchanger can take"
+    },
+    {
+     "at": 300,
+     "set": [
+      "HS-247",
+      1
+     ],
+     "say": "Changed over to the spare feed exchanger"
+    },
+    {
+     "at": 900,
+     "when": [
+      "AI-240",
+      "<",
+      520
+     ],
+     "set": [
+      "HS-245",
+      1
+     ],
+     "say": "Diesel clean again: back to its tank"
+    }
+   ],
+   "wrong": {
+    "name": "Raise the reactor temperature",
+    "steps": [
+     {
+      "at": 60,
+      "set": [
+       "TC-240.SP",
+       340
+      ],
+      "say": "Raised the reactor inlet to 340 °C"
+     }
+    ]
+   },
+   "why": [
+    "Two samples told the story. The diesel leaving the reactor was as clean as ever, and the diesel leaving the unit was not. Something dirty was getting in between them, and the only thing between them is the feed exchanger, with raw diesel on one side and treated diesel on the other.",
+    "Raw diesel holds about 9,000 parts per million of sulphur, so a leak of a few percent is enough. Making the reactor hotter cannot clean diesel that never went through it. It only burns up hydrogen."
+   ],
+   "down": [
+    [
+     "FI-210",
+     -1,
+     3
+    ],
+    [
+     "FI-240",
+     -1,
+     5
+    ],
+    [
+     "TI-243",
+     -1,
+     430
+    ],
+    [
+     "PC-242",
+     -2,
+     9
+    ]
+   ],
+   "intact": "No catalyst lost, no relief valve lifted, no limit to air broken."
+  },
+  {
+   "id": "gas-blowby",
+   "name": "High-pressure gas breaks through the separator",
+   "clue": [
+    "LC-240 L",
+    "LC-240 LL"
+   ],
+   "show": [
+    "LC-240",
+    "PC-242",
+    "PC-240"
+   ],
+   "goal": [
+    [
+     "LC-240",
+     20,
+     85,
+     "separator level between 20 and 85%"
+    ],
+    [
+     "PC-242",
+     4,
+     8,
+     "stripper pressure normal"
+    ],
+    [
+     "PC-240",
+     45,
+     80,
+     "reactor at pressure"
+    ],
+    [
+     "FC-240",
+     90,
+     110,
+     "treater at full feed"
+    ]
+   ],
+   "least": 1800,
+   "hold": 900,
+   "limit": 7200,
+   "spoil": 150,
+   "right": [
+    {
+     "at": 30,
+     "set": [
+      "HS-241",
+      1
+     ],
+     "say": "Shut the isolation valve ahead of LV-240"
+    },
+    {
+     "at": 75,
+     "when": [
+      "LC-240",
+      ">",
+      45
+     ],
+     "set": [
+      "LC-240.BYP",
+      48
+     ],
+     "say": "Opened the bypass by hand, about as far as the level valve normally stands"
+    },
+    {
+     "at": 240,
+     "set": [
+      "LC-240.BYP",
+      50
+     ],
+     "say": "Trimmed the bypass to hold the level"
+    }
+   ],
+   "wrong": {
+    "name": "Shut the level valve from its controller",
+    "steps": [
+     {
+      "at": 30,
+      "set": [
+       "LC-240.MODE",
+       0
+      ],
+      "say": "Put LC-240 in manual"
+     },
+     {
+      "at": 36,
+      "set": [
+       "LC-240.OUT",
+       0
+      ],
+      "say": "Told the level valve to shut"
+     }
+    ]
+   },
+   "why": [
+    "The level valve stuck wide open and drained the separator. That liquid was the seal between 60 barg and a stripper built for 10. Once it had gone, hydrogen poured through a valve that was meant to pass only diesel, and the stripper filled in seconds.",
+    "The controller was already asking for the valve to shut, so asking again changed nothing. The way to stop it is a different valve: the isolation valve ahead of it. After that the level can be held by hand on the bypass."
+   ],
+   "down": [
+    [
+     "FI-210",
+     -1,
+     3
+    ],
+    [
+     "FI-240",
+     -1,
+     5
+    ],
+    [
+     "TI-243",
+     -1,
+     430
+    ],
+    [
+     "PC-242",
+     -2,
+     9
+    ]
+   ],
+   "intact": "No catalyst lost, no relief valve lifted, no limit to air broken."
+  },
+  {
+   "id": "sulphur-plant",
+   "name": "The sulphur plant trips",
+   "clue": [
+    "C-260.RUN OFF",
+    "FI-265 H"
+   ],
+   "show": [
+    "FI-265",
+    "FI-266",
+    "FC-240"
+   ],
+   "goal": [
+    [
+     "FI-265",
+     0,
+     0.4,
+     "less than 0.4 t/h of sulphur dioxide"
+    ],
+    [
+     "FC-210",
+     90,
+     110,
+     "reformer still fed"
+    ],
+    [
+     "HS-245",
+     -1,
+     1.5,
+     "diesel accounted for"
+    ]
+   ],
+   "least": 3600,
+   "hold": 1800,
+   "limit": 14400,
+   "spoil": 150,
+   "right": [
+    {
+     "at": 60,
+     "set": [
+      "FC-240.SP",
+      0
+     ],
+     "say": "Stopped the diesel treater. Raw diesel goes to storage"
+    }
+   ],
+   "wrong": {
+    "name": "Try the blower again and again",
+    "steps": [
+     {
+      "at": 60,
+      "set": [
+       "C-260.RUN",
+       1
+      ],
+      "say": "Tried to start C-260"
+     },
+     {
+      "at": 300,
+      "set": [
+       "C-260.RUN",
+       1
+      ],
+      "say": "Tried to start C-260"
+     },
+     {
+      "at": 900,
+      "set": [
+       "C-260.RUN",
+       1
+      ],
+      "say": "Tried to start C-260"
+     }
+    ]
+   },
+   "why": [
+    "The hydrogen sulphide washed out of the treaters has to go somewhere. With the sulphur plant down it goes to the flare, and every tonne of sulphur becomes two tonnes of sulphur dioxide.",
+    "You cannot mend a blower from the control room, but you can stop making hydrogen sulphide. The diesel treater makes over 90% of it, so that is the one to cut. The naphtha treater makes under 2%, and stopping it would cost the refinery its hydrogen."
+   ],
+   "down": [
+    [
+     "FI-210",
+     -1,
+     3
+    ],
+    [
+     "FI-240",
+     -1,
+     5
+    ],
+    [
+     "TI-243",
+     -1,
+     430
+    ],
+    [
+     "PC-242",
+     -2,
+     9
+    ]
+   ],
+   "intact": "No catalyst lost, no relief valve lifted, no limit to air broken."
+  },
+  {
+   "id": "naphtha-sulphur",
+   "name": "Sulphur slips past the naphtha treater",
+   "clue": [
+    "AI-220 L",
+    "FI-221 L",
+    "AI-225 H",
+    "AI-210 H"
+   ],
+   "show": [
+    "AI-220",
+    "AI-225",
+    "FI-221"
+   ],
+   "goal": [
+    [
+     "AI-210",
+     0,
+     0.6,
+     "treated naphtha below 0.6 ppm sulphur"
+    ],
+    [
+     "AI-220",
+     96,
+     110,
+     "octane above 96"
+    ],
+    [
+     "FC-210",
+     90,
+     110,
+     "naphtha treated in full"
+    ]
+   ],
+   "least": 5400,
+   "hold": 1800,
+   "limit": 36000,
+   "spoil": 150,
+   "right": [
+    {
+     "at": 60,
+     "set": [
+      "FC-210.SP",
+      0
+     ],
+     "say": "Stopped the naphtha feed"
+    },
+    {
+     "at": 70,
+     "set": [
+      "FC-240.SP",
+      30
+     ],
+     "say": "Cut the diesel feed, to save hydrogen"
+    },
+    {
+     "at": 400,
+     "when": [
+      "FI-210",
+      "<",
+      4
+     ],
+     "set": [
+      "HS-215",
+      1
+     ],
+     "say": "Swung in the sulphur guard bed"
+    },
+    {
+     "at": 420,
+     "set": [
+      "FC-210.SP",
+      100
+     ],
+     "say": "Brought the naphtha back"
+    },
+    {
+     "at": 1500,
+     "when": [
+      "PC-250",
+      ">",
+      18
+     ],
+     "set": [
+      "FC-240.SP",
+      100
+     ],
+     "say": "Hydrogen is back: diesel to full feed"
+    }
+   ],
+   "wrong": {
+    "name": "Raise the reformer temperature to win the octane back",
+    "steps": [
+     {
+      "at": 60,
+      "set": [
+       "TC-220.SP",
+       515
+      ],
+      "say": "Raised the reformer inlet to 515 °C"
+     },
+     {
+      "at": 1800,
+      "set": [
+       "TC-220.SP",
+       525
+      ],
+      "say": "Raised it again, to 525 °C"
+     }
+    ]
+   },
+   "why": [
+    "Octane and hydrogen both fell while every temperature looked normal. That means the catalyst itself was getting worse, and the usual reason is sulphur, which sticks to the platinum. The naphtha sample would have said so, but it is taken only once an hour.",
+    "Raising the temperature hides the loss for a while and bakes in the damage. Stop feeding the poison first. The guard bed then catches what the treater lets through, and clean recycle gas strips the sulphur off the platinum over the next few hours."
+   ],
+   "down": [
+    [
+     "FI-210",
+     -1,
+     3
+    ],
+    [
+     "FI-240",
+     -1,
+     5
+    ],
+    [
+     "TI-243",
+     -1,
+     430
+    ],
+    [
+     "PC-242",
+     -2,
+     9
+    ]
+   ],
+   "intact": "No catalyst lost, no relief valve lifted, no limit to air broken."
+  },
+  {
+   "id": "gas-plant-heat",
+   "name": "The gas plant loses its heat",
+   "clue": [
+    "P-201.RUN OFF",
+    "TC-201 L"
+   ],
+   "show": [
+    "TC-201",
+    "AI-201",
+    "FI-201"
+   ],
+   "goal": [
+    [
+     "TC-201",
+     102,
+     120,
+     "column bottom above 102 °C"
+    ],
+    [
+     "AI-201",
+     0,
+     75,
+     "vapour pressure below 75 kPa"
+    ],
+    [
+     "HS-205",
+     0.5,
+     1,
+     "light naphtha going to gasoline"
+    ]
+   ],
+   "least": 1800,
+   "hold": 900,
+   "limit": 9000,
+   "spoil": 12,
+   "right": [
+    {
+     "at": 45,
+     "set": [
+      "P-201B.RUN",
+      1
+     ],
+     "say": "Started the standby condensate pump, P-201B"
+    },
+    {
+     "at": 60,
+     "set": [
+      "HS-205",
+      0
+     ],
+     "say": "Sent light naphtha to slop in case it is off spec"
+    },
+    {
+     "at": 900,
+     "when": [
+      "TC-201",
+      ">",
+      103.5
+     ],
+     "set": [
+      "HS-205",
+      1
+     ],
+     "say": "Column hot again: light naphtha back to gasoline"
+    }
+   ],
+   "wrong": {
+    "name": "Open the steam valve wider",
+    "steps": [
+     {
+      "at": 45,
+      "set": [
+       "TC-201.MODE",
+       0
+      ],
+      "say": "Put TC-201 in manual"
+     },
+     {
+      "at": 52,
+      "set": [
+       "TC-201.OUT",
+       100
+      ],
+      "say": "Opened the steam valve fully"
+     }
+    ]
+   },
+   "why": [
+    "Steam gives up its heat by turning to water, and the water has to leave. When the condensate pump stopped, water backed up over the tubes, and steam cannot reach a tube that is under water. Opening the steam valve wider changes nothing.",
+    "With the bottom of the column cold, LPG stays in the light naphtha. Its vapour pressure climbs, and gasoline blended from it would boil in a car’s fuel tank on a hot day."
+   ],
+   "down": [
+    [
+     "FI-210",
+     -1,
+     3
+    ],
+    [
+     "FI-240",
+     -1,
+     5
+    ],
+    [
+     "TI-243",
+     -1,
+     430
+    ],
+    [
+     "PC-242",
+     -2,
+     9
+    ]
+   ],
+   "intact": "No catalyst lost, no relief valve lifted, no limit to air broken."
+  }
+ ]
+}

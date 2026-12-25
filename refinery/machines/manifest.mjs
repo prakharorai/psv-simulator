@@ -1,4 +1,4 @@
-// Your six simulators: where each comes from, and the few places where its text is changed when it stands in for a piece of the plant.
+// Your six simulators, two of them used twice: where each comes from, and the few places where its text is changed when it stands in for a piece of the plant.
 // Nothing in the originals is touched. The build copies them, checks the copy is the version these changes were written for, and adds bridge.js and the machine's own file.
 // Each change is [find, replace with, how many times it must be found]. If a simulator is updated and one no longer fits, the build stops and says which.
 const HOST = n => [/\b(?:window|globalThis)\.claude\b/g, 'window.plantHost', n];
@@ -29,6 +29,15 @@ export const MACHINES = {
   psv: {
     title: 'PSV sizing simulator', artifact: 'https://claude.ai/artifact/7kQZpj5gZnhhohnKpGRGD4', file: 'machines/src/psv.html.txt', sha256: '50c6a10f6f17813b343b5190c657e16d95cc301df5bc197c76796b10c96fbc6f',
     change: [[/window\.claude/g, 'window.plantHost', 2], ['</head>', '<style>.top,#cases,.sum,.chk,.foot,#bRs{display:none!important}body{background:var(--bg)}.pin>.nv{padding:0}</style></head>', 1], ["n:'Cooling or reflux failure'", "n:'Condenser fans lost'", 1]],
+  },
+  'blowby-psv': {
+    title: 'PSV sizing simulator', artifact: 'https://claude.ai/artifact/7kQZpj5gZnhhohnKpGRGD4', file: 'machines/src/psv.html.txt', sha256: '50c6a10f6f17813b343b5190c657e16d95cc301df5bc197c76796b10c96fbc6f',
+    change: [[/window\.claude/g, 'window.plantHost', 2], ['</head>', '<style>.top,#cases,.sum,.chk,.foot,#bRs{display:none!important}body{background:var(--bg)}.pin>.nv{padding:0}</style></head>', 1]],
+  },
+  'hydrogen-compressor': {
+    title: 'Compressor simulator', artifact: 'https://claude.ai/artifact/8it6vE9c9yWRp1QdjZMZqU', file: '../compressor/index.html', sha256: '53baf84862eed6a5e6c282f0b8d65b35dd04101f69edbee48e9836fb73647b1e',
+    change: [HOST(4), css('@media(min-width:640px) and (max-width:1300px){.bar{flex-wrap:wrap}.bar .state{flex:1 0 100%}}'), ["min: 200, max: 500, step: 10, show: v => v + ' rpm' },", "min: 200, max: 500, step: 10, show: v => v + ' rpm' },\n      { id: 'bore', label: 'Cylinder bore', min: 200, max: 450, step: 5, show: v => v + ' mm' },", 1], ["label: 'Header pressure', min: 12, max: 48, step: 1, show: v => v + ' bara'", "label: 'Between stages', min: 25, max: 60, step: 1, show: v => fmt(v, 1) + ' bara'", 1], ["min: 6, max: 14, step: .5, show: v => fmt(v, 1) + ' bara'", "min: 5, max: 25, step: .1, show: v => fmt(v, 1) + ' bara'", 2],
+      ['yM = m.P2 > 34 * BAR ? 60 : 40,', 'yM = Math.max(8, m.P2 / BAR * 1.35),', 1], ['[0, 5, 10, 15, 20, 25, 30], [0, 10, 20, 30, 40, 50, 60].filter(v => v <= this.dom[3] + .01)', 'steps(0, this.dom[1], 5), steps(0, this.dom[3], 5)', 1], ['Set at 52 bara.', 'Set at 50 bara.', 1]],
   },
   'breather-valve': {
     title: 'Breather valve simulator', artifact: 'https://claude.ai/artifact/49zJpPz77Xvo1ud6BkAR6Q', file: '../breather-valve/index.html', sha256: 'f9d4aa74190a09e3437dbf71426679d1ba62d872a566703d22d858ee905aa4c3',

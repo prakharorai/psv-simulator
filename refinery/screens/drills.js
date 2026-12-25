@@ -2,16 +2,16 @@
 // A drill breaks one thing in the plant, watches, and measures. It never changes the plant in any other way.
 import { HARM } from '../engine/faults.js';
 
-export const PRODUCT = { nap: 'naphtha', ker: 'kerosene', die: 'diesel', res: 'residue' };
+export const PRODUCT = { nap: 'naphtha', ker: 'kerosene', die: 'diesel', res: 'residue', lnp: 'light naphtha', dsl: 'diesel' };
 const HOLD_DOWN = 900;                                    // seconds a unit must stay safely stopped to count as "shut down safely"
 export const span = s => (s < 90 ? `${Math.round(s)} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1)} h`);
 const put = (v, d) => { const t = v.toFixed(d); return Number(t) === 0 ? t.replace('-', '') : t; };
 
 // what the plant looks like when it is stopped and safe
-const isDown = read => read('FC-101') < 50 && read('QI-121') < 1 && read('PC-130') < 2.5;
+const DOWN = [['FC-101', -1, 50], ['QI-121', -1, 1], ['PC-130', -2, 2.5]];
 
 export function createDrill(def, plant, alarms, reg, faultAt = 120) {
-  const read = t => plant.read(t), now = () => read('TIME') * 3600, t0 = now(), first = plant.tally();
+  const read = t => plant.read(t), isDown = r => (def.down || DOWN).every(([t, lo, hi]) => r(t) >= lo && r(t) < hi), now = () => read('TIME') * 3600, t0 = now(), first = plant.tally();
   const s = { id: def.id, phase: 'watch', failedAt: null, firstAlarm: null, firstMove: null, good: null, down: null, named: [], endAt: null, end: null, grade: null };
   const nBefore = plant.events().length;
   const spoiled = () => { const b = plant.tally().bad; return Object.fromEntries(Object.keys(b).map(k => [k, (b[k] - first.bad[k]) / 1000])); };
@@ -50,7 +50,7 @@ export function createDrill(def, plant, alarms, reg, faultAt = 120) {
     const harm = plant.harm(), broke = Object.keys(harm), w = worst(), line = timeline(), goal = met(), rows = line.rows, a = rows.find(r => r.who === 'alarm' && r.t >= 0), m = rows.find(r => r.who === 'you' && r.kind === 'operator' && r.t >= 0), d = t => reg.reading(t)?.digits ?? 1, u = t => reg.reading(t)?.unit || '';
     const miss = goal.filter(g => !g.ok).map(g => `${g.tag} read ${put(g.v, d(g.tag))} ${u(g.tag)}`.trim()), sum = Object.values(spoiled()).reduce((x, y) => x + y, 0), gi = s.named.indexOf(def.id), damaged = broke.length > 0, spoilt = w[1] > def.spoil;
     const score = [
-      { max: 4, got: damaged ? 0 : 4, name: 'Nothing damaged', text: damaged ? broke.map(k => `${HARM[k].name}, ${span(harm[k] - s.failedAt)} after the fault. ${HARM[k].why}`).join(' ') : 'No tubes coked, no relief valve lifted, no trays broken.' },
+      { max: 4, got: damaged ? 0 : 4, name: 'Nothing damaged', text: damaged ? broke.map(k => `${HARM[k].name}, ${span(harm[k] - s.failedAt)} after the fault. ${HARM[k].why}`).join(' ') : def.intact || 'No tubes coked, no relief valve lifted, no trays broken.' },
       { max: 3, got: s.grade === 'saved' ? 3 : s.grade === 'down' ? 1 : 0, name: 'Plant back in hand', text: s.grade === 'saved' ? `Held for ${span(def.hold)}: ${goal.map(g => g.say).join(', ')}.` : s.grade === 'down' ? `${isDown(read) ? 'The unit is stopped and safe, but it is not making anything' : 'Nothing broke, but the fault was not put right'}. Still off: ${miss.join(', ') || 'not steady for long enough'}.` : miss.length ? `Not reached. At the end ${miss.join(', ')}.` : 'The readings looked right at the end, but only after the damage was done.' },
       { max: 2, got: gi === 0 ? 2 : gi > 0 ? 1 : 0, name: 'Fault named', text: gi === 0 ? 'Right the first time.' : gi > 0 ? `Right on try ${gi + 1}.` : s.named.length ? 'You named something else.' : 'You did not say what had failed.' },
       { max: 1, got: sum < def.spoil * 0.4 ? 1 : 0, name: 'Tanks kept clean', text: sum < 0.5 ? 'No off-spec product went to a tank.' : `${Math.round(sum)} t of off-spec product went to the tanks, mostly ${PRODUCT[w[0]]}.` },

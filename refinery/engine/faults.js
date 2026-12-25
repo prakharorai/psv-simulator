@@ -29,6 +29,13 @@ export const HARM = {
   burst: { name: 'Column pushed past its test pressure', why: 'Pressure went above 4.55 barg, 1.3 times what the column is built for. The open relief valves could not pass the vapour fast enough. Flanges leak here, and the shell may be stretched.' },
   roof: { name: 'Diesel tank sucked in', why: 'Vacuum in the tank passed 10 mbar. The breather valve could not let air in fast enough, and a tank roof is far weaker against vacuum than it looks.' },
   mixture: { name: 'Fuel met air inside the unit', why: 'Fuel gas or oil was let in while there was still more than 5% oxygen in the column. One spark is enough.' },
+  // the treating units
+  rcoke: { name: 'Reformer catalyst coked', why: 'Coke passed 15% of the catalyst weight. Naphtha was sent over hot catalyst with too little hydrogen to protect it. The reformer has to stop for weeks to burn it off.' },
+  poison: { name: 'Reformer catalyst poisoned', why: 'Sulphur covered the platinum. The reformer cannot make octane or hydrogen until it is stopped and cleaned.' },
+  metal: { name: 'Diesel reactor overheated', why: 'A bed stayed above 470 °C. The steel wall loses strength there while it still holds 60 bar of hydrogen.' },
+  srelief: { name: 'Stripper relief valve lifted to flare', why: 'The stripper reached 10 barg, its last defence.' },
+  sburst: { name: 'Stripper pushed past its test pressure', why: 'Pressure went above 13 barg, 1.3 times what the stripper is built for. The open relief valve could not pass the gas fast enough.' },
+  permit: { name: 'Sulphur dioxide limit broken', why: 'More than 6 tonnes went to air in a day. That is a report to the authorities, and people downwind can smell it.' },
 };
 // Moments worth writing down. [id, is it true now, what to say when it starts, what to say when it ends, seconds it must last]
 export const FACTS = [
