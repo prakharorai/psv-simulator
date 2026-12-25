@@ -1,0 +1,191 @@
+{
+ "note": "Levels 1 to 3. Each mission asks for a prediction, lets the learner try, then explains. {TAG} in an explanation is the live reading. check says how the tests prove the answer in the engine; expect says which way each reading must move (1 up, -1 down).",
+ "levels": [
+  {"level":1,"name":"Tour","aim":"Follow one barrel of crude from the tank to the products. Know every unit and why it is there.","screen":"map"},
+  {"level":2,"name":"Drawings","aim":"Read a tag on the PFD or P&ID and find it in the plant.","screen":"drawings"},
+  {"level":3,"name":"Run","aim":"Change one setpoint at a time and watch the change spread.","screen":"control"}
+ ],
+ "missions": [
+  {
+   "id": "1-1",
+   "level": 1,
+   "name": "From the tank to the furnace",
+   "intro": "Crude leaves its tank cold. Before the furnace burns any fuel, the crude passes through six heat exchangers.",
+   "ask": {"q":"The tank is at 30 °C. How hot is the crude when it reaches the furnace?","options":[{"text":"About 80 °C","why":"That would leave the furnace to do nearly all the heating. The exchangers do far more than most people expect."},{"text":"About 270 °C"},{"text":"About 360 °C","why":"That is the temperature leaving the furnace. The exchangers cannot reach it, because the hottest oil they have is about 345 °C."}],"answer":1,"check":{"kind":"near","tag":"TI-120","values":[80,270,360]}},
+   "steps": [{"do":"tap","screen":"map","want":"TK-001","text":"Tap the crude tank, where the journey starts."},{"do":"tap","screen":"map","want":"P-101","text":"Tap the pump that pushes the crude through everything that follows."},{"do":"tap","screen":"map","want":"E-101","text":"Tap the first exchanger. Cold crude meets warm diesel here."},{"do":"tap","screen":"map","want":"D-110","text":"Tap the round vessel half way along, between the two groups of exchangers."},{"do":"tap","screen":"map","want":"E-106","text":"Tap the last and hottest exchanger before the furnace."},{"do":"tap","screen":"map","want":"F-120","text":"Tap the furnace."}],
+   "explain": ["The crude reaches the furnace at {TI-120}, and none of that heat was bought. Oils leaving the column are hot and have to be cooled anyway, so they warm the crude on their way out.","The six exchangers put in {QI-100}. The furnace adds {QI-120}. So the free heat is bigger than the paid heat.","This is why engineers worry about dirty exchangers. Whatever heat they lose, the furnace has to make up with fuel."]
+  },
+  {
+   "id": "1-2",
+   "level": 1,
+   "name": "Why the crude is washed",
+   "intro": "Crude oil arrives with a little salt water in it. Half way through the exchangers it goes through a vessel called the desalter.",
+   "ask": {"q":"What goes wrong if the salt is left in?","options":[{"text":"It makes acid that eats the top of the column"},{"text":"It fills the crude tank with solid salt","why":"A little settles there, but most stays in the oil as tiny drops of salt water and travels on to the hot equipment."},{"text":"It makes the diesel cloudy","why":"The salt never gets as far as the diesel. It does its damage inside the plant."}],"answer":0},
+   "steps": [{"do":"tap","screen":"map","want":"S-39","text":"Tap the pipe that brings fresh wash water to the crude."},{"do":"tap","screen":"map","want":"D-110","text":"Tap the desalter."},{"do":"tap","screen":"map","want":"S-40","text":"Tap the pipe that takes the salty water away."},{"do":"tap","screen":"map","want":"S-06","text":"Tap the pipe carrying clean crude out of the desalter."}],
+   "explain": ["In the furnace, salt breaks down and makes an acid gas. Hot and dry, it does no harm. At the top of the column, where steam first turns to water, it dissolves and becomes strong acid.","The desalter mixes fresh water into the crude to dissolve the salt. An electric field then pulls the water drops together until they are big enough to sink.","Only {AI-110} of salt is left in the crude after it."]
+  },
+  {
+   "id": "1-3",
+   "level": 1,
+   "name": "How much of it boils",
+   "intro": "The furnace heats the crude to 360 °C. Then a wide pipe carries it into the column.",
+   "ask": {"q":"How much of the crude has turned to vapour when it leaves the furnace?","options":[{"text":"About a tenth","why":"The light parts boiled long before 360 °C. Naphtha, kerosene and most of the diesel are already vapour."},{"text":"A little over half"},{"text":"All of it","why":"Nearly half the crude boils above 360 °C. Heating it further would crack it and leave coke in the furnace tubes."}],"answer":1,"check":{"kind":"near","tag":"VI-120","values":[10,57,100]}},
+   "steps": [{"do":"tap","screen":"map","want":"F-120","text":"Tap the furnace and read how much of the crude has boiled."},{"do":"tap","screen":"map","want":"S-10","text":"Tap the pipe that carries the hot crude to the column."},{"do":"tap","screen":"map","want":"T-130","text":"Tap the column."}],
+   "explain": ["{VI-120} of the crude is vapour when it leaves the furnace. That is why the pipe to the column is so wide: vapour needs far more room than liquid.","The column can only sort what has boiled. The part that stayed liquid falls to the bottom and leaves as residue.","Why not heat it more? Above about 370 °C the oil starts to crack and leaves coke inside the tubes. To get more out of the residue, a later unit boils it under vacuum instead."]
+  },
+  {
+   "id": "1-4",
+   "level": 1,
+   "name": "Which product leaves where",
+   "intro": "Kerosene boils between about 165 and 230 °C. Diesel boils between about 230 and 360 °C.",
+   "ask": {"q":"Which one is drawn off higher up the column?","options":[{"text":"Kerosene"},{"text":"Diesel","why":"Diesel condenses while the vapour is still hot, so it drops out lower down."},{"text":"Both at the same height","why":"Then they would come out as one mixed product. The height is what separates them."}],"answer":0,"check":{"kind":"cooler","tags":["TI-131","TI-132"]}},
+   "steps": [{"do":"tap","screen":"map","want":"S-11","text":"Work down from the top. Tap the pipe where vapour leaves the very top of the column."},{"do":"tap","screen":"map","want":"S-19","text":"Tap the pipe that draws off kerosene."},{"do":"tap","screen":"map","want":"S-22","text":"Tap the pipe that draws off diesel."},{"do":"tap","screen":"map","want":"S-28","text":"Tap the pipe that takes residue off the bottom."}],
+   "explain": ["The column is hot at the bottom and cooler at the top. Vapour rises and cools, and each part of it turns back to liquid where the temperature suits it.","Read the temperatures from the top down: {TC-130}, then {TI-131} at the kerosene draw, {TI-132} at the diesel draw and {TI-134} at the bottom.","So height in the column means temperature, and temperature means product."]
+  },
+  {
+   "id": "1-5",
+   "level": 1,
+   "name": "Round the top of the column",
+   "intro": "Naphtha leaves the top as vapour. Fans cool it until it turns to liquid, and it collects in a drum.",
+   "ask": {"q":"Where does the liquid naphtha go from the drum?","options":[{"text":"All of it to the naphtha tank","why":"Then nothing would cool the top of the column, and heavier oil would rise into the naphtha."},{"text":"About half to the tank and half back into the column"},{"text":"All of it back into the column","why":"That is only done during start-up. In normal running there would be no naphtha to sell."}],"answer":1,"check":{"kind":"share","part":"FI-130","rest":"FI-142","values":[0,0.5,1]}},
+   "steps": [{"do":"tap","screen":"map","want":"E-107","text":"Tap the condenser, where the fans are."},{"do":"tap","screen":"map","want":"V-140","text":"Tap the drum that catches the liquid."},{"do":"tap","screen":"map","want":"P-102","text":"Tap the pump that sends naphtha back to the column."},{"do":"tap","screen":"map","want":"S-14","text":"Tap the pipe where that naphtha, called reflux, goes back into the column."},{"do":"tap","screen":"map","want":"PSV-130","text":"Now tap what protects the column if the condenser fails."}],
+   "explain": ["{FI-130} goes back into the column and {FI-142} goes to the tank. The part that goes back is called reflux.","Reflux is cold liquid running down the trays. It keeps heavier oil from rising into the naphtha, and it carries heat up to the condenser.","If the condenser stops, the vapour has nowhere to go and the pressure climbs. The relief valves then open to the flare by themselves."]
+  },
+  {
+   "id": "1-6",
+   "level": 1,
+   "name": "What the refinery does next",
+   "view": "refinery",
+   "intro": "The crude unit only sorts the crude. The rest of the refinery turns what it sorted into things people buy.",
+   "ask": {"q":"Which stream leaving the crude unit is the biggest?","options":[{"text":"Naphtha","why":"Naphtha is the most talked about because it becomes gasoline, but it is less than a fifth of the crude."},{"text":"Diesel","why":"Diesel is the biggest product you can nearly sell as it is, but it is only about a quarter of the crude."},{"text":"Residue"}],"answer":2,"check":{"kind":"biggest","tags":["FI-142","FC-132","FI-154"]}},
+   "steps": [{"do":"tap","screen":"map","want":"U-200","text":"Tap the unit that splits the lightest part into LPG and light naphtha."},{"do":"tap","screen":"map","want":"U-210","text":"Tap the unit that takes sulphur out of heavy naphtha."},{"do":"tap","screen":"map","want":"U-220","text":"Tap the unit that raises the octane of naphtha and makes hydrogen."},{"do":"tap","screen":"map","want":"U-230","text":"Tap the unit that cleans kerosene for jet fuel."},{"do":"tap","screen":"map","want":"U-240","text":"Tap the unit that takes sulphur out of diesel."},{"do":"tap","screen":"map","want":"U-300","text":"Tap the unit that boils the residue again under vacuum."},{"do":"tap","screen":"map","want":"U-310","text":"Tap the unit that breaks heavy oil into gasoline."}],
+   "explain": ["Residue is the biggest stream, at {FI-154}: nearly half of all the crude. Sold as it is, it would be the cheapest.","That is why refineries build the vacuum unit and the catalytic cracker. Between them they turn a large part of the residue into gasoline, diesel and LPG.","The treaters all do one job: they use hydrogen to take sulphur out. The reformer makes that hydrogen."]
+  },
+  {
+   "id": "2-1",
+   "level": 2,
+   "name": "Which drawing to open",
+   "sheet": "pfd",
+   "intro": "A plant has two main kinds of drawing. The PFD (process flow diagram) shows the main equipment and streams on one sheet. The P&ID (piping and instrumentation diagram) shows every instrument and valve, over many sheets.",
+   "ask": {"q":"You need to know how many tonnes of diesel an hour go to the tank, and how hot it is. Which do you open first?","options":[{"text":"The PFD and its stream table"},{"text":"The P&ID","why":"The P&ID tells you what is fitted to the pipe, not how much normally flows through it."},{"text":"Neither. Only the control room knows","why":"The control room knows what is flowing now. The PFD and its table give the overall picture, and here the table is live."}],"answer":0},
+   "steps": [{"do":"tap","screen":"drawings","sheet":"pfd","want":"E-109","text":"On the PFD, tap the cooler that diesel passes just before its tank."},{"do":"tap","screen":"drawings","sheet":"pfd","want":"S-27","text":"Tap the stream that leaves that cooler for the tank."},{"do":"tap","screen":"drawings","sheet":"table","want":"S-27","text":"Open the stream table and tap the same stream. Read its flow."},{"do":"tap","screen":"drawings","sheet":"pid","want":"FV-132","text":"Now open the P&IDs and tap the valve that sets the diesel flow. It is on P&ID 5."}],
+   "explain": ["The PFD answers “what goes where, and how much?”. Every pipe on it has a stream number, and the stream table lists the flow and temperature for that number.","The P&ID answers “what is fitted here, and how is it controlled?”. It has the transmitters, controllers, valves and the position each valve fails to.","The stream number S-27 is the same on both drawings and on the map. That number is what ties them together."]
+  },
+  {
+   "id": "2-2",
+   "level": 2,
+   "name": "Read a tag",
+   "sheet": "pid-3",
+   "intro": "A tag is a short code. The first letter says what is measured. The letters after it say what the instrument does. The number says which loop it belongs to.",
+   "ask": {"q":"What does LC-134 do?","options":[{"text":"It controls a level"},{"text":"It shows a level but cannot change it","why":"That would be LI-134. I stands for indicator, which only shows."},{"text":"It is the valve on the residue pipe","why":"The valve is LV-134. V stands for valve. LC-134 is what tells it where to go."}],"answer":0},
+   "steps": [{"do":"tap","screen":"drawings","sheet":"pid","want":"LT-134","text":"On P&ID 3, tap what measures the level at the bottom of the column."},{"do":"tap","screen":"drawings","sheet":"pid","want":"LC-134","text":"Tap what decides what to do about that level."},{"do":"tap","screen":"drawings","sheet":"pid","want":"LV-134","text":"Tap what actually moves."},{"do":"tap","screen":"drawings","sheet":"pid","want":"TI-132","text":"Tap the instrument that shows the temperature where diesel is drawn off."}],
+   "explain": ["L is level, T is temperature, P is pressure and F is flow. After that, T is a transmitter, C a controller, V a valve and I an indicator.","LT-134, LC-134 and LV-134 share the number 134 because they are one loop. One measures, one decides, one moves.","Watch the letter T. First in a tag it means temperature. Second, it means transmitter. So TT-130 is a temperature transmitter."]
+  },
+  {
+   "id": "2-3",
+   "level": 2,
+   "name": "From the drawing to the plant",
+   "sheet": "pid-4",
+   "intro": "TC-130 holds the temperature at the top of the column. Its valve, TV-130, is somewhere else.",
+   "ask": {"q":"Which pipe is that valve on?","options":[{"text":"The reflux going back into the column"},{"text":"The vapour leaving the top","why":"That is where the temperature is measured. A valve there would throttle the whole column."},{"text":"The fuel gas to the furnace","why":"That one belongs to TC-120, which holds the furnace outlet temperature."}],"answer":0,"check":{"kind":"on","tag":"TC-130","lines":["S-14","S-11","S-41"]}},
+   "steps": [{"do":"tap","screen":"drawings","sheet":"pid","want":"TV-130","text":"On P&ID 4, follow the dashed line from TC-130 and tap the valve it moves."},{"do":"tap","screen":"map","want":"TV-130","text":"Now find that valve on the map and tap it."},{"do":"tap","screen":"drawings","sheet":"pid","want":"E-105","text":"On P&ID 2, tap the exchanger warmed by the diesel pumparound."},{"do":"tap","screen":"map","want":"E-105","text":"Find it on the map and tap it."}],
+   "explain": ["The valve is on the reflux pipe. More cold reflux makes the top cooler; less lets it get hotter. So the controller measures in one place and acts in another.","Dashed lines on a P&ID are signals, not pipes. They show which valve a controller moves, however far away it is.","When you go looking for equipment on site, take the tag with you. The number on the drawing is the number on the nameplate."]
+  },
+  {
+   "id": "2-4",
+   "level": 2,
+   "name": "Follow one pipe across sheets",
+   "sheet": "pid-3",
+   "intro": "Residue leaves the bottom of the column and passes three exchangers: first E-106, then E-104, then E-103.",
+   "ask": {"q":"Why do those numbers run backwards?","options":[{"text":"The exchangers are numbered along the crude, and the residue runs the other way"},{"text":"Somebody made a mistake on the drawing","why":"It looks odd, but it is deliberate. Follow the crude instead and the numbers run in order."},{"text":"They are numbered by size, biggest first","why":"Size has nothing to do with it. Equipment is usually numbered in the order the main flow meets it."}],"answer":0},
+   "steps": [{"do":"tap","screen":"drawings","sheet":"pid","want":"P-107","text":"On P&ID 3, tap the pump that takes residue from the column."},{"do":"tap","screen":"drawings","sheet":"pid-2","want":"S-29","text":"Follow its pipe to the edge of the sheet and tap the arrow there. It takes you to P&ID 2."},{"do":"tap","screen":"drawings","sheet":"pid-2","want":"S-30","text":"On P&ID 2, tap the pipe that carries residue from E-106 to E-104."},{"do":"tap","screen":"drawings","sheet":"pid-1","want":"S-32","text":"Go on to P&ID 1 and tap the pipe that takes residue from E-103 to its tank."},{"do":"tap","screen":"map","want":"TK-164","text":"Find the tank it ends in on the map."}],
+   "explain": ["The crude gets hotter from E-101 to E-106, so the hottest residue meets the hottest crude first. Then the cooler residue meets cooler crude. Running the two against each other recovers the most heat.","A pipe that leaves one sheet carries on at an arrow with the same stream number on the next sheet. That is how a whole plant fits on paper."]
+  },
+  {
+   "id": "2-5",
+   "level": 2,
+   "name": "When the air fails",
+   "sheet": "pid-1",
+   "intro": "Control valves are moved by compressed air. If the air is lost, a spring pushes each valve fully open or fully shut. The P&ID marks which: FO means it fails open, FC means it fails closed.",
+   "ask": {"q":"Which way should the crude feed valve go if the air is lost?","options":[{"text":"Open"},{"text":"Shut","why":"That stops the crude, but the furnace is still very hot. With nothing flowing, its tubes would overheat."},{"text":"Stay where it is","why":"A plain spring valve cannot do that. It has to go one way or the other, so engineers choose the safer one."}],"answer":0,"check":{"kind":"fail","tag":"FC-101","values":["open","closed","stay"]}},
+   "steps": [{"do":"taps","screen":"drawings","sheet":"pid","want":["FV-101","PV-130","TV-130","FV-133","FV-135"],"text":"Five valves in the unit are marked FO. Find and tap all five. Look on P&IDs 1, 3 and 4."},{"do":"tap","screen":"drawings","sheet":"pid","want":"TV-120","text":"Now tap the fuel gas valve on P&ID 2 and read its mark."}],
+   "explain": ["The crude valve opens, because crude flowing through the furnace tubes is what keeps them cool. The fuel gas valve shuts, which stops the heat.","The other four that open all help to cool the column or let pressure out: reflux, the two pumparounds and the off-gas.","Careful with FC. Next to a valve it means “fails closed”. In a tag such as FC-101 it means “flow controller”."]
+  },
+  {
+   "id": "2-6",
+   "level": 2,
+   "name": "What the shapes mean",
+   "sheet": "pid-2",
+   "intro": "On a P&ID the shape around a tag tells you where the instrument lives.",
+   "ask": {"q":"QI-121 is drawn with six sides. What does that tell you?","options":[{"text":"The control system works it out from other readings"},{"text":"It is an alarm","why":"Alarms are ordinary control system points. The A in the tag tells you, not the shape."},{"text":"It is mounted on the furnace","why":"A plain circle means it is out in the plant. Six sides means there is nothing out there at all."}],"answer":0},
+   "steps": [{"do":"tap","screen":"drawings","sheet":"pid","want":"TT-120","text":"Tap the instrument that is out in the plant, measuring the furnace outlet temperature."},{"do":"tap","screen":"drawings","sheet":"pid","want":"TC-120","text":"Tap the controller it reports to, which lives in the control system."},{"do":"tap","screen":"drawings","sheet":"pid","want":"QI-121","text":"Tap the reading for the fuel being fired. Nothing in the plant measures it directly."},{"do":"tap","screen":"drawings","sheet":"pid","want":"XA-120","text":"Tap the trip that shuts the fuel gas valve."}],
+   "explain": ["A plain circle is a device in the plant that you could walk up to. A circle in a square is in the control system, on the operator’s screen. Six sides means a calculation.","The furnace’s fuel heat is worked out from the fuel gas flow. If that flow meter is wrong, the calculation is wrong too, so it pays to know which readings are real."]
+  },
+  {
+   "id": "3-1",
+   "level": 3,
+   "name": "A hotter furnace",
+   "intro": "The furnace outlet is held at 360 °C. You are going to raise it by 5 °C and change nothing else.",
+   "ask": {"q":"What happens to the heat the overhead condenser has to remove?","options":[{"text":"It goes up"},{"text":"It stays the same","why":"The heat has to leave somewhere. The products and pumparounds take a little of it, but the top of the column takes most."},{"text":"It goes down","why":"More heat goes in at the bottom, so more has to come out, not less."}],"answer":0,"check":{"kind":"moves","tag":"QI-140","least":0.5}},
+   "steps": [{"do":"set","screen":"control","tag":"TC-120","to":365,"text":"Open TC-120 and raise its setpoint to 365 °C."},{"do":"wait","screen":"control","hours":2,"text":"Let the plant run for 2 hours."}],
+   "watch": ["TC-120","QI-121","VI-120","FI-130","QI-140","FI-142"],
+   "expect": {"QI-121":1,"VI-120":1,"FI-130":1,"QI-140":1},
+   "explain": ["The furnace burns more fuel and more of the crude boils. That extra vapour rises, and the condenser has to turn it back into liquid.","Look at the naphtha to the tank: it hardly moves. The extra liquid goes back down the column as reflux, because the top temperature is still held where it was.","So a hotter furnace gives you cleaner separation, not more naphtha. It costs fuel, and it uses up condenser capacity you may need on a hot day."]
+  },
+  {
+   "id": "3-2",
+   "level": 3,
+   "name": "A hotter column top",
+   "intro": "TC-130 holds the top of the column at 124 °C by sending back cold reflux. You are going to raise it to 128 °C.",
+   "ask": {"q":"What happens to the amount of naphtha?","options":[{"text":"It goes up"},{"text":"It stays the same","why":"The top temperature decides what can leave as vapour. Change it and the naphtha changes."},{"text":"It goes down","why":"A cooler top would do that. A hotter top lets more through."}],"answer":0,"check":{"kind":"moves","tag":"FI-142","least":1}},
+   "steps": [{"do":"set","screen":"control","tag":"TC-130","to":128,"text":"Open TC-130 and raise its setpoint to 128 °C."},{"do":"wait","screen":"control","hours":2,"text":"Let the plant run for 2 hours."}],
+   "watch": ["TC-130","FI-130","FI-142","AI-131","AI-133","FI-154"],
+   "expect": {"FI-130":-1,"FI-142":1,"AI-131":1,"FI-154":-1},
+   "explain": ["To let the top get hotter, the controller cuts the reflux. With less cold liquid coming down, slightly heavier oil can leave as vapour, so there is more naphtha.","AI-131 is the temperature where naphtha ends and kerosene begins, called the cut point. It moved up, so your naphtha now holds some of what used to be kerosene.","The kerosene and diesel draws stayed the same size, so each one shifted to heavier oil too. The residue paid for it."]
+  },
+  {
+   "id": "3-3",
+   "level": 3,
+   "name": "Draw more kerosene",
+   "intro": "Jet fuel is selling well, so you want more kerosene. You are going to raise the draw from 63 to 73 t/h.",
+   "ask": {"q":"What happens to the temperature where kerosene is drawn off?","options":[{"text":"It goes up"},{"text":"It stays the same","why":"The tray holds whatever is boiling there. Take more, and what is there becomes heavier."},{"text":"It goes down","why":"Heavier oil boils hotter, so its tray gets hotter, not cooler."}],"answer":0,"check":{"kind":"moves","tag":"TI-131","least":2}},
+   "steps": [{"do":"set","screen":"control","tag":"FC-131","to":73,"text":"Open FC-131 and raise its setpoint to 73 t/h."},{"do":"wait","screen":"control","hours":2,"text":"Let the plant run for 2 hours."}],
+   "watch": ["FC-131","TI-131","AI-132","FI-130","FC-132","FI-154"],
+   "expect": {"TI-131":1,"AI-132":1,"FI-130":-1,"FI-154":-1},
+   "explain": ["There is only so much true kerosene in the crude. To give you 10 t/h more, the column has to reach down into oil that was diesel. Heavier oil boils hotter, so the tray heats up.","AI-132, the cut between kerosene and diesel, moved up by about 10 °C. Jet fuel must not freeze at height, and heavier oil freezes sooner, so this is how a plant goes off spec.","A kerosene tray running hotter than usual is an early sign that somebody is drawing too much."]
+  },
+  {
+   "id": "3-4",
+   "level": 3,
+   "name": "Where the extra diesel comes from",
+   "intro": "You are going to raise the diesel draw from 133 to 143 t/h. Kerosene stays on its own controller.",
+   "ask": {"q":"Something else has to shrink by about 10 t/h. What?","options":[{"text":"Naphtha","why":"Naphtha is set by the temperature at the top of the column, a long way above the diesel draw."},{"text":"Kerosene","why":"Kerosene has its own flow controller holding it at 63 t/h, so it cannot shrink."},{"text":"Residue"}],"answer":2,"check":{"kind":"falls most","tags":["FI-142","FC-131","FI-154"]}},
+   "steps": [{"do":"set","screen":"control","tag":"FC-132","to":143,"text":"Open FC-132 and raise its setpoint to 143 t/h."},{"do":"wait","screen":"control","hours":2,"text":"Let the plant run for 2 hours."}],
+   "watch": ["FC-132","FI-154","FI-138","AI-133","TI-132","FC-131"],
+   "expect": {"FI-154":-1,"FI-138":-1,"AI-133":1,"TI-132":1},
+   "explain": ["The diesel came out of the residue, tonne for tonne. Diesel now reaches about 11 °C deeper into the heavy oil, which you can see in AI-133.","Diesel sells for more than residue, so this looks like free money. The limit is FI-138, the overflash: liquid that washes the trays between diesel and residue. It fell sharply.","If the overflash runs out, those trays dry up and dark residue carries over into the diesel. Good operators draw close to that limit but not past it."]
+  },
+  {
+   "id": "3-5",
+   "level": 3,
+   "name": "Slow a pumparound",
+   "intro": "The diesel pumparound takes hot diesel from the column, gives its heat to the crude in E-105 and returns it. You are going to cut it from 430 to 300 t/h.",
+   "ask": {"q":"What happens to the fuel burned in the furnace?","options":[{"text":"It goes up"},{"text":"It stays the same","why":"The pumparound is on the product side, but its heat was going into the crude. The furnace notices."},{"text":"It goes down","why":"Less heat taken from the column sounds like a saving, but that heat was warming the crude."}],"answer":0,"check":{"kind":"moves","tag":"QI-121","least":1}},
+   "steps": [{"do":"set","screen":"control","tag":"FC-135","to":300,"text":"Open FC-135 and lower its setpoint to 300 t/h."},{"do":"wait","screen":"control","hours":2,"text":"Let the plant run for 2 hours."}],
+   "watch": ["FC-135","QI-105","TI-120","QI-121","FI-130","QI-140"],
+   "expect": {"QI-105":-1,"TI-120":-1,"QI-121":1,"FI-130":1,"QI-140":1},
+   "explain": ["E-105 now gives the crude less heat, so the crude reaches the furnace colder. The furnace makes up the difference with more fuel.","You pay twice. The heat the pumparound no longer removes goes up the column instead, so the reflux rises and the condenser throws it away into the air.","This is the big lesson of the unit: a problem on the product side shows up as a colder furnace inlet. When TI-120 drifts down, look at the exchangers, not the furnace."]
+  },
+  {
+   "id": "3-6",
+   "level": 3,
+   "name": "Run more crude",
+   "intro": "The refinery wants more crude: from 662 up to 700 m³/h, about 6% more. First you will raise only the feed.",
+   "ask": {"q":"You leave the kerosene and diesel draws alone. Where does most of the extra crude end up?","options":[{"text":"In the naphtha","why":"A little does, but naphtha is only a small part of the crude."},{"text":"In the diesel","why":"The diesel flow controller holds 133 t/h whatever the feed does."},{"text":"In the residue"}],"answer":2,"check":{"kind":"rises most","tags":["FI-142","FC-132","FI-154"]}},
+   "steps": [{"do":"set","screen":"control","tag":"FC-101","to":700,"text":"Open FC-101 and raise its setpoint to 700 m³/h."},{"do":"wait","screen":"control","hours":2,"text":"Let the plant run for 2 hours and look at the residue."},{"do":"set","screen":"control","tag":"FC-131","to":67,"text":"Now share out the extra crude. Raise the kerosene draw, FC-131, to 67 t/h."},{"do":"set","screen":"control","tag":"FC-132","to":141,"text":"Raise the diesel draw, FC-132, to 141 t/h."},{"do":"wait","screen":"control","hours":2,"text":"Let the plant run for 2 more hours."}],
+   "watch": ["FC-101","QI-121","FI-154","AI-133","FI-138","FC-132"],
+   "expect": {"QI-121":1,"FI-154":1},
+   "explain": ["With only the feed raised, nearly all the extra crude left as residue. Good diesel was going to the residue tank: the diesel cut, AI-133, dropped by about 13 °C.","Raising the two draws by the same 6% brought the cut back to where it started. Now every product gets its share.","That links all three things you have practised. Draws set the cuts, exchangers set the furnace inlet, and the furnace has to pay for every extra tonne."]
+  }
+ ]
+}

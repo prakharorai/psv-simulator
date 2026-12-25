@@ -3,9 +3,15 @@
 // and every change is written to the event journal, so Phase 5 can replay what the learner did.
 // Grey everywhere. Colour appears only when something is wrong: an alarm, a trip, a flood, a failed test.
 
+import { createTags } from '../engine/tags.js';
+import { drawStrips } from './trends.js';
+import { clock } from '../engine/alarms.js';
+
+// E.root and E.host are given when it runs inside the training page, which then owns the clock.
 export function startControlRoom(E) {
-  const { plant, alarms, rec, room, tags, map, tests } = E;
-  const $ = i => document.getElementById(i), NS = 'http://www.w3.org/2000/svg';
+  const { plant, alarms, rec, room, tags, map, tests } = E, root = E.root || document, home = E.root || document.body, host = E.host || document.body, wide = () => E.host ? E.host.clientWidth : innerWidth, reg = createTags(tags);
+  if (E.host) root.querySelector('.top').style.display = 'none';
+  const $ = i => root.getElementById(i), NS = 'http://www.w3.org/2000/svg';
   const el = (t, p = {}, ...k) => { const e = document.createElement(t); for (const [a, b] of Object.entries(p)) a in e && a !== 'list' ? e[a] = b : e.setAttribute(a, b); e.append(...k.flat().filter(x => x !== null && x !== undefined && x !== false)); return e; };
   const sv = (t, p = {}, ...k) => { const e = document.createElementNS(NS, t); for (const [a, b] of Object.entries(p)) e.setAttribute(a, b); e.append(...k.flat().filter(Boolean)); return e; };
   const num = (v, d = 1) => { const s = (+v).toFixed(d); return Number(s) === 0 ? s.replace('-', '') : s; };
@@ -16,7 +22,7 @@ export function startControlRoom(E) {
   const byTag = {}; for (const a of alarms.defs()) (byTag[a.tag] ??= []).push(a);
   const limitsOf = tag => (byTag[tag] || []).filter(a => ['H', 'HH', 'L', 'LL'].includes(a.kind)).map(a => ({ value: a.limit, kind: a.kind, pri: a.pri, id: a.id }));
   const worst = tag => { let p = 0, fresh = false, gone = false; for (const a of byTag[tag] || []) { const s = alarms.state(a.id); if (s.active || !s.acked) { if (!p || a.pri < p) { p = a.pri; fresh = !s.acked; gone = !s.active; } } } return p ? { pri: p, fresh, gone } : null; };
-  const WORDS = { 'PSV-130': ['Shut', 'Open'], 'XA-120': ['Healthy', 'Tripped'], 'HS-100': ['Off', 'Pressed'], 'IA-100.AVAIL': ['Lost', 'Available'], 'C-101.RUN': ['Stopped', 'Running'] };
+  const WORDS = { 'PSV-130': ['Shut', 'Open'], 'XA-120': ['Healthy', 'Tripped'], 'HS-100': ['Off', 'Pressed'], 'HS-120': ['Ready', 'Pressed'], 'IA-100.AVAIL': ['Lost', 'Available'], 'C-101.RUN': ['Stopped', 'Running'] };
   const shown = t => WORDS[t] ? WORDS[t][+(read(t) > 0.5)] : /\.RUN$/.test(t) ? (read(t) > 0 ? 'Running' : 'Stopped') : num(read(t), digitsOf(t));
   const unitOf = t => WORDS[t] || /\.RUN$/.test(t) ? '' : info[t]?.unit ?? '', digitsOf = t => info[t]?.digits ?? 1, nameOf = t => info[t]?.name ?? what[t]?.name ?? t;
   const live = [];                                  // things to refresh a few times a second
@@ -33,13 +39,13 @@ export function startControlRoom(E) {
   // ---------- commands. The only way anything here changes the plant ----------
   function command(tag, value, text) {
     const e = plant.set(tag, value); if (e) { toast(e); return e; }
-    alarms.log({ type: 'operator', tag, text, value }); refresh(); return '';
+    alarms.log({ type: 'operator', tag, text, value }); refresh(); E.onCommand?.(tag, value); return '';
   }
   function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.k); toast.k = setTimeout(() => { t.hidden = true; }, 4000); }
 
   // ---------- header: clock, speed, emergency stop ----------
   const SPEEDS = [0, 1, 10, 100, 600];
-  SPEEDS.forEach(s => $('speeds').append(el('button', { textContent: s ? `${s}×` : 'Pause', ariaPressed: String(s === 1), ariaLabel: s ? `Run at ${s} times real time` : 'Pause', onclick: e => { paused = !s; if (s) speed = s; for (const b of $('speeds').children) b.setAttribute('aria-pressed', String(b === e.currentTarget)); } })));
+  if (!E.host) SPEEDS.forEach(s => $('speeds').append(el('button', { textContent: s ? `${s}×` : 'Pause', ariaPressed: String(s === 1), ariaLabel: s ? `Run at ${s} times real time` : 'Pause', onclick: e => { paused = !s; if (s) speed = s; for (const b of $('speeds').children) b.setAttribute('aria-pressed', String(b === e.currentTarget)); } })));
   $('esd').onclick = () => { if (read('HS-100')) return command('HS-100', 0, 'Released the emergency stop'); $('esd-dlg').showModal(); };
   $('esd-go').onclick = () => { $('esd-dlg').close(); command('HS-100', 1, 'Pressed the emergency stop'); };
   $('esd-no').onclick = () => $('esd-dlg').close();
@@ -47,8 +53,8 @@ export function startControlRoom(E) {
 
   // ---------- views ----------
   const VIEWS = ['overview', 'trends', 'alarms', 'tests'];
-  function show(v) { view = v; if (location.hash.slice(1) !== v && (location.hash || v !== 'overview')) history.replaceState(null, '', '#' + v); for (const x of VIEWS) { $('v-' + x).hidden = x !== v; document.querySelectorAll(`[data-view=${x}]`).forEach(b => b.setAttribute('aria-current', String(x === v))); } if (v === 'trends') drawTrend(); if (v === 'tests') drawTests(); if (v === 'alarms') drawAlarms(true); }
-  document.querySelectorAll('[data-view]').forEach(b => { b.onclick = () => show(b.dataset.view); });
+  function show(v) { view = v; if (!E.host && location.hash.slice(1) !== v && (location.hash || v !== 'overview')) history.replaceState(null, '', '#' + v); for (const x of VIEWS) { $('v-' + x).hidden = x !== v; root.querySelectorAll(`[data-view=${x}]`).forEach(b => b.setAttribute('aria-current', String(x === v))); } if (v === 'trends') drawTrend(); if (v === 'tests') drawTests(); if (v === 'alarms') drawAlarms(true); }
+  root.querySelectorAll('[data-view]').forEach(b => { b.onclick = () => show(b.dataset.view); });
 
   // ---------- analog bar: normal band, alarm limits, setpoint and a pointer ----------
   function bar(tag, { sp = isLoop(tag) } = {}) {
@@ -93,19 +99,22 @@ export function startControlRoom(E) {
   const valve = (tag, x, y, vert = false) => { const g = hit(sv('g', { class: 'valve', transform: `translate(${x} ${y})${vert ? ' rotate(90)' : ''}` }), tag, `${tag} ${what[tag]?.name || ''}`); g.append(sv('path', { d: 'M-9 -6 L9 6 L9 -6 L-9 6 Z' }), sv('path', { d: 'M0 0 V-10 M-5 -10 H5', class: 'stem' })); G.kit.append(g); };
   const box = (tag, x, y, w, h, title, sub, rx = 4) => { const g = hit(sv('g', { class: 'kit' }), tag, title); g.append(sv('rect', { x, y, width: w, height: h, rx })); G.kit.append(g); label(x + w / 2, y + h / 2 - (sub ? 2 : -5), title, 'klbl', 'middle'); if (sub) label(x + w / 2, y + h / 2 + 15, sub, 'ksub', 'middle'); return g; };
 
+  // where a product leaves for its tank
+  const prod = (tag, y, name) => { const g = hit(sv('g', { class: 'out' }), tag, `${tag} ${nameOf(tag)}`); g.append(sv('rect', { x: 1084, y: y - 17, width: 92, height: 38, rx: 2 }), sv('text', { x: 1090, y: y - 1, class: 'prod' }, name), sv('text', { x: 1090, y: y + 15, class: 'ksub' }, tag)); G.kit.append(g); };
   // feed and preheat, left
   { const g = hit(sv('g', { class: 'kit' }), 'TK-001', 'Crude tank'); g.append(sv('path', { d: 'M24 40 Q66 18 108 40 V118 H24Z' })); G.kit.append(g); label(66, 70, 'TK-001', 'klbl', 'middle'); label(66, 88, 'Crude tank', 'ksub', 'middle'); }
   vbox('LI-001', 30, 128, 78);
   line([[108, 100], [150, 100]], 'noarrow'); pump('P-101', 164, 100); line([[177, 100], [262, 100], [262, 182]]); valve('FC-101', 222, 100);
   vbox('FC-101', 184, 40); vbox('PI-102', 296, 82, 86);
-  box('E-COLD', 56, 186, 230, 46, 'E-101 · E-102 · E-103', 'Cold preheat'); vbox('QI-108', 296, 192, 86);
-  line([[171, 232], [171, 280]]); line([[20, 262], [60, 262], [60, 280]]); valve('FC-110', 36, 262); label(14, 248, 'Wash water', 'ksub');
+  // crude passes the cold exchangers right to left, then the hot ones right to left
+  line([[214, 209], [128, 209]], 'noarrow'); box('E-101', 214, 186, 72, 46, 'E-101', 'Diesel'); box('E-102', 135, 186, 72, 46, 'E-102', 'Kerosene'); box('E-103', 56, 186, 72, 46, 'E-103', 'Residue'); vbox('QI-108', 296, 192, 86);
+  line([[92, 232], [92, 280]]); line([[20, 262], [60, 262], [60, 280]]); valve('FC-110', 36, 262); label(14, 248, 'Wash water', 'ksub');
   { const g = hit(sv('g', { class: 'kit' }), 'D-110', 'Desalter'); g.append(sv('rect', { x: 56, y: 282, width: 230, height: 56, rx: 28 }), sv('path', { d: 'M76 320 H266', class: 'iface' })); G.kit.append(g); label(171, 307, 'D-110 Desalter', 'klbl', 'middle'); }
   vbox('LC-110', 296, 284, 86); vbox('FC-110', 296, 330, 86);
   line([[130, 338], [130, 364], [24, 364]]); valve('LC-110', 92, 364); label(22, 386, 'Brine', 'ksub');
-  vbox('TI-110', 184, 352, 92); line([[171, 338], [171, 420]]);
-  box('E-HOT', 56, 424, 230, 46, 'E-104 · E-105 · E-106', 'Hot preheat'); vbox('QI-109', 296, 430, 86);
-  line([[171, 470], [171, 560], [334, 560]]); vbox('TI-120', 184, 488, 92);
+  vbox('TI-110', 146, 352, 92); line([[250, 338], [250, 420]]);
+  line([[214, 447], [128, 447]], 'noarrow'); box('E-104', 214, 424, 72, 46, 'E-104', 'Residue'); box('E-105', 135, 424, 72, 46, 'E-105', 'Diesel'); box('E-106', 56, 424, 72, 46, 'E-106', 'Residue'); vbox('QI-109', 296, 430, 86);
+  line([[92, 470], [92, 560], [334, 560]]); vbox('TI-120', 184, 488, 92);
   // furnace
   { const g = hit(sv('g', { class: 'kit' }), 'F-120', 'Furnace'); g.append(sv('path', { d: 'M338 600 V420 L372 392 H446 L480 420 V600Z' }), sv('path', { d: 'M394 392 V350 H424 V392', class: 'stack' }), sv('path', { d: 'M360 590 Q370 570 380 590 M400 590 Q410 570 420 590 M440 590 Q450 570 460 590', class: 'flame' })); G.kit.append(g); label(409, 470, 'F-120', 'klbl', 'middle'); label(409, 488, 'Furnace', 'ksub', 'middle'); live.push(() => g.classList.toggle('out', !!plant.tripReason())); }
   const tripTxt = sv('text', { x: 409, y: 524, class: 'trip', 'text-anchor': 'middle' }); G.kit.append(tripTxt);
@@ -119,20 +128,20 @@ export function startControlRoom(E) {
   valve('FC-133', 578, 256, true); valve('FC-135', 578, 366, true);
   line([[540, 592], [598, 592]]); valve('FC-136', 562, 592); label(536, 598, 'Steam', 'ksub', 'end');
   // residue out of the bottom
-  line([[639, 610], [639, 640], [700, 640]], 'noarrow'); pump('P-107', 712, 640); line([[725, 640], [1080, 640]]); valve('LC-134', 790, 640); label(1090, 644, 'Residue', 'prod'); vbox('FI-154', 840, 592, 92);
+  line([[639, 610], [639, 640], [700, 640]], 'noarrow'); pump('P-107', 712, 640); line([[725, 640], [1080, 640]]); valve('LC-134', 790, 640); prod('TK-164', 640, 'Residue'); vbox('FI-154', 840, 592, 92);
   // kerosene and diesel draws, right
-  line([[678, 236], [736, 236], [736, 268]], 'noarrow'); pump('P-105', 736, 280); line([[749, 280], [1080, 280]]); valve('FC-131', 800, 280); label(1090, 284, 'Kerosene', 'prod'); vbox('FC-131', 840, 232, 92);
-  line([[678, 340], [736, 340], [736, 378]], 'noarrow'); pump('P-106', 736, 390); line([[749, 390], [1080, 390]]); valve('FC-132', 800, 390); label(1090, 394, 'Diesel', 'prod'); vbox('FC-132', 840, 342, 92);
+  line([[678, 236], [736, 236], [736, 268]], 'noarrow'); pump('P-105', 736, 280); line([[749, 280], [1080, 280]]); valve('FC-131', 800, 280); prod('TK-162', 280, 'Kerosene'); vbox('FC-131', 840, 232, 92);
+  line([[678, 340], [736, 340], [736, 378]], 'noarrow'); pump('P-106', 736, 390); line([[749, 390], [1080, 390]]); valve('FC-132', 800, 390); prod('TK-163', 390, 'Diesel'); vbox('FC-132', 840, 342, 92);
   line([[836, 440], [770, 440], [770, 404]]); valve('FC-137', 800, 440); vbox('FC-137', 840, 422, 92); label(946, 445, 'stripper steam', 'ksub');
   // overhead: condenser, drum, reflux, naphtha, off-gas, relief valves
   line([[639, 64], [639, 30], [736, 30]]);
   { const g = hit(sv('g', { class: 'kit' }), 'E-107', 'Overhead condenser'); g.append(sv('rect', { x: 738, y: 16, width: 120, height: 28, rx: 2 }), sv('circle', { cx: 770, cy: 30, r: 9, class: 'fan' }), sv('circle', { cx: 826, cy: 30, r: 9, class: 'fan' })); G.kit.append(g); label(798, 60, 'E-107 Condenser', 'ksub', 'middle'); }
   line([[858, 30], [880, 30], [880, 98]]); vbox('TI-140', 900, 40, 86);
-  { const g = hit(sv('g', { class: 'kit' }), 'D-140', 'Overhead drum'); g.append(sv('rect', { x: 790, y: 100, width: 160, height: 44, rx: 22 })); G.kit.append(g); label(870, 127, 'D-140 Drum', 'klbl', 'middle'); }
+  { const g = hit(sv('g', { class: 'kit' }), 'V-140', 'Overhead drum'); g.append(sv('rect', { x: 790, y: 100, width: 160, height: 44, rx: 22 })); G.kit.append(g); label(870, 127, 'V-140 Drum', 'klbl', 'middle'); }
   line([[690, 30], [690, 8]], 'noarrow'); { const g = hit(sv('g', { class: 'valve' }), 'PSV-130', 'Column relief valves'); g.append(sv('path', { d: 'M682 24 L698 24 L690 12Z M690 12 V4 M684 4 H700' })); G.kit.append(g); label(704, 12, 'PSV-130 to flare', 'ksub'); }
-  line([[950, 122], [1080, 122]]); valve('PC-130', 1000, 122); label(1090, 126, 'Off-gas', 'prod');
+  line([[950, 122], [1080, 122]]); valve('PC-130', 1000, 122); prod('C-101', 122, 'Off-gas');
   line([[820, 144], [820, 168]], 'noarrow'); pump('P-102', 820, 180); line([[807, 180], [700, 180], [700, 100], [680, 100]]); valve('TC-130', 760, 180); vbox('FI-130', 704, 116, 78);
-  line([[930, 144], [930, 168]], 'noarrow'); pump('P-108', 930, 180); line([[943, 180], [1080, 180]]); valve('LC-140', 975, 180); label(1090, 184, 'Naphtha', 'prod');
+  line([[930, 144], [930, 168]], 'noarrow'); pump('P-108', 930, 180); line([[943, 180], [1080, 180]]); valve('LC-140', 975, 180); prod('TK-161', 180, 'Naphtha');
   vbox('LC-140', 990, 136, 86); vbox('FI-142', 990, 194, 86);
   svg.addEventListener('click', e => { const g = e.target.closest('.hit'); if (g) open(g.dataset.tag); });
   svg.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('.hit')) { e.preventDefault(); open(e.target.closest('.hit').dataset.tag); } });
@@ -156,34 +165,31 @@ export function startControlRoom(E) {
   }
 
   // ---------- faceplates ----------
-  const EQUIP = {
-    'TK-001': ['Crude tank', ['LI-001', 'TI-001', 'FC-101']], 'E-COLD': ['Cold preheat, E-101 to E-103', ['QI-108', 'TI-103', 'QI-101', 'QI-102', 'QI-103', 'TI-101', 'TI-102', 'TI-111', 'TI-112', 'TI-113'], 'Crude from the tank picks up heat from diesel product, the kerosene pumparound and residue before the desalter. Dirt in these exchangers shows up as a colder furnace inlet.'],
-    'E-HOT': ['Hot preheat, E-104 to E-106', ['QI-109', 'TI-120', 'QI-104', 'QI-105', 'QI-106', 'TI-104', 'TI-105', 'TI-114', 'TI-115', 'TI-116'], 'After the desalter, residue and the diesel pumparound heat the crude to about 270 °C. Every 10 °C lost here costs the furnace about 4.6 MW.'],
-    'D-110': ['Desalter', ['LC-110', 'TI-110', 'FC-110', 'FI-110', 'AI-110']], 'F-120': ['Furnace', ['TC-120', 'TI-120', 'QI-121', 'QI-120', 'FI-120', 'VI-120', 'PI-120']],
-    'T-130': ['Crude column', ['PC-130', 'TC-130', 'TI-131', 'TI-132', 'TI-133', 'PI-133', 'TI-134', 'LC-134', 'FI-130', 'FI-138', 'QI-130', 'AI-131', 'AI-132', 'AI-133']],
-    'E-107': ['Overhead condenser', ['QI-140', 'QI-141', 'TI-140', 'PC-130']], 'D-140': ['Overhead drum', ['LC-140', 'TI-140', 'FI-141', 'FI-142', 'FI-143']],
-    'PSV-130': ['Column relief valves', ['PSV-130', 'PC-130', 'FI-145']],
-  };
+  // what a plate for a piece of equipment or a pipe shows, straight from the tag list
+  const equip = t => { const e = reg.get(t); return e && ['equipment', 'line', 'unit'].includes(e.type) && !PUMPS.includes(t) ? [e.name, e.read.filter(r => info[r]), e.what] : null; };
   const owner = t => ({ 'HS-100': 'F-120', 'XA-120': 'F-120', 'E-107.AVAIL': 'E-107' })[t] || (/\.RUN$/.test(t) ? t.slice(0, -4) : t);
   const fpEl = $('fp');
-  function open(tag) {
+  function open(asked) {
+    const e = reg.get(asked); if (!e || e.area !== 'crude') { toast(`${asked} is not in the crude unit`); return false; }
+    const tag = e.loop || e.tag;
     selected = tag; fpLive = []; svg.querySelectorAll('.hit.sel').forEach(n => n.classList.remove('sel')); svg.querySelectorAll(`.hit[data-tag="${tag}"]`).forEach(n => n.classList.add('sel'));
-    const close = el('button', { className: 'x', textContent: '×', ariaLabel: 'Close faceplate', onclick: () => { selected = null; fpEl.hidden = true; document.body.classList.remove('fp-open'); svg.querySelectorAll('.hit.sel').forEach(n => n.classList.remove('sel')); } });
+    const close = el('button', { className: 'x', textContent: '×', ariaLabel: 'Close faceplate', onclick: () => { selected = null; fpEl.hidden = true; host.classList.remove('fp-open'); svg.querySelectorAll('.hit.sel').forEach(n => n.classList.remove('sel')); } });
     const pumpTag = PUMPS.includes(tag) ? tag : null, loopTag = isLoop(tag) ? tag : null;
     let kids;
-    if (loopTag) kids = loopPlate(tag); else if (pumpTag) kids = pumpPlate(tag); else if (EQUIP[tag]) kids = equipPlate(tag); else kids = readingPlate(tag);
-    fpEl.replaceChildren(close, ...kids); fpEl.hidden = false; document.body.classList.add('fp-open'); fpEl.scrollTop = 0;
-    if (innerWidth < 1100 && view !== 'overview' && view !== 'alarms') show('overview');
-    fpTrend(); refresh();
+    if (loopTag) kids = loopPlate(tag); else if (pumpTag) kids = pumpPlate(tag); else if (equip(tag)) kids = equipPlate(tag); else kids = readingPlate(tag);
+    if (E.go) kids.push(el('div', { className: 'links' }, el('button', { textContent: 'On the map', onclick: () => E.go('map', asked) }), el('button', { textContent: 'On the P&ID', onclick: () => E.go('drawings', asked, 'pid') })));
+    fpEl.replaceChildren(close, ...kids); fpEl.hidden = false; host.classList.add('fp-open'); fpEl.scrollTop = 0;
+    if (wide() < 1100 && view !== 'overview' && view !== 'alarms') show('overview');
+    fpTrend(); refresh(); E.onOpen?.(asked); return true;
   }
   const head = (tag, name, sub) => [el('span', { className: 'id', textContent: tag }), el('h2', { textContent: name }), sub ? el('p', { className: 'what', textContent: sub }) : null];
-  const rows = list => el('dl', {}, ...list.map(t => { const [v, g] = value(t); fpLive.push(g); return el('div', { className: isLoop(t) || PUMPS.includes(t) || EQUIP[t] ? 'link' : '', onclick: () => (isLoop(t) ? open(t) : null) }, el('dt', {}, nameOf(t), el('small', { textContent: t })), el('dd', {}, v)); }));
+  const rows = list => el('dl', {}, ...list.map(t => { const [v, g] = value(t); fpLive.push(g); return el('div', { className: t === selected || /\./.test(t) ? '' : 'link', onclick: () => (t === selected || /\./.test(t) ? null : open(t)) }, el('dt', {}, nameOf(t), el('small', { textContent: t })), el('dd', {}, v)); }));
   const alarmsFor = tag => { const a = (byTag[tag] || []).concat(byTag[tag + '.RUN'] || []); return a.length ? el('details', { className: 'lims' }, el('summary', { textContent: `Alarms on ${tag} (${a.length})` }), el('ul', {}, ...a.map(d => el('li', {}, icon(d.pri), el('span', {}, `${d.text}${d.limit !== undefined ? ` (${E.alarmData.kinds[d.kind]}, ${d.kind === 'DEV' ? '±' : ''}${d.limit} ${unitOf(tag)})` : ''}. `, el('em', { textContent: d.act })))))) : null; };
   const nice = r => { const m = 10 ** Math.floor(Math.log10(r)); return [1, 2, 5, 10].map(k => k * m).find(s => s >= r * 0.999); };
   function loopPlate(tag) {
     const L = plant.loop(tag), d = digitsOf(tag), u = unitOf(tag), [rlo, rhi] = room.ranges[tag] || [L.lo, L.hi], step = nice((rhi - rlo) / 100);
     const [pvBox, g1] = value(tag, 'big'), [b, g2] = bar(tag); fpLive.push(g1, g2);
-    const spIn = el('input', { type: 'number', inputMode: 'decimal', step: String(step), ariaLabel: 'New setpoint' }), outIn = el('input', { type: 'number', inputMode: 'decimal', step: '1', min: '0', max: '100', ariaLabel: 'New valve output' });
+    const spIn = el('input', { type: 'number', inputMode: 'decimal', step: 'any', ariaLabel: 'New setpoint' }), outIn = el('input', { type: 'number', inputMode: 'decimal', step: 'any', min: '0', max: '100', ariaLabel: 'New valve output' });
     const spNow = el('b'), outNow = el('b'), posNow = el('b'), mA = el('button', { textContent: 'Auto' }), mM = el('button', { textContent: 'Manual' });
     const setSp = v => command(tag + '.SP', +(+v).toFixed(6), `Changed ${tag} setpoint from ${num(read(tag + '.SP'), d)} to ${num(+v, d)} ${u}`);
     const setOut = v => command(tag + '.OUT', Math.max(0, Math.min(100, +v)), `Moved ${tag} valve from ${num(read(tag + '.OUT'), 0)} to ${num(Math.max(0, Math.min(100, +v)), 0)} %`);
@@ -198,7 +204,7 @@ export function startControlRoom(E) {
       hint.textContent = auto ? 'In auto the controller moves the valve to hold the setpoint. Switch to manual to move the valve yourself.' : 'In manual the valve stays where you put it and the setpoint is ignored. Switching back to auto is bumpless.';
     });
     const facts = `Valve fails ${L.fail} if instrument air is lost, and takes ${L.stroke} s to travel fully. Tuning: gain ${L.kp}, reset ${L.ti} s. ${L.act > 0 ? 'Opens' : 'Closes'} as the reading rises.`;
-    return [...head(tag, nameOf(tag), what[tag]?.what), el('div', { className: 'pvrow' }, pvBox, el('span', { className: 'seg mode', role: 'group', ariaLabel: 'Mode' }, mA, mM)), b,
+    return [...head(tag, nameOf(tag), what[tag]?.what), el('p', { className: 'note', textContent: `${reg.get(tag).sensor} measures, ${tag} decides, ${reg.get(tag).valve} moves.` }), el('div', { className: 'pvrow' }, pvBox, el('span', { className: 'seg mode', role: 'group', ariaLabel: 'Mode' }, mA, mM)), b,
       el('div', { className: 'entries' }, spRow, outRow, el('p', { className: 'pos' }, 'Valve actually at ', posNow)), hint, el('div', { className: 'mini' }, el('canvas', { id: 'fpc', height: 190 })), el('div', { className: 'seg span', id: 'fpspan' }), alarmsFor(tag), el('p', { className: 'note' }, facts)];
   }
   function pumpPlate(tag) {
@@ -209,19 +215,19 @@ export function startControlRoom(E) {
     return [...head(tag, n, what[tag]?.what), el('p', { className: 'pvrow' }, 'Now: ', st), el('div', { className: 'seg mode', role: 'group', ariaLabel: 'Start or stop' }, on, off), rows(extra), el('div', { className: 'mini' }, el('canvas', { id: 'fpc', height: 150 })), el('div', { className: 'seg span', id: 'fpspan' }), alarmsFor(tag)];
   }
   function equipPlate(tag) {
-    const [name, list, txt] = EQUIP[tag], k = [...head(tag.startsWith('E-') && tag.length > 5 ? name.split(', ')[1] : tag, name, txt || what[tag]?.what), rows(list)];
+    const [name, list, txt] = equip(tag), k = [...head(tag, name, txt), rows(list)];
     if (tag === 'F-120') { const r = el('button', { className: 'go', textContent: 'Reset furnace trip', onclick: () => command('HS-120', 1, 'Reset the furnace trip') }), why = el('p', { className: 'note' }); fpLive.push(() => { const t = plant.tripReason(); r.hidden = !t; why.textContent = t ? `Tripped: ${t.toLowerCase()}. The reset is refused while the cause is still there.` : 'Trips by itself on low crude flow (below 40%), high outlet temperature (390 °C) or the emergency stop.'; }); k.push(why, r); }
     return [...k, el('div', { className: 'mini' }, el('canvas', { id: 'fpc', height: 150 })), el('div', { className: 'seg span', id: 'fpspan' })];
   }
-  function readingPlate(tag) {
-    const t = info[tag], [v, g] = value(tag, 'big'), [b, g2] = room.ranges[tag] ? bar(tag) : [null, () => {}]; fpLive.push(g, g2);
-    return [...head(tag, nameOf(tag), `In the ${t?.group?.toLowerCase() || 'unit'}. A reading only: nothing to set here.`), el('div', { className: 'pvrow' }, v), b, el('div', { className: 'mini' }, el('canvas', { id: 'fpc', height: 150 })), el('div', { className: 'seg span', id: 'fpspan' }), alarmsFor(tag)];
+  function readingPlate(id) {
+    const e = reg.get(id), tag = reg.value(id), t = info[tag], [v, g] = value(tag, 'big'), [b, g2] = room.ranges[tag] ? bar(tag) : [null, () => {}]; fpLive.push(g, g2);
+    return [...head(id, nameOf(tag), e.type === 'calculated' ? 'Worked out by the control system from other readings. Nothing to set here.' : e.type === 'switch' ? 'A push button. The emergency stop is at the top of this screen; the trip reset is on the furnace, F-120.' : `Measured at ${e.at}, ${(reg.get(e.at)?.name || 'the unit').toLowerCase()}. A reading only: nothing to set here.`), el('div', { className: 'pvrow' }, v), b, el('div', { className: 'mini' }, el('canvas', { id: 'fpc', height: 150 })), el('div', { className: 'seg span', id: 'fpspan' }), alarmsFor(tag)];
   }
   let fpSpan = 600;
   function fpTrend() {
     const c = $('fpc'); if (!c || !selected) return; const sp = $('fpspan');
     if (sp && !sp.children.length) for (const [s, n] of [[600, '10 min'], [3600, '1 h'], [8 * 3600, '8 h']]) sp.append(el('button', { textContent: n, ariaPressed: String(s === fpSpan), onclick: () => { fpSpan = s; for (const b of sp.children) b.setAttribute('aria-pressed', String(b.textContent === n)); fpTrend(); } }));
-    const tag = selected, main = isLoop(tag) ? tag : PUMPS.includes(tag) ? ({ 'P-101': 'FC-101', 'P-102': 'FI-130', 'P-103': 'FC-133', 'P-104': 'FC-135', 'P-105': 'FC-131', 'P-106': 'FC-132', 'P-107': 'FI-154', 'P-108': 'FI-142', 'C-101': 'FI-141' }[tag]) : EQUIP[tag] ? EQUIP[tag][1][0] : tag;
+    const tag = selected, main = isLoop(tag) ? tag : PUMPS.includes(tag) ? ({ 'P-101': 'FC-101', 'P-102': 'FI-130', 'P-103': 'FC-133', 'P-104': 'FC-135', 'P-105': 'FC-131', 'P-106': 'FC-132', 'P-107': 'FI-154', 'P-108': 'FI-142', 'C-101': 'FI-141' }[tag]) : equip(tag) ? equip(tag)[1][0] : reg.value(tag);
     if (!rec.tags().includes(main)) { c.parentNode.hidden = true; return; } c.parentNode.hidden = false;
     const strips = [strip(main)]; if (isLoop(main)) strips.push({ title: 'Valve', unit: '%', digits: 0, lo: 0, hi: 100, lines: [{ tag: main + '.POS', kind: 'out' }] });
     const t1 = now(); drawStrips(c, strips, rec.get, t1 - fpSpan, t1, ink(), { timeLabel: clockShort, time: true });
@@ -279,7 +285,7 @@ export function startControlRoom(E) {
     $('rate').textContent = `${rate} in 10 min`; $('rate').title = `${rate} alarms raised in the last 10 minutes of plant time. More than ${E.alarmData.flood.count} is a flood.`; $('rate').classList.toggle('hot', rate > E.alarmData.flood.count * 0.7 && !fl);
     $('flood').hidden = !fl; if (fl) $('flood').textContent = `Alarm flood: ${rate} alarms in 10 minutes. Deal with the first alarm, not the newest.`;
     $('ackall').disabled = !c.new; $('ackall2').disabled = !c.new; $('ackall').textContent = c.new ? `Acknowledge ${c.new}` : 'Acknowledge';
-    document.querySelectorAll('[data-view=alarms] b').forEach(b => { b.textContent = c.shown || ''; });
+    root.querySelectorAll('[data-view=alarms] b').forEach(b => { b.textContent = c.shown || ''; });
     const esd = read('HS-100') > 0, trip = plant.tripReason();
     $('stopband').hidden = !esd && !trip; $('stoptxt').textContent = esd ? 'Emergency stop active: charge pump held off, furnace tripped.' : trip ? `Furnace tripped: ${trip.toLowerCase()}.` : '';
     $('trip-reset').hidden = esd || !trip; $('esd').textContent = esd ? 'Release stop' : 'Emergency stop'; $('esd').classList.toggle('held', esd);
@@ -313,7 +319,7 @@ export function startControlRoom(E) {
   }
 
   // ---------- colours for the canvases, read from the page ----------
-  let INK = null; const ink = () => INK || (INK = (() => { const q = el('i'); document.body.append(q); const v = n => { q.style.color = `var(${n})`; return getComputedStyle(q).color; }; const r = { ink: v('--ink'), ink2: v('--ink2'), grid: v('--grid'), plot: v('--plot'), line: v('--line'), pri: { 1: v('--p1'), 2: v('--p2'), 3: v('--p3') }, font: getComputedStyle(document.body).fontFamily }; q.remove(); return r; })());   // canvas needs colours worked out, not var()
+  let INK = null; const ink = () => INK || (INK = (() => { const q = el('i'); home.append(q); const v = n => { q.style.color = `var(${n})`; return getComputedStyle(q).color; }; const r = { ink: v('--ink'), ink2: v('--ink2'), grid: v('--grid'), plot: v('--plot'), line: v('--line'), pri: { 1: v('--p1'), 2: v('--p2'), 3: v('--p3') }, font: getComputedStyle(host).fontFamily }; q.remove(); return r; })());   // canvas needs colours worked out, not var()
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { INK = null; refresh(); if (view === 'tests') redrawTests(); });
   const themeWatch = new MutationObserver(() => { INK = null; refresh(); if (view === 'tests') redrawTests(); }); themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
@@ -323,7 +329,7 @@ export function startControlRoom(E) {
     if (view === 'trends') drawTrend(); if (view === 'alarms') drawJournal(); if (selected) fpTrend();
   }
   addEventListener('resize', () => { if (view === 'tests') redrawTests(); refresh(); });
-  addEventListener('keydown', e => { if (e.key === 'Escape' && selected && !$('esd-dlg').open) fpEl.querySelector('.x')?.click(); });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && host.clientWidth && selected && !$('esd-dlg').open) fpEl.querySelector('.x')?.click(); });
   let last = 0, owed = 0, seen = 0;
   function frame(t) {
     const dt = Math.min(0.25, (t - last) / 1000); last = t;
@@ -331,6 +337,11 @@ export function startControlRoom(E) {
     if (t - seen > 250) { seen = t; refresh(); }
     requestAnimationFrame(frame);
   }
+  // every tag in the unit by name, for people who would rather search than tap
+  { const GROUPS = [['Control loops', e => e.type === 'controller'], ['Equipment', e => e.type === 'equipment'], ['Pipes', e => e.type === 'line'], ['Measured readings', e => e.type === 'indicator' || e.type === 'switch'], ['Worked-out readings', e => e.type === 'calculated'], ['Transmitters', e => e.type === 'transmitter'], ['Valves', e => e.type === 'valve'], ['Systems', e => e.type === 'unit']];
+    for (const [label, f] of GROUPS) $('tagfind').append(el('optgroup', { label }, ...reg.all('crude').filter(f).sort((a, b) => a.tag.localeCompare(b.tag)).map(e => el('option', { value: e.tag, textContent: `${e.tag}  ${e.name}` }))));
+    $('tagfind').onchange = e => { const t = e.target.value; e.target.value = ''; if (t) open(t); }; }
+  if (E.host) { show('overview'); refresh(); return { open, show, refresh, view: () => view, close: () => fpEl.querySelector('.x')?.click(), selected: () => selected }; }
   const fromHash = () => { const h = location.hash.slice(1); show(VIEWS.includes(h) ? h : 'overview'); }; addEventListener('hashchange', fromHash);
   fromHash(); refresh(); requestAnimationFrame(t => { last = t; frame(t); });
   return { open, show, refresh };

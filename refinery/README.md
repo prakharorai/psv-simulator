@@ -7,8 +7,9 @@ An invented 100,000 barrel a day refinery, in plain JavaScript. For training onl
 | 1. Engine | The crude unit in numbers | `index.html` (built) |
 | 2. Plant map | Cutaway crude unit inside a block view of the whole refinery | `map.html` (run `npm run build` to make it) |
 | 3. Control room | Unit overview, faceplates, trends, alarm list, event journal, emergency stop, 1× to 600× | `control-room.html` (run `npm run build` to make it) |
+| 4. Tour and drawings | 18 missions (levels 1 to 3), a PFD, five P&ID sheets and a stream table, with the map and the control room in the same page | `training.html` (run `npm run build` to make it) |
 
-`map.html` and `control-room.html` are left out of git on purpose: this repository is public and has GitHub Pages turned on, so a built page here would be live on the web.
+`map.html`, `control-room.html` and `training.html` are left out of git on purpose: this repository is public and has GitHub Pages turned on, so a built page here would be live on the web.
 
 ## Use the engine
 
@@ -31,11 +32,18 @@ Control loops take `.SP`, `.MODE` (auto or manual), `.OUT` (valve, manual only) 
 | `engine/units.js` | Exchangers, crude pump, steam and water |
 | `engine/controls.js` | Control loops, valves, furnace trip |
 | `engine/plant.js` | The flowsheet, time step and tags |
-| `data/` | Design basis and tag list |
-| `data/plant-map.json` | Everything the map shows: items, pipes, blocks, routes, and what each one does |
+| `data/design-basis.json` | Design basis |
+| `data/tags.json` | **The one tag list:** names, explanations, readings and where each is measured |
+| `engine/tags.js` | Looks tags up: what a tag is, where it is on the map, what its letters mean |
+| `data/plant-map.json` | Where things sit on the map. Places only, no names |
+| `data/drawings.json` | Where things sit on the PFD and P&IDs. Places only, no names |
+| `data/missions.json` | The missions: prediction, steps, explanation, and how the tests prove each answer |
 | `screens/values.html` | The Phase 1 page, before the build |
 | `screens/map.js` | Draws the map, zooms, and finds what was tapped |
-| `screens/map.html` | The Phase 2 page around it, before the build |
+| `screens/map-page.js`, `map.html` | The map's panel, search and key figures, and the Phase 2 page around it |
+| `screens/drawings.js`, `.css`, `.html` | Draws the sheets as SVG, and the viewer around them |
+| `screens/missions.js` | The mission rules (`createRun`) and the panel (`startMissions`) |
+| `screens/training.html` | The Phase 4 page that joins every screen to one plant, before the build |
 | `engine/alarms.js` | The alarm system: delays, deadbands, acknowledgement, flood count, event journal |
 | `data/alarms.json` | 54 alarms, each with a priority, what it means and what to do |
 | `data/control-room.json` | Bar ranges, key indicators, trend groups and trainer upsets for the control room |
@@ -43,7 +51,7 @@ Control loops take `.SP`, `.MODE` (auto or manual), `.OUT` (valve, manual only) 
 | `screens/control-room.js`, `.html` | The control room page, before the build |
 | `tests/` | Checks, test runner and last results. `steps.js` and `loops.mjs` are the setpoint step tests |
 
-`npm test` runs the engine tests, the map checks, the loop step tests and the control room checks (about two and a half minutes). `npm run test:map`, `test:loops` and `test:room` run one set alone. `npm run build` rebuilds both pages. Run both, in that order, before saving.
+`npm test` runs everything (about four minutes): engine, tag list, map, missions, loop steps, control room, then it builds the pages and tests `training.html` in a real browser. `npm run test:tags`, `test:map`, `test:missions`, `test:loops`, `test:room` and `test:page` run one set alone. The browser test needs Playwright with Chromium and says SKIPPED without it. Run `npm test` before saving.
 
 ## Choices made while building
 
@@ -55,7 +63,7 @@ Control loops take `.SP`, `.MODE` (auto or manual), `.OUT` (valve, manual only) 
 ## The plant map
 
 - **It only reads.** `createMap(eye, ...)` is given one function, `read`. A test fails if the map or its page sends a command. The page itself steps the clock.
-- **Tags.** Loops, pumps, exchangers and readings use the engine's tags. New here: equipment without an engine tag (`TK-001`, `D-110`, `F-120`, `T-130`, `T-132`, `V-140`, `X-145`, `E-108`, `E-109`), crude unit pipes `S-01` to `S-46`, refinery units `U-100` to `U-900`, refinery streams `R-01` to `R-18`, products `PR-01` to `PR-05`. Use these in the PFD and P&ID.
+- **Tags.** Loops, pumps, exchangers and readings use the engine's tags. Added in Phase 2: equipment without an engine tag (`TK-001`, `D-110`, `F-120`, `T-130`, `T-132`, `V-140`, `X-145`, `E-108`, `E-109`), crude unit pipes `S-01` to `S-46`, refinery units `U-100` to `U-900`, refinery streams `R-01` to `R-18`, products `PR-01` to `PR-05`.
 - **Added to the engine:** `TI-111` to `TI-116`, the hot stream leaving each exchanger. The engine already worked these out.
 - **Assumed, not calculated:** 45 °C after the kerosene and diesel rundown coolers (`E-108`, `E-109`), which the engine does not have. Stripping steam is 300 °C, as in the engine.
 - **Grey pipes** have no temperature in the engine. **White pipes** have no flow.
@@ -72,6 +80,31 @@ Control loops take `.SP`, `.MODE` (auto or manual), `.OUT` (valve, manual only) 
 - **Retuned in this phase,** after the step tests: FC-101 gain 0.4 → 2 and reset 12 → 8 s (it took 6 minutes for a 10 m³/h step); TC-130 reset 1200 → 600 s (77 minutes to settle, now 22); LC-110 gain 1.5 → 8 and reset 900 → 1500 s (it was still swinging after 3 hours). All Phase 1 tests still pass.
 - **Crude feed tops out near 715 m³/h** with FC-101 wide open: the charge pump's limit. The large FC-101 step is +40 m³/h for that reason. A high-feed alarm at 720 m³/h says so.
 - **Trainer upsets** (condenser fans, instrument air, reflux pump, fouling of E-106) are there to try the alarms. Phase 5 replaces them with the nine scored faults.
+
+## One tag list
+
+- **`data/tags.json` is the only place a tag is named or explained.** The map and the drawings hold places, and look everything else up. To add a tag, add it there first; the tests then fail until it is on the map, on a P&ID and in the control room.
+- **188 crude unit tags** must be on all three. Thirty more (`U-200` to `PR-05`, `R-01` to `R-18`) belong to the rest of the refinery and are on the map only. `TIME` and `MB-100` belong to the simulator.
+- **"On the map"** means the tag opens an item there. A reading opens the pipe or equipment where it is measured (`at` in the list), with its row marked. **"In the control room"** means it opens a plate with a live value. Not every tag is drawn on the overview; all are under "Find a tag".
+- **New in Phase 4:** a transmitter and a valve for each loop, so `FC-101` is measured by `FT-101` and moves `FV-101`. The engine still knows the loop as `FC-101`.
+- **Corrected:** the control room called the overhead drum `D-140`. It is `V-140` everywhere now.
+
+## The drawings
+
+- **PFD.** Drawn from the map's own coordinates, so the two cannot disagree. It leaves out transmitters and single readings, as real PFDs do.
+- **P&ID.** Five sheets, laid out by hand in `data/drawings.json`. Tests check that each pipe joins the same equipment as on the map, each reading taps where the list says, and each off-page arrow has a partner.
+- **FO and FC** come from the engine's own valve fail positions.
+- **Left off on purpose:** line sizes, bypasses, drains, vents, standby pumps, and interlocks other than the furnace trip.
+- **Not standard:** `Q` is used for heat and `V` in `VI-120` for share boiled. The Symbols sheet says so.
+
+## The missions
+
+- **Predict, try, explain.** Nothing can be tried until a prediction is locked in. Wrong options each say why they are wrong. One point for the prediction, one for finishing without "Show me".
+- **Level 3 puts the plant back to normal running first,** then watches. Changing a second thing stops the mission until it is put back. The before and after figures are measured, not written in.
+- **Every answer that depends on the plant is proved in the engine** by `tests/missions.mjs`: `check` says how, and `expect` says which way each reading must move. If the engine is retuned and an answer changes, the test fails.
+- **Progress** is kept in the browser (`crude-unit-missions` in localStorage). Keep the mission ids when editing.
+- **One page, one plant.** Each screen sits in its own shadow root so that styles cannot mix. `build.mjs` turns their window-size rules into box-size rules.
+- **Also fixed here:** the control room refused setpoints between its button steps (143 t/h of diesel, for example), and on a phone a tall faceplate ran off the top.
 
 ## Known gaps, for Phase 5
 

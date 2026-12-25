@@ -2,14 +2,15 @@
 // The map may only read, every tag must exist, and crude must be traceable to every product.
 import fs from 'node:fs';
 import { createPlant } from '../engine/plant.js';
+import { joinMap } from '../engine/tags.js';
 const T = f => fs.readFileSync(new URL(f, import.meta.url), 'utf8'), J = f => JSON.parse(T(f));
-const tags = J('../data/tags.json'), M = J('../data/plant-map.json'), plant = createPlant(J('../data/design-basis.json'), tags); plant.step(600);
+const tags = J('../data/tags.json'), M = joinMap(J('../data/plant-map.json'), tags), plant = createPlant(J('../data/design-basis.json'), tags); plant.step(600);
 const listed = tags.groups.flatMap(g => g.tags.map(t => t.tag)), named = [...M.items, ...M.lines, ...M.blocks, ...M.streams, M.unit, M.shared], by = Object.fromEntries(named.map(o => [o.tag, o]));
 let bad = 0; const test = (n, f) => { let e; try { e = f(); } catch (x) { e = x.message; } const ok = typeof e !== 'string' || e.startsWith('ok'); if (!ok) bad++; console.log(ok ? 'PASS' : 'FAIL', '', n, ' | ', e || ''); }, none = (a, y) => a.length ? a.join('; ') : 'ok, ' + y;
 
 test('The map has no way to command the plant', () => {
-  const js = T('../screens/map.js'), html = T('../screens/map.html').split('/*ENGINE*/')[1];
-  return none([/\bplant\b\s*[.(]/.test(js.replace(/\/\/.*/g, '')) && 'map.js touches the plant', /eye\.(?!read\b)/.test(js) && 'map.js uses more than read', !/Object\.freeze\(\{ read: t => plant\.read\(t\) \}\)/.test(html) && 'eye is not read-only', /plant\.set|\.set\('/.test(html) && 'the page sets a tag', ...[...html.matchAll(/plant\.(\w+)/g)].filter(m => !['read', 'step', 'tripReason'].includes(m[1])).map(m => 'page calls plant.' + m[1])].filter(Boolean), 'it is given one function: read');
+  const page = T('../screens/map-page.js'), js = T('../screens/map.js') + page, html = T('../screens/map.html').split('/*ENGINE*/')[1];
+  return none([/\bplant\b\s*[.(]/.test(js.replace(/\/\/.*/g, '')) && 'the map touches the plant', /eye\.(?!read\b)/.test(js) && 'the map uses more than read', !/Object\.freeze\(\{ read: t => plant\.read\(t\) \}\)/.test(html) && 'eye is not read-only', /plant\.set|\.set\('/.test(html + page) && 'the page sets a tag', ...[...html.matchAll(/plant\.(\w+)/g)].filter(m => !['read', 'step', 'tripReason'].includes(m[1])).map(m => 'page calls plant.' + m[1])].filter(Boolean), 'it is given one function: read');
 });
 const used = o => { const v = []; const add = t => Array.isArray(t) ? t.forEach(add) : typeof t === 'string' ? v.push(t) : t && typeof t === 'object' && v.push(...Object.keys(t)); for (const k of ['read', 'T', 'flow', 'level', 'cold', 'hot', 'fuel', 'fan', 'run', 'open', 'val']) add(o[k]); (o.Ts || []).forEach(q => v.push(q[1])); return v; };
 test('Every tag on the map reads a number', () => none(named.flatMap(o => used(o).filter(t => { try { return !Number.isFinite(plant.read(t)); } catch { return true; } }).map(t => `${o.tag}: ${t}`)), `${new Set(named.flatMap(used)).size} tags`));
